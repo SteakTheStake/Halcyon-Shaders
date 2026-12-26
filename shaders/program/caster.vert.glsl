@@ -1,0 +1,64 @@
+#extension GL_ARB_shader_image_load_store : enable
+#include "/lib/settings.glsl"
+#if HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
+    uniform mat4 shadowModelViewInverse;
+    uniform vec3 cameraPosition;
+    uniform int renderStage;
+    in vec4 at_midBlock;
+    in vec2 mc_Entity;
+    layout(r32ui) uniform uimage3D hnCells;
+    #if HN_LAMPLIGHT == 1
+        layout(r32ui) uniform uimage3D hnEmitters;
+        #include "/lib/local_light_grid.glsl"
+
+        void hnRecordEmitter(vec3 center, int material) {
+            ivec3 block = ivec3(floor(center + mod(floor(cameraPosition),8.0)));
+            ivec3 bin = ivec3(floor(vec3(block)/8.0));
+            ivec3 address = bin + hnBinOrigin;
+            if (any(lessThan(address,ivec3(0))) ||
+                any(greaterThanEqual(address,hnBinSize))) return;
+            ivec3 offset = block - bin * 8;
+            // Prefer the emitter closest to the bin center. Ties use the packed cell.
+            uint priority = uint(23 - int(dot(abs(vec3(offset)*2.0-7.0),vec3(1.0))));
+            uint packedCell = uint(offset.x + 8*offset.y + 64*offset.z);
+            uint color = material == 108 ? 512u : 0u;
+            imageAtomicMax(hnEmitters,address,(priority << 10u) | color | packedCell);
+        }
+    #endif
+    const float voxelDistance = 48.0;
+
+    void hnRecord() {
+        bool liquid = renderStage == MC_RENDER_STAGE_TERRAIN_TRANSLUCENT;
+        if (!liquid && renderStage != MC_RENDER_STAGE_TERRAIN_SOLID
+                    && renderStage != MC_RENDER_STAGE_TERRAIN_CUTOUT
+                    && renderStage != MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED) return;
+        vec3 relative = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
+        vec3 center = relative + fract(cameraPosition) + at_midBlock.xyz / 64.0;
+        ivec3 cell = ivec3(floor(center)) + ivec3(32,16,32);
+        if (any(lessThan(cell,ivec3(0))) || any(greaterThanEqual(cell,ivec3(64,32,64)))) return;
+        int id = int(mc_Entity.x + 0.5);
+        // Max picks the highest submitted corner regardless of draw order.
+        // Zero is unknown. Water takes precedence over waterlogged cutouts.
+        bool emitter = id == 104 || id == 108;
+        #if HN_LAMPLIGHT == 1
+            if (emitter && !liquid) hnRecordEmitter(center,id);
+        #endif
+        uint code = emitter ? (id == 108 ? 5u : 4u) : (renderStage == MC_RENDER_STAGE_TERRAIN_SOLID ? 3u : 1u);
+        #if HN_CURRENT >= 2
+            if(id==112 || id==113) code=6u;
+        #endif
+        if (liquid) {
+            if (id != 101) return;
+            code = 128u + uint(clamp(32.0 - at_midBlock.y,0.0,64.0));
+        }
+        imageAtomicMax(hnCells,cell,code);
+    }
+#endif
+out vec2 atlas;
+void main() {
+    #if HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
+        hnRecord();
+    #endif
+    atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
+    gl_Position=ftransform();
+}

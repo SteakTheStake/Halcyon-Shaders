@@ -1,0 +1,118 @@
+# Halcyon Native • Rendering roadmap
+
+**Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
+
+## Biomes and dimensions
+
+Use the [environment master plan](ENVIRONMENTS.md) for the proposed build order, [65 biome directions](BIOMES.md) for individual test scenes and the [reference atlas](REFERENCE_ATLAS.md) for the visual reasoning. Preview 17 begins the cold inlet and warm lagoon pair. Review [the nine views](../out/Climate.html) and the [climate probe](PLAYTEST.md#climate-comparison). Next, walk from a pine stand into exposed mountain cloud and back down to the shore. Record the boundary in motion, check the upper belt from both sides and compare a sheltered view with the open bank.
+
+The [fixed altitude study](../out/Altitude.html) covers both banks at five heights. The rainy inlet missed the provisional median GPU target by three percentage points. Isolate the cost of the bank calculation in direct and reflected views before adding samples or more cloud detail.
+
+## What the player should see
+
+Stand on the pier as a storm clears. A warm reflection breaks around a post, follows the current, then disappears under the deck. Cool light reveals gravel through a gap in the foam. Behind the player, a lantern lights wet stone and fades sharply at a doorway. Walk inside. The camera settles gradually and a thin amber line remains on the pool. Every part of that shot should hold together in motion, in the default resource pack, with film effects bypassed.
+
+Keep the scale and silhouettes of the blocks. Pursue photographic realism in **how light travels**. A bright object needs a source, a shadow needs a blocker, haze needs distance, and moving surface detail needs a direction. Use the following references from the user as the art review for every milestone.
+
+| Reference | Preserve | Reject |
+| --- | --- | --- |
+| Noon lake and dock, 18.29.28 | A transparent teal shelf over pale gravel, deep cobalt offshore, sparse square glints breaking around posts | Parallel stripes, a white border on every block, reflections crossing reeds |
+| Dive and ice, 18.05.38 and 18.27.20 | Silver viewing cone, soft cyan shafts, deep blue ice with internal fractures and milky seams | A glowing blue slab, caustics on dry land, cracks sliding with the camera |
+| Storm and savanna, 18.35.23 and canyon reference | Separate ridges in golden dust, cold tree shadows, torn whitecaps under deep rain clouds | Uniform color washes, blown cloud edges, rain crossing roofs |
+| Lava fall and cave, 18.37.09 and 18.37.44 | A hot moving core with dark cooling islands, narrow gold reflections in sheltered water, readable cool rock | White lava, saturated green or purple stone, a glowing waterfall in shade |
+| End panorama | Apricot storm decks falling into indigo, thin rose-gold rings, a smaller living world, violet mist between black island silhouettes | Neon contour, axial spikes, flickering ring gaps, sky shining through terrain |
+| Open ocean photographs | Long crossing silhouettes, blue-green troughs, translucent crests and torn foam with calm water between groups | A regular sine train, glowing foam at night, a flat horizon in every shot, spray through rocks |
+
+## Current position
+
+**Immediate priority.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
+
+**Preview 17 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
+
+| ID | Current implementation | Next check or change |
+| --- | --- | --- |
+| L1 | Weighted variable penumbra, contact pass, independently shaded sky and local voxel lamps | Time a moving low-sun sweep and dense lights. Repeat on another GPU family. |
+| W1 | Crossing swells, guarded vertex motion, micro ripples, foam and windblown mist. Six-step local flow, backtracing, bubble columns and waterfall impact | Walk a negative-coordinate shore across two water levels at 8, 16, 256 and Smooth. Validate real rivers and stacked falls. |
+| W2 | Snell window, absorption, chromatic transmission, caustics and optional disturbed night glow | Capture foreground reeds over beds at three depths and log red attenuation at fixed exposure. |
+| N1 | Moving lakes and falls, crust, distinct magma, exposed heat and local reflection source tags | Add a controlled Nether wall and pillar fixture. The Nether has no connected voxel fog injection yet. |
+| T1–T4 | 4×4 depth bounds, two or four diffuse bounces, reprojection, reservoir replay and a three-scale variance filter for incoming light in mode 4 | Measure moving-door error and light removal in game. Time tracing and filtering separately. Test a lower-cost replay budget against four bounces before enabling any path in a preset. |
+| R1 | [2D GPU comparison](CASCADES.md) complete | Keep HRC out of the runtime until cost and error beat the direct control together. |
+| M1–M2 | Material maps across more draws, terrain parallax, screen reflections and nearby voxel emission fallback | Test actual authored LabPBR tiles on hands, translucent draws and entities. A live local color capture with expiry remains open. |
+| A1–A2 | Shared scattering terms, propagated emitter haze, storm curtains, wind and two altitude layers driven by six biome responses | Test moving transitions, woodland and high cloud. Compare a porch, canyon and isolated tower with locked exposure. Check drainage, cave exits and dimension changes. |
+| E1–E2 | Procedural phase cycle, adjustable disks, beveled and round lenses with warped background | The corrected End camera now captures the rounded cube lens. Repeat with the spherical option, test timer wrap during flight and compare authored maps with procedural detail. |
+| P1–P2 | Timed linear HDR shutter, film bypass, adaptive meter, clipped temporal reprojection and six new diagnostics | Check resize, terrain disocclusion, camera cut and lens changes live. Screen motion and history weight now follow shutter priority. Compare subpixel jitter with the current smoother. Full-scene scaling needs a separate geometry and depth strategy. |
+| D1–D2 | Separate Overworld adapters. See [DH notes](PLAYTEST.md) and [Voxy pin](VOXY.md) | Investigate DH startup messages, test an actual far shoreline, then repeat on a separate compatible Voxy game build. |
+| Release | Reproducible side-by-side archive, fixtures and regression tools | Audit assets and provenance, five reloads, 16-chunk trials and compatibility before public distribution. |
+
+## Scene specifications
+
+### L1 · Sharper light with smooth shadow gradients
+
+**First pass implemented.** The raw solar profile, inclined receiver, six-axis lamp fixture, contact upsampling and static paired captures are in place. The optional block light retains scalar fallback at its boundary. The camera test crosses the pier in rain. A continuous dedicated shadow sweep, per-pass timings, blocker-distance and filter-radius views, independent voxel coverage checks and more GPU families are open.
+
+**Shot** — pan across the low-sun fence, then step from the pier into a stone doorway. The shadow should meet the foot of the post cleanly and broaden across the sand. A single lamp should warm only the wall facing it.
+
+1. Capture `penumbra`, `penumbraLow`, `lamps`, `lampTurn`, `lampRemoved`, `cave` and `pool` at High. Add a long smooth receiver and a six-direction aperture fixture. Lock time, camera, weather, exposure and stock. Disable grain and glow while measuring.
+2. In `shadow.glsl`, `light.glsl` and the contact resolve, isolate raw map visibility, blocker distance, filter radius, receiver bias, direct HDR, skylight, block light, AO and bounce. Compare a linear scan line with final display RGB. Locate the first banded signal before changing filtering or output precision.
+3. Stabilize the variable penumbra across cascade-free map distance and thin foliage. Apply contact rays to the direct term alone. Test 50%, 75% and 100% contact buffers at silhouettes. Compare 4096 High and 6144 Ultra before considering 8192.
+4. Resolve the local lamp direction and sky accessibility separately. Blend the directional estimate with the vanilla lightmap using occupancy confidence. Preserve thin-leaf transmission and material SSS. Follow the same energy through direct, flood and screen-space GI to prevent double counting.
+5. **Pass when** a known solid wall admits zero direct lamp samples, removing a lamp leaves no stale direct signal, the penumbra widens with separation and reveals no fixed terraces in a slow pan. Keep cool cave steps readable at locked exposure. Record shadow profiles and timing deltas.
+
+### W1 · Currents, displacement and broken foam
+
+**Shot** — watch foam part around one piling, accelerate through a gap and collect downstream. Remove the piling. Close the dam. The upper and lower pools must remain independent.
+
+- Validate occupancy at four headings using `channel`, the companion directions, `dam` and `current`. Mark missing faces as unknown. Verify flow orientation against four placed slopes and distinguish bubble columns from normal water. Compare against [the flow study](flow.html).
+- Relax velocity across connected wet cells of compatible height. Reject solid-bank flux and backtraces crossing posts. Keep standing water wind-driven, slope flow gravity-driven and open water responsive to crossing wave groups. Let shear, crest compression and impact seed transient foam. Drive spray and splash pixels from the selected surface grid.
+- Preview 16 shares a bounded horizontal and vertical swell between the mesh, normals, transmitted rays and caustics. Fine waves are filtered by footprint. Review [the fixed ocean route](PLAYTEST.md#ocean-comparison) and [the captures](../out/Ocean.html).
+- Next, compare displacement from a moving boat at the 21–30 block fade. Inspect lateral flicker at the waterline, foam persistence after a crest subsides, and windblown mist against rock silhouettes. Test an exposed river and a roofed pool near sea level. Improve shelter from surrounding solid cells before increasing the wave height. Keep stacked and dry corners pinned.
+- **Pass when** the closed dam and isolated pool have zero imposed current, a removed block clears, and no cracks appear in a shoreline walk or double waterline crossing. Test Smooth, 8, 16 and 256 at negative coordinates. Capture an overhead flow view, a grazing pan and a dive.
+
+### N1 · Lava and light in the Nether
+
+Separate flowing lava and magma block IDs before procedural work. Preserve resource-pack color. Build slow convection and torn cooling plates on lakes, gravity-aligned streaks on falls and static fracture emission on magma. Tie emissive radiance to the exposed hot fraction. Use a connected source estimate before injecting lake light into nearby fog. Validate Nether occupancy independently of the Overworld shadow pass.
+
+**Pass when** `nether` and the lava cave retain red, orange and dark crust at fixed exposure. The fall moves downward, a magma block stays still, and a solid pillar blocks the local glow. Check that sky fill, soul light, the hand and portals retain distinct colors.
+
+### T1 · A shared depth and history test
+
+Start with opaque vanilla terrain. Store nearest valid linear view depth and conservative min/max levels for hierarchical screen-space ray tracing (SSRT). Keep sky, hand, transparent surfaces and unknown geometry separately identified. Use the original frozen HDR donor. Reproject the current world position into the preceding camera and reject invalid UV, depth, normal and material changes. Treat animated geometry conservatively until motion is reliable.
+
+Show current depth, projected history, rejection reason and hit confidence. Test the camera crossing a fence, teleport, resize, FOV change, dimension switch and reload. A revealed wall must take its current color on the first visible frame. Check memory and cost before enabling any history consumer. The one-pixel adaptive exposure meter cannot serve as geometry history.
+
+## Follow-on work and acceptance tests
+
+### Light transport and materials
+
+| ID | Work and prerequisite | Evidence to advance |
+| --- | --- | --- |
+| T2 | After T1, compare the current short SSGI ray and spiral exchange at equal time. Add hierarchical long-range screen-space path tracing (SSPT). Introduce two, then four diffuse bounces with bounded throughput. Give a miss a measured sky, probe or voxel source where available. | Warm wall, dark corridor, red donor leaving frame and flat white wall. Compare linear color with a high-sample reference. Log hit distance, bounce energy and rejected hits. No feedback gain on a uniform wall. |
+| T3 | After T1, implement SVGF on noisy indirect light. Accumulate luminance moments and history length, derive variance, then filter using depth, normal and material edges. Keep direct shadows and albedo sharp. | Compare variance at rest with error after a camera turn. Measure the first frame after disocclusion. Reject light trails across a moving door, waterline or item. |
+| T4 | After T2 and T3, prototype ReSTIR GI. Track sample identity, proposal density, target weight, count and normalization. Revalidate visibility during temporal and spatial reuse. | Compare reuse off, spatial only, temporal only and combined at equal GPU cost. Compare mean energy to independent samples over multiple seeds. Reject biased brightening or an emitter surviving removal. |
+| R1 | Independently compare ordinary radiance cascades, holographic radiance cascades (HRC), flood fill and a direct ray reference in the same cave slice. Only attempt a 3D implementation if the slice improves error at matched cost. | Record thin-wall leakage, corner brightness, memory and GPU time. A second floor and vertical shafts must pass before world integration. Keep this experiment independent of T2. |
+| M1 | Validate the full LabPBR input range with authored test tiles. Check hardcoded metal (HCM) codes, F0, normal handedness, roughness, porosity, SSS, emission and parallax. Extend beyond terrain one render layer at a time. | Compare vanilla and authored materials in dry, wet, direct and grazing views. Check missing maps, atlas edges, hands, entities and translucent blocks. |
+| M2 | After T1, combine resource-pack reflection response, roughness-filtered screen hits, small local reflection captures and sky. Limit refresh rate and reject stale or enclosed probes. | Rotate a lamp out of view beside water, gold, wet stone and ice. Track reflected luminance, confidence and update cost. No sky leaks into a sealed room. |
+
+### Weather, sky and photography
+
+- **W2 · Submerged optics.** Match the surface slope to Snell’s window, refraction, absorption, dispersion and caustics. Test one-, three- and eight-block beds and an opaque foreground reed. Red attenuates first, the critical angle stays near 48.6°, and the same surface crosses the eye without a doubled fog layer. Add optional night bioluminescence localized to disturbed water. Calm water must remain dark.
+- **A1 · Light in air.** Share wavelength-dependent Rayleigh scattering, Mie scattering and absorption coefficients across sky, terrain, water reflections and volumetric fog. Add bounded visible local lamps to the scattering integral. Test sun-only and sun-plus-sky tower pairs, a sealed cave, a dusty canyon and clear coast. Measure rim, notch and core separately in linear HDR.
+- **A2 · Rain.** Use a shared wind direction for slanted rain, drifting cloud layers, spray and distant volumetric rain curtains. Scale the response by biome, shelter, porosity and drainage. Test a porch beside a puddle as a storm arrives and clears. A roof suppresses local rain and ripples. A distant headland fades progressively behind the curtain.
+- **E1 · Celestial motion.** Check the Preview 11 giant, Overworld, satellite, sun, comet and optional lightning at the horizon, behind chorus plants, at both size limits and through timer wrap. Validate all eight Overworld moon phases and smaller sun and moon sizes in both shapes. Evaluate original generated surface maps for lunar detail and gas clouds against the procedural version. Track each asset’s origin and terms before inclusion.
+- **E2 · Black hole.** Start with a grid of stars and a smooth lens deflection field, then add a dark central silhouette and a bent, depth-ordered accretion disk. Offer round and strongly beveled cube versions. Reject vertical spikes, hard mask seams and distortion of foreground islands. Keep the giant readable in a separate direction.
+- **P1 · Camera.** Validate adaptive metering live from cave to noon at multiple frame rates. Give film a complete bypass, retain neutral tone mapping, and check highlight roll-off, focus, grain and halation. Add tripod long exposure in linear HDR with a real shutter interval and explicit reset on motion, lens change, reload and resize. A stationary gray target holds brightness while water streaks and stars trail only when moving.
+- **P2 · Output.** After T1, compare silhouette smoothing against optional temporal AA and a real internal-resolution path. Test native, 75% and 50% with matching depth, particles, transparent edges and unscaled UI. Keep the current contact-buffer control labeled by what it scales. Expand White World and debug views to include separate light terms, velocity, occupancy, transmittance, roughness, history and timing.
+
+### Distant terrain and release
+
+1. **D1** — Pin a compatible Distant Horizons client in a fresh test instance. Add distinct solid and translucent paths. Convert each projection to a common depth before resolving nearer surfaces. Share fog distance, material response and water shading. Capture the terrain transition from above and below water at noon, sunset and in rain.
+2. **D2** — Repeat independently with Voxy and its actual integration interface. Log supported versions and limits separately. Test distant water meeting vanilla terrain, a horizon pan, a rapid turn, render-distance changes and reloads. Verify the unmodded client again. Record a combined configuration only if it runs.
+3. **Release** — Complete [scenes A–J](DESIGN.md#5-acceptance-route) with vanilla and authored textures. Test another GPU family. Verify every exposed setting, translations and reset behavior. Audit original sources, generated assets, licenses, ZIP contents and rollback. Keep genuine in-game captures separate from studies in the README and store listings. Public release requires explicit approval.
+
+## Session checklist
+
+- Choose one visible failure. Write the scene, hypothesis, control, hardware, exact ZIP hash and reason to roll back. Start with the earliest incorrect signal.
+- Preserve High, 16×16 anchored surface detail and rounded cubes as defaults. Ultra, High, Medium, Low and Potato change work and precision while keeping the same creative choices. New expensive paths remain opt-in until proven.
+- Run the build checks and relevant GPU fixtures, link every tier and dimension, then compare two fresh isolated runs. Save the best frame and the worst defect. Test a pan, sprint, stop and cut before claiming stability.
+- Target High at 12.5 ms median GPU draw time on the RTX 3070 at 1440p and 16 chunks. Alternate three runs per condition when idle. Log p50, p95, p99, worst frame, per-pass cost and peak VRAM. Investigate repeatable median regressions over 5%, p95 over 1.35 times target, or growth across five reloads. An eight-chunk still run is a smoke test.
+- Update [STATUS.md](STATUS.md) with what was built, linked, rendered offscreen and observed live. Name the exact missing evidence and next task. Update this page and the design table whenever defaults or priorities change. Keep all saves, logs, experiments and captures outside the runtime ZIP.

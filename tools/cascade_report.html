@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halcyon · Cave light study</title>
+<style>
+:root { color-scheme:dark; font:16px/1.5 system-ui; color:#e6e7ef; background:#10121a }
+body { max-width:1280px; margin:4vw auto; padding:0 3vw }
+header,nav,footer { display:flex; flex-wrap:wrap; align-items:center; gap:1.15rem }
+h1 { font-size:clamp(1.9rem,3.5vw,3rem); font-weight:600; letter-spacing:-.04em; margin:.3rem 0 .6rem }
+h2 { font-size:1.08rem; margin:.9rem 0 .4rem }
+p,footer { margin:.25rem 0; color:#b7bdd1 }
+header { text-transform:uppercase; font-size:.78rem; letter-spacing:.13em; color:#a7dddf }
+nav { margin:1.65rem 0 0; padding:1rem 0; border-top:1px solid #303443 }
+select { padding:.4rem; font:inherit; background:#232839; border:1px solid #404660; border-radius:.4rem }
+main { display:grid; grid-template-columns:repeat(4,1fr); gap:1.15rem }
+canvas { display:block; width:100%; image-rendering:pixelated }
+small { display:block; color:#b7bdd1; font: .86rem/1.8 ui-monospace,monospace; margin:.7rem 0 }
+footer { padding:1rem 0; border-top:1px solid #303443; margin:1.5rem 0 }
+#sample { font-family:ui-monospace,monospace; color:#a7dddf }
+@media(max-width:850px) { main { grid-template-columns:repeat(2,1fr) } }
+@media(max-width:450px) { main { grid-template-columns:1fr } }
+</style>
+<header>Halcyon Native &nbsp; / &nbsp; Transport study 01</header>
+<h1>Light around a corner</h1>
+<p>The sealed chamber on the right should stay dark. The upper passage receives reflected light.</p>
+<nav>
+<label>Source &nbsp;<select id="source"><option value="">Direct light</option><option value="_secondary">One diffuse bounce</option></select></label>
+<label>View &nbsp;<select id="view"><option value="value">Radiance</option><option value="error">Signed error</option></select></label>
+<span id="legend"></span>
+</nav>
+<main></main>
+<p id="sample">Move across a panel to compare linear values at the same cell.</p>
+<footer></footer>
+<script>
+const {samples, gpu, driver, results, fields}=__HALCYON_DATA__;
+const $=s=>document.querySelector(s);
+const names=['reference_1024','holographic_8','radial_16','fill_16'];
+const labels=['1,024 rays','Holographic cascades','Radial cascades','Flood fill'];
+const panels=names.map((n,i)=>{
+  const el=document.createElement('section');
+  el.innerHTML='<h2>'+labels[i]+'</h2><canvas width="64" height="64"></canvas><small></small>';
+  $('main').append(el);
+  const cv=el.querySelector('canvas');
+  cv.onpointermove=e=>{
+    const rect=cv.getBoundingClientRect();
+    const at=(v,span)=>Math.max(0,Math.min(63,Math.floor(64*v/span)));
+    const x=at(e.clientX-rect.left,rect.width), y=63-at(e.clientY-rect.top,rect.height);
+    $('#sample').textContent='('+x+', '+y+')   '+names.map((k,j)=>labels[j]+' '+fields[k+$('#source').value][64*y+x].toFixed(6)).join('   ·   ');
+  };
+  return el;
+});
+function draw() {
+  const tag=$('#source').value, signed=$('#view').value==='error';
+  const limit=tag?0.06:0.26, err=tag?0.005:0.025;
+  $('#legend').textContent=signed?'Blue deficit · amber excess · ±'+err:'Dark to white · √ scale · 0 to '+limit;
+  names.forEach((n,i)=>{
+    const ctx=panels[i].querySelector('canvas').getContext('2d');
+    const pic=ctx.createImageData(64,64);
+    const field=fields[n+tag], baseline=fields[names[0]+tag];
+    for(let k=0;k<4096;k++){
+      const j=4*((63-Math.floor(k/64))*64+k%64);
+      const delta=field[k]-baseline[k];
+      const t=signed?Math.min(1,Math.abs(delta)/err):Math.min(1,Math.sqrt(field[k]/limit));
+      let rgb=signed?(delta<0?[35*t,160*t,255*t]:[255*t,155*t,45*t]):[255*t,249*t*t,216*t*t*t];
+      if(fields.scene[k]!==0)rgb=fields.scene[k]>0?[149,238,241]:[47,51,69];
+      pic.data.set([...rgb,255],j);
+    }
+    ctx.putImageData(pic,0,0);
+    const stats=results[n], v=tag?stats.secondary:stats;
+    panels[i].querySelector('small').innerHTML='RMSE '+v.rmse.toFixed(6)+'<br>Dark peak '+v.dark_room_max.toFixed(6)+'<br>Corner '+v.corner_mean.toFixed(6);
+  });
+}
+$('#view').onchange=$('#source').onchange=draw;
+$('footer').textContent='64 × 64 synthetic slice · '+gpu+' · OpenGL '+driver+' · Cyan marks lamps. Gray marks solid cells.';
+draw();
+</script>
+</html>

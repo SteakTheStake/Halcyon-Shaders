@@ -1,0 +1,413 @@
+# Halcyon Native Preview 17
+
+Links into `out/` refer to local test artifacts. To generate a shader ZIP from this branch, run `python -B build.py` in the repository root. See [the playtest guide](PLAYTEST.md) to reproduce the comparisons.
+
+[Installed archive](../out/previous/preview17.zip) · [Shoreline comparison](../out/Climate.html) · [Altitude comparison](../out/Altitude.html) · [Test route](PLAYTEST.md#climate-comparison) · [Environment plan](ENVIRONMENTS.md)
+
+**Archive SHA-256** `0704afc9f40f12302b707b39f17521fb227b67710116a60df4a9312342bc0e7d`
+
+## Air and water by biome
+
+**Sun, Moon and Planets → Biome Atmosphere** starts on. Iris maps 46 named Overworld biomes to six responses. Cold coasts gather low mist. Reef air is clearer. Dust warms the light between ridges. Wetland fog stays low. Pine forests and mountains have separate upper cloud heights. Other IDs keep neutral air. The camera biome drives the whole view with a gradual transition. A distant mountain does not supply its own climate. The water instead uses the local surface tint to control absorption and short ripples. Unusual resource pack tints may give a different result. Switching the option off restores the previous treatment. High, 16×16 water and rounded cubes remain the defaults.
+
+The [nine pairs](../out/Climate.html) compare Preview 16 and 17 with the same shore, exposure, driver, eight chunks and film off in Minecraft 1.21.11. The camera faces three stone ridges from water level. Look for separation in the cold inlet, a clearer warm shelf and a dusty far wall. In [the early build](../out/play-79/frames/swamp.png) the swamp still looked turquoise. After changing sediment absorption, [the shallow bed](../out/play-80/frames/swamp.png) shifted toward olive. The moving swells remain visible even in this narrow fixture. Review sheltered displacement separately.
+
+At 1600 × 900, the mean displayed RGB of a distant wall patch (x 706–824, y 300–339) changed from 92/109/137 to 123/139/159 in the cold inlet and from 95/111/139 to 167/155/147 in the desert. The near wall (x 1260–1429, y 486–526) moved by at most two rounded levels per channel across the seven forward views. The two downward views instead look at water. These are display samples, subject to cloud and water phase.
+
+**Biome Weights (19).** In [run 78](../out/play-78/results.json), four ticks after changing the client biome from warm to cold ocean, the raw cold value was 255/255. The lower row still showed 208 warm and 46 cold. After settling it showed 3 warm and 252 cold. This trial used the earlier build before the water and near fade adjustment. The properties, chart function and display program match the installed build. The driver changed the biome under a stationary spectator in a disposable world.
+
+**Air Extinction (20).** [Run 83](../out/play-83/results.json) measured the fraction of light lost in air and [run 84](../out/play-84/results.json) recorded the corresponding normal views. The [viewer](../out/Altitude.html) shows all channels. The table uses the green channel over 32 × 16 centre pixels on the same wall 80 blocks away. Rain curtains and final distance fade are excluded.
+
+| Camera height | Plains | Old growth pine taiga | Jagged peaks |
+| ---: | ---: | ---: | ---: |
+| 68 | 20.7% | 42.8% | 37.7% |
+| 95 | 12.2% | 15.5% | 24.7% |
+| 110 | 10.2% | 32.3% | 39.0% |
+| 128 | 8.9% | 9.0% | 65.8% |
+| 180 | 5.9% | 5.9% | 5.9% |
+
+## Rainy inlet cost
+
+| Run in launch order | Build | Median | p95 | p99 |
+| --- | --- | ---: | ---: | ---: |
+| [77](../out/play-77/results.json) | Preview 16 | 6.641 ms | 9.454 ms | 10.238 ms |
+| [80](../out/play-80/results.json) | Preview 17 | 7.219 ms | 9.318 ms | 10.646 ms |
+| [81](../out/play-81/results.json) | Preview 17 | 7.328 ms | 8.936 ms | 9.359 ms |
+| [82](../out/play-82/results.json) | Preview 16 | 6.460 ms | 8.193 ms | 9.801 ms |
+
+Each run measured 96 stationary GPU draws after 24 warm-ups at 2560 × 1440 on the RTX 3070. The mean of the two medians rose from 6.55 to 7.27 ms (+11.0%). This misses the proposed 8% target. Mean p95 rose 3.4%, within the 10% target. These measurements cover the entire build change in one scene and exclude normal game tick and presentation cost. Recheck the same scene with the option switched off and isolate reflected sky work before increasing sampling.
+
+## Verification and next checks
+
+- The 207-file archive matches runs 80, 81, 83 and 84. The two viewers contain 48 lossless PNGs verified byte for byte. The [installer backup](../out/previous/2026-12-26_12-20-01_18eac28faf93.zip) matches Preview 16. Only the Native archive in MintRay-Lab was replaced. Both the Iris selection and saved pack settings retained their pre-install hashes.
+- Seven pack checks and [111 regression tests](../out/full19.log) passed, including the optional installed Voxy interface check. The [Iris and RTX 3070 matrix](../out/matrix19.log) covered 41 configurations, 2,141 program instances and 814 unique links. The [Distant Horizons branch](../out/matrix19-basic.log) linked 51 programs. The [five studies](../out/study19.log) and [cascade benchmark](../out/cascade19.log) ran separately. No live distant terrain compatibility claim follows from those checks.
+- The two routes cover all six families plus neutral plains in constructed Overworld scenes. They do not cover all individual biomes, continuous movement, modded dimensions, natural terrain transitions or a portal. Next compare a slow flight through the pine belt with a natural boundary crossing. Include a roof, a cave exit and a waterline change. Keep the separate moving-door lighting test open. Nether and End art passes remain on the [roadmap](ROADMAP.md).
+
+# Halcyon Native Preview 16
+
+[Installed archive](../out/previous/preview16.zip) · [Ocean comparison](../out/Ocean.html) · [Motion preview](../out/play-76/Ocean.mp4) · [Test route](PLAYTEST.md#ocean-comparison) · [Roadmap](ROADMAP.md)
+
+**Archive SHA-256** `18eac28faf930c8315224dc29a405e1b6908a9e709c67fffc5a72160f05f9e49`
+
+## Ocean swells and white water
+
+Water Surface Displacement now starts at Natural. Look along a crest, then down from above. Four oblique wave groups lift and shift the surface. Micro Ripples adds shorter wind waves, Sea Foam reveals narrow films of white over aerated green water, and Windblown Spray lifts a veil above nearby crests when looking toward the horizon. The High preset, the 16×16 grid, and the user's choice of wind and clarity are independent. The Smooth option in Surface Pixel Grid gives the closest view of fine detail.
+
+The [comparison](../out/Ocean.html) contains 12 pairs of lossless 1600 × 900 frames taken on Minecraft 1.21.11, with the same camera driver, manual exposure and film off. Shots include a low-angle silhouette, a top view, rain frames 15 ticks apart, stone outcrops, shallow gravel, and two views from below. The camera and lighting settings are matched. Wave, rain and cloud phases can differ. The older ocean was almost flat at eye level. Individual ridges now rise against the sky. At the outcrops, foam hugs the wet side of the rock. In the elevated pond the bed remains visible. The final build reduces pond foam and makes close foam less uniform than the first two trials.
+
+| Run | Open water, 8 chunks | Median | p95 | Maximum |
+| --- | --- | ---: | ---: | ---: |
+| [67](../out/play-67/results.json) | Preview 15, High, 16×16 | 6.435 ms | 7.754 ms | 8.147 ms |
+| [73](../out/play-73/results.json) | Preview 16, High, 16×16 | 7.542 ms | 8.103 ms | 8.387 ms |
+| [74](../out/play-74/results.json) | Preview 16, strong wind, Smooth | 8.396 ms | 8.965 ms | 9.219 ms |
+
+Each timing covers 96 stationary GPU draws at 2560 × 1440 after 24 warm-ups on the RTX 3070. Preview 16 costs an additional 1.107 ms at the median in the matched test. Run 74 also increases reflection, wave and cloud sampling. These are local draw timings. They do not predict game frame rates on other hardware.
+
+The [motion preview](../out/play-76/Ocean.mp4) uses run 74’s smooth settings and the same verified archive. [Run 76](../out/play-76/results.json) reads the game framebuffer on each tick. It includes four shots of 60 frames each. Encoding uses the recorded intervals within each shot. All 240 frames decoded at 1600 × 900, with strictly increasing presentation times and a total duration of 11.92 seconds. The camera driver gained this optional recording mode after the paired tests. The first recording in run 75 stalled on synchronous screenshots and is unsuitable for judging speed.
+
+## Verification and limits
+
+- Iris preprocessing, syntax checks and RTX 3070 driver linking passed [37 configurations](../out/matrix18.log), with 1,942 active program instances and 751 unique links. The [Distant Horizons configuration](../out/matrix18-basic.log) linked 51 programs. This verifies compilation. The open ocean captures used the normal terrain renderer. The [separate cascades benchmark](../out/cascade18.log) also ran.
+- Installed the checked ZIP as Halcyon-Native.zip in MintRay-Lab. The existing pack selection and saved shader options matched their pre-install hashes. The installer retained a [Preview 15 backup](../out/previous/2026-12-26_02-07-03_fe6247636566.zip).
+
+- The archive contains 206 files. Its SHA-256 matches the packages in runs 73 and 74. All 24 embedded PNGs in the comparison passed the image check. The seven pack tests, 104 additional tests and five offscreen studies passed.
+- On the GPU, 4,096 sampled Natural positions reached −0.69 to +0.93 blocks in clear weather and −0.92 to +1.24 blocks in rain. The extreme test measured up to 1.51 blocks of lift and 0.23 blocks of lateral movement. Neither diagonal of any of the sampled quads flipped when corners were pinned. These are synthetic measurements.
+- The controlled surface test averaged 9.43% foam cover at fixed inputs in clear weather and 18.96% in rain. The synthetic strong crest averaged 58.79%. These are material mask measurements. Ocean-wide cover varies. A separate fixture tests whether a foreground blocker suppresses the screen-space spray.
+- The near mesh needs Iris custom images and reversed culling. The Off path keeps surface shading without geometric displacement. Wave height follows local surface availability and a broad sea-level estimate. Dry, unknown, covered and stacked corners stay pinned. This is a moving height field with limited lateral motion. It cannot roll over into a hollow barrel. The eye medium, boat physics and entity collisions still use the game water level. The visible spray has no independent particles beyond the screen edge.
+- Next test a boat passing a breakwater and an exposed river at sea level. Capture a slow pan across the mesh boundary and two waterline crossings before expanding the displacement radius.
+
+# Halcyon Native Preview 15
+
+[Installed archive](../out/previous/preview15.zip) · [Cave comparison](../out/Cave.html) · [Roadmap](ROADMAP.md) · [Transport](TRANSPORT.md)
+
+**Archive SHA-256** `fe6247636566cb8f9f105a414ffdf19222fd881c97b36c9521b1dea27e2d346f`
+
+## Indirect lighting on stone
+
+Choose **Lighting → Screen-Space Diffuse Rays → Reservoir Lab** in the Overworld. High still uses Spiral. The five preset tiers, 16×16 grid and rounded celestial bodies retain their defaults. This preview changes opt-in lighting and camera diagnostics.
+
+The old replay algorithm retraced up to three candidates and displayed the randomly chosen winner after weighting. The new version displays the weighted average over the selection step. It retains the winner for future replay. The filter works on incident light in three half-resolution passes, guided by surface geometry and variance. Full-resolution receivers apply their own reflectance. Black channels stay black. There is no division by pigment. The extra workspace costs about 14.1 MiB at 1440p if both sides of the target are allocated. See the [transport notes](TRANSPORT.md).
+
+[Four matched views](../out/Cave.html) compare Preview 14 and Preview 15 at fixed exposure. Five wall and ceiling regions in four 1600 × 900 screenshots give the following display-space statistics. Each row uses a fresh isolated client with the same camera driver. Means, percentile spans and RMS values use a 0–255 scale. The outlier rule is a brightness excess above both 18 levels and four local median absolute deviations. Texture, smoke and animated light can count as outliers. RMS measures temporal variation across the four samples. These are local indicators of stability.
+
+| Run | Version and method | Mean | P90−P10 | Outliers | Temporal RMS | GPU median / p95 / maximum in ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| [58](../out/play-58/results.json) | 14 reservoir | 62.09 | 93.35 | 1.2603% | 4.33 | 9.483 / 9.812 / 9.845 |
+| [59](../out/play-59/results.json) | 14 spiral | 54.84 | 99.19 | 0.1063% | 1.15 | 3.304 / 4.593 / 5.521 |
+| [60](../out/play-60/results.json) | 14 four bounces | 62.94 | 90.29 | 0.1292% | 1.66 | 5.398 / 5.811 / 5.859 |
+| [63](../out/play-63/results.json) | 15 reservoir | 62.65 | 90.57 | 0.1333% | 1.33 | 10.123 / 11.354 / 147.939 |
+| [65](../out/play-65/results.json) | 15 reservoir repeat | 63.20 | 89.71 | 0.1746% | 3.36 | 10.534 / 14.927 / 16.274 |
+| [66](../out/play-66/results.json) | 14 reservoir repeat | 62.38 | 93.49 | 1.3497% | 4.47 | 9.484 / 10.948 / 11.492 |
+
+On the dark left wall the outlier rate fell from 1.786% to 0% and temporal RMS fell from 5.78 to 0.85. The mean there rose from 29.79 to 30.81. Across the five regions the change in mean was under 1% and the P90−P10 span fell by about 3%. Four bounces remains a useful cheaper control. Its history behaves differently after a light is removed.
+
+The client timed 96 separate stationary draws at 2560 × 1440, eight chunks, RTX 3070 after 24 warm-ups. The reported p99 is the largest draw of those 96. One draw in run 63 took 147.939 ms. The timing data alone cannot identify the cause. The maximum in run 65 was 16.274 ms. Across these two pairs, median cost rose by 0.64–1.05 ms. The aggregate outlier fraction fell 87–89%. The repeat had moving particles against the [right wall](../out/play-65/frames/cave.png) and temporal RMS rose there. On the less obstructed left wall it fell from 5.97 to 0.92 on the repeat. Do not generalize this result to unrelated scenes. The [study procedure](PLAYTEST.md) keeps the target size fixed while collecting the images. Runs 61 and 62 used an earlier candidate that divided by a bounded estimate of reflectance. They are excluded from the final results.
+
+## Camera diagnostics
+
+**Diagnostics → View → Screen Motion** shows motion even during a long exposure. **History Weight** shows the previous-frame fraction used by the camera. A fresh sample starts at zero. A completed shutter holds at one. These views receive the complete opaque lighting input. Both controls remain independent of the GI history views.
+
+## Full route
+
+[Run 64](../out/play-64/results.json) produced 35 stills in three dimensions plus seven motion captures. The [interactive route](../out/play-64/Route.html) plots 1,200 GPU draw samples under the 14 overrides from run 57. The corrected final camera sees the [rounded cube black hole](../out/play-64/frames/lens.png). The preceding pose captures the [giant and rings](../out/play-64/frames/end.png). The script changed since Preview 14. Use the dedicated cave runs above for the matched comparisons.
+
+| Test | Median | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| Coast | 7.563 ms | 9.017 ms | 9.270 ms |
+| Pool | 13.152 ms | 14.238 ms | 14.659 ms |
+| Cave | 15.039 ms | 16.159 ms | 18.100 ms |
+| [Moving route](../out/play-64/motion/timing.json) | 12.987 ms | 15.627 ms | 16.848 ms |
+
+The maximum moving draw was 20.992 ms at tick 510 near the waterline. Timing covers GPU draws only. The isolated offline client reported Realms authentication, an anisotropic filtering option warning and server lag. It finished the prescribed route. Shader reloads, 16 chunks, multiple GPU families, Voxy and Distant Horizons terrain coverage remain open.
+
+## Validation
+
+The [seven archive checks](../out/pack17.log), [96 renderer checks](../out/checks17.log) and [five offscreen studies](../out/study17.log) passed. A moving slab fixture compared newly covered and exposed regions with a reset trace using identical random seeds. Both produced identical raw light on the first changed frame. The stable portion retained its 16-frame history. A second fixture placed every half-resolution receiver on a black stripe and still retrieved incoming light for neighboring bright texels. These are synthetic tests. The in-game motion route changes location and weather but never performs this exact slab experiment.
+
+The [35-case matrix](../out/matrix17.log) used the pinned Iris parser on all five presets, diagnostics, disabled paths and combined options. It covered 1,844 program instances. The NVIDIA driver linked 746 distinct sources after deduplicating byte-identical stage groups. The [DH symbol and fallback check](../out/matrix17-basic.log) linked another 51 programs with representative material IDs. Those results do not validate distant geometry in a live client.
+
+The installer backed up Preview 14 and verified the side-by-side ZIP in MintRay-Lab against the exact archive used by runs 63, 64 and 65. Iris selection and saved pack options were unchanged. The ZIP contains 204 files. Diagnostic scripts, generated images, game data and temporary compiler output remain outside the archive.
+
+**Next experiment.** Build a moving door in the cave and extinguish its lamp while lava stays visible. Use fixed exposure, a constant frame size and paired paths with and without replay. Time the trace and reconstruction separately. Preserve the fast removal of indirect light before attempting to lower the ray budget.
+
+# Halcyon Native Preview 14
+
+[Archived build](../out/previous/preview14.zip) · [Roadmap](ROADMAP.md) · [Light transport](TRANSPORT.md) · [Cave benchmark](CASCADES.md) · [Voxy](VOXY.md)
+
+**Archive SHA-256** `e5f75ee9a1c4e2637b2a9f34f1f0ad60f81fd09f6eeae4a06856c216de1414c6`
+
+**Defaults.** High, 16×16 surface sampling and rounded cubes remain selected. The new default visuals are moving lava convection, a separate magma response, wind-driven rain curtains, eight lunar phases, smaller celestial disks, colored atmospheric scattering and an End black hole. For the giant try yaw 104°, pitch −27°. For the lens try yaw −61.5°, pitch −31°. The sky uses original procedural shading. The lens is artistic.
+
+**Opt-in work.** Water dispersion, disturbed night plankton, voxel emitter reflections, expanded LabPBR, half-resolution diffuse paths, reservoir replay, temporal smoothing and tripod exposures. Use the [camera route](PLAYTEST.md) for exact options. Modes 2 and 3 reject geometry changes but can retain a fading contribution after an illumination-only change. The local reflection approximation uses voxel classifications and propagated light. It does not capture general offscreen color. Temporal smoothing reprojects natural camera movement and uses a neighborhood clamp. It has no subpixel projection jitter.
+
+## Build and evidence
+
+[All 89 renderer checks](../out/checks15.log) passed on the final sources. [Run 57](../out/play-57/results.json) completed with the same archive and driver hash as run 56. After both runs the scene driver was corrected to target the End explicitly for the last teleport. The corrected camera still needs a live retest. No runtime files changed.
+
+The MintRay-Lab side-by-side archive matched this hash during Preview 14 testing. The installer preserved the previous ZIP and both settings files. [Run 56](../out/play-56/results.json) reached all three dimensions and produced 35 files. Use 34 for review. The final lens camera returned to the Overworld after the valid [End view](../out/play-56/frames/end.png). Treat [these black hole images](../out/test-lens-1.png) as offscreen evidence. The next run must explicitly teleport within the End.
+
+The measurements below compare High against the same archive with 14 experimental overrides. The client measured 96 GPU draws per scene at 2560×1440, eight chunks, RTX 3070. This is one run per condition. Neither total frame time nor individual option costs can be inferred.
+
+| Scene | High median / p95, ms | Combined median / p95, ms |
+| --- | --- | --- |
+| Gravel coast | 4.243 / 4.907 | 7.351 / 7.809 |
+| Pool | 5.560 / 6.015 | 12.450 / 13.110 |
+| Lava cave | 3.906 / 4.596 | 13.761 / 14.287 |
+
+The [combined motion route](../out/play-57/motion/timing.json) sampled 1,200 ticks. Median GPU draw time was 12.193 ms, p95 was 13.671 ms, p99 was 14.107 ms and the slowest draw was 14.665 ms. This trial used all 14 overrides. The default route contains the three stationary measurements only. Do not treat Preview 13 as a matched cost control. Keep the 16-chunk release benchmark open.
+
+The [interactive viewer](../out/Features.html) compares 13 camera positions. Each pair uses the same ZIP and camera driver. The late shots may differ in animation phase. Compare the crest at night, the lamp and pier, the light under the ice and the lava pool. The viewer deliberately excludes the invalid lens pose.
+
+**Next change.** The [combined cave](../out/play-57/frames/cave.png) has bright speckles on the wall compared with [High](../out/play-56/frames/cave.png). Repeat at fixed exposure, first changing only reservoir reuse, then adding voxels and reflections individually. Compare firefly rate and energy against independent paths. Leave these modes opt-in. [Night plankton](../out/play-57/frames/nightSurf.png) stays at the foot of the falls. Test a lower radiance there against the dark [unlit pool](../out/play-56/frames/nightSurf.png).
+
+**Diagnostic caveats.** Turn Long Exposure off before checking views 17 and 18. The shutter takes priority. Those views skip part of the normal lighting resolve, so temporal weight is indicative only. The GI tooltip describes a nonzero indirect sample count as required. That control affects the spiral and ambient occlusion. The experimental paths run independently. Two [depth overlap tests](../out/horizon15.log) and three [temporal tests](../out/temporal15.log) passed on the final shader sources.
+
+- Six [pack tests](../out/pack15.log) passed. The [32-case matrix](../out/matrix15.log) preprocessed settings with the pinned Iris parser and linked 1,651 native programs on the RTX 3070. The [fallback case](../out/matrix15-basic.log) linked 51 with DH symbols and representative material IDs. The mod injects real material IDs at runtime. Voxy is a separate callback interface.
+- Earlier trial [54](../out/play-54/results.json) completed the metal room, grazing angle and wet stone with reservoir paths, adaptive metering, temporal smoothing, displacement, voxel flow and lamps. [55](../out/play-55/results.json) completed those three cameras with a one-second shutter and Distant Horizons 3.4.1. The DH log reported two unexpected combined opaque/translucent passes during initialization. The test map did not establish the LOD transition. Keep vanilla terrain as the reference. Follow [Iris DH integration](https://shaders.properties/current/reference/mod-support/distant_horizons/) for the projection and depth conventions.
+- The [indirect light measurements](TRANSPORT.md) and [cascade study](CASCADES.md) are synthetic GPU fixtures. Use the [interactive error maps](../out/cascades/index.html) to check the thin wall, corner and sealed chamber. At matched time the 2D HRC variant used 1,294 KiB and scored 0.008933 direct RMSE. A 32-ray grid traversal used 16 KiB and scored 0.007840. HRC remains a laboratory option.
+- Full gameplay coverage of Voxy, authored resource packs, temporal camera cuts, other GPU vendors, 16-chunk performance and extended stability remain open. Follow the [roadmap](ROADMAP.md) before extending or publishing.
+
+# Halcyon Native Preview 13
+
+[Water comparison](../out/Water.html) · [Current survey](../out/Currents.html) · [Archive](../out/previous/preview13.zip) · [Rollback](../out/previous/preview12.zip)
+
+**Archive SHA-256** `804b2cf24c2d80fc9df2b446ddab5bec4b92621b21cb4bcdedc5a1562172eece`
+
+The optional Overworld current pass relaxes local slopes across a 64 × 32 × 64 surface field. It rejects solid and unknown neighbors, limits tracing through corners, and detects falling sheets and bubble sources. Surface displacement uses bounded horizontal and vertical motion pinned at dry edges. Wave groups, impact foam, rain crowns and splash glints respond to the selected world grid. The shader estimates visible motion, leaving gameplay physics to the game.
+
+- [Survey 49](../out/play-49/results.json) verified four headings, imposed slopes, a closed dam and two isolated bubble sources before the final falloff change. The current fixture measured speed increasing from 0.6660 to 0.7734 beside the post with lateral flow around it. The blocked test rows stayed at zero. Mesh tests covered 8,192 samples.
+- The [driver matrix](../out/matrix14-release.log) linked 1,116 programs across 22 cases. [Fallback](../out/matrix14-basic.log) linked 49. Run 51 timed out on startup. Independent retry [52](../out/play-52/results.json) returned 15 water frames. [Run 53](../out/play-53/results.json) returned 33 scenes and a full [motion trial](../out/play-53/motion/timing.json) with Voxel and Natural displacement.
+- At 2560 × 1440 and eight chunks the 1,200-tick route measured 6.291 ms median, 7.017 ms p95, 7.888 ms p99 and 9.675 ms maximum GPU draw time. This is a single trial. The installed copy matched the hash above and preserved both Iris selection and Native settings. Remaining checks include real shorelines, stacked falls and negative-coordinate walks at all grid extremes.
+
+# Halcyon Native Preview 12
+
+[Compare nine lighting scenes](../out/Lighting.html) · [Build archive](../out/Halcyon-Native.zip) · [Previous archive](../out/previous/preview11.zip) · [Active roadmap](ROADMAP.md)
+
+**W1 handoff at Preview 12.** Use the four channel headings, current and dam in [run 44](../out/play-44/results.json) as scene references. Capture occupancy and velocity with the optional current solver enabled before changing foam. Check that a closed dam stops imposed current and that removing a post clears its wake. Keep the low-sun pan and dense lamp timing open under L1.
+
+## What changed
+
+- High and Ultra now use continuous weighted shadow filters with 9 and 16 paired comparisons on supported hardware. The old early exit could cut across a widening shadow. The new filter follows blocker separation and limits the depth correction per sample on inclined receivers. Lower tiers retain the smaller sampling pattern.
+- Sky and ground fill respond independently of direct sun visibility. Contact shadows remove direct light without taking out the surrounding fill. The reduced-resolution contact pass rejects coplanar samples and resolves across matching surfaces.
+- **Lighting → Local Block Light** checks the mapped emitter and tests paths to different parts of its surface. **Screen-Space Contact Shadows** and **Local Block Light** remain opt-in. **Diagnostics** gains eight views for visibility, direct light, sky and ground, block lighting, ambient occlusion, diffuse bounce, contact shadows and the two lightmap levels.
+
+## Matched images
+
+[Preview 11 control](../out/play-41/results.json) and [Preview 12 candidate](../out/play-43/results.json) used the same scene driver, manual exposure, neutral stock, 16×16 grid, local lamps and half-resolution contacts. Grain and glare were off. Run `python -B tools/shadow_review.py 41 43` for the measurements below. They describe four edges in 1600×900 display images. The step column is the 90th percentile of the largest adjacent brightness change along each scan, normalized to edge contrast. The last column measures RMS deviation from a straight edge.
+
+| Shadow | Contrast, luma levels | 10–90% width, px | Step | Edge deviation, px |
+| --- | --- | --- | --- | --- |
+| Deck | 81.18 → 77.67 | 9.31 → 8.50 | 14.19% → 12.34% | 0.64 → 0.29 |
+| Canopy | 81.32 → 78.25 | 16.57 → 11.45 | 10.15% → 9.43% | 0.82 → 0.34 |
+| Low sun, deck | 82.18 → 78.53 | 16.87 → 15.99 | 8.59% → 7.17% | 1.25 → 0.54 |
+| Low sun, canopy | 82.46 → 79.53 | 41.36 → 28.48 | 8.37% → 4.55% | 1.89 → 0.94 |
+
+The transitions narrowed and the steps decreased in all four samples. Contrast fell slightly with the restored fill. Some stair-stepping remains in the [low canopy](../out/play-43/frames/penumbraLow.png). A continuous grazing-angle pan still needs its own paired test.
+
+## Verification and limits
+
+- Isolated Minecraft Java 1.21.11 with Iris 1.10.6-vibris.3 on an RTX 3070, NVIDIA 617.42. Run 44 completed 33 captures across all three dimensions. Moving the camera before constructing the fixture fixed the unloaded-position errors from runs 39 and 40. Both [metal](../out/play-44/frames/metalReflection.png) and [wet stone](../out/play-44/frames/wetStone.png) now show the intended geometry.
+- [Moving route](../out/play-44/motion/timing.json) at 2560×1440 and 8 chunks recorded 1,200 GPU draw intervals across the rainy pier and dive. Median 5.27 ms, p95 7.08 ms, p99 8.06 ms, maximum 11.72 ms. Stationary median / p95 over 96 draws each was 4.43 / 5.83 ms in the meadow, 5.47 / 6.57 ms at the pool and 3.66 / 4.92 ms in the cave. The pool median rose from 5.18 ms in run 40. Repeat matched trials before attributing the difference. These GPU intervals exclude other frame costs and the motion route lacks a paired control.
+- [Driver matrix](../out/matrix13-final.log) passed 860 links across 17 cases. The [fallback](../out/matrix13-fallback.log) passed 49. Six pack tests and 43 renderer tests passed, including [inclined shadow receivers](../out/p12-shadow.log), [six lamp apertures and stale emitters](../out/p12-lamp.log), and [contact at three resolutions](../out/p12-contact.log). Coast and storm studies rendered offscreen.
+- Inclined receivers initially self-shadowed. The corrected filter passed the plane and thick-blocker controls through 5:1 slopes. Very thin blockers at grazing angles may still leak. Unknown voxels, one source per bin and the transition back to scalar light limit local lamp accuracy. Dense groups need their own timing run.
+- Installed to MintRay-Lab after matching the archive against runs 43 and 44. The active pack selection and saved options were unchanged. SHA-256 `b5758cc23b32dbf615379a64bcd2a6a7a99f0770149d2a0333d8eb1f1053d399`.
+
+---
+
+# Halcyon Native Preview 11
+
+**Next work** — [L1 in the active roadmap](ROADMAP.md#l1--sharper-light-with-smooth-shadow-gradients). Begin with the fence and doorway gradient controls. Keep the [earlier experiment notes](EXPERIMENTS.md) as reference. Compare stationary and moving views separately.
+
+[Preview 10 in game](../out/play-39/frames/end.png) · [Preview 11 in game](../out/play-40/frames/end.png) · [Round offscreen study](../out/orbit-round.png)
+
+The prior blue gas giant and broad gold bands missed the warm, stormy skyline in the supplied End references. The native End resolve in `shaders/lib/void.glsl` now shades a curved cloud deck with a sheared storm eye, layered warm haze, thinner ring gaps, rose and violet dust, and a brighter low horizon. The Overworld, moon, distant sun and comet sit behind the giant. All surfaces are procedural. This is an analytic sky model. The halo and clouds approximate depth without a full volumetric simulation.
+
+In **Sun, Moon and Planets**, Overworld in the End and Comet start on. Gas Giant Lightning starts off. These options are independent of all five profiles. The 16×16 surface grid, High profile and rounded cubes remain the defaults.
+
+## Evidence and limits
+
+- [Control 39](../out/play-39/results.json) and [candidate 40](../out/play-40/results.json) ran the same scene driver on the RTX 3070 in isolated Minecraft Java 1.21.11 with Iris 1.10.6-vibris.3. Each reached all three dimensions and captured 33 frames. The End comparison shows the storm, companion system, comet and warm rings at the same camera pose. The dragon and animation times differ. No End GPU timing or continuous motion comparison was taken.
+- Both runs logged five unloaded-position errors setting up the metal fixture after coastal dawn. Exclude the metal and wet-stone shots from this pair. The test driver now moves to the fixture and waits for chunks before filling blocks. The test runner now rejects that log message. The new driver compiled. Repeat the full route to verify the fixture before trusting its images.
+- [Iris and WGL matrix](../out/matrix12.log) passed all 458 program links across nine cases, including all five tiers. Six pack checks and the lighting, optics, ice, reflection and transport tests passed. Three new offscreen checks in `tools/sky_checks.py` cover companion and comet isolation, localized lightning and decay, finite color and time wrap at shape and bevel extremes. The lightning test and spherical comparison were offscreen. The earlier test assumed the comet tail stopped at a fixed column. It now checks the opaque planet and distant opposite sky separately.
+- Stationary 1440p draw medians at eight chunks moved from 4.521 to 4.504 ms for meadow, 5.431 to 5.180 ms for pool and 4.103 to 3.658 ms for cave. Other GPU tests overlapped the control, the server reported stalls, and these timings cover the Overworld. Draw no performance conclusion about the End from them.
+- Installed `Halcyon-Native.zip` in MintRay-Lab. Verified SHA-256 `a57e22364235e2e11bd9b601cb4fe5d7bcf179adb55d98b4340ebf288b7ada8c`. Only the packaged README differs from run 40. All game shader files matched byte for byte. The Iris settings and shader options were unchanged. The [prior ZIP](../out/previous/preview10.zip) remains available for rollback.
+
+---
+
+# Halcyon Native Preview 10
+
+- **Materials → Opaque Material Reflections** replaces the approximate ambient specular term on Overworld LabPBR terrain and native metals. The resolve reads world-space normals, material roughness and RGB Fresnel reflectance. It uses the existing depth-checked screen-space reflection trace and analytic sky fallback. The [matched metal fixture](../out/opaque-reflections-comparison.png) shows the emission and red test wall reflected in metal.
+- **Lighting → Screen-Space Diffuse Rays** traces three or four bounded cosine rays against opaque depth. It replaces the previous diffuse bounce approximation while retaining screen-space occlusion. A synthetic GPU test confirms that valid rays transfer color from a wall and reject sky, offscreen and coplanar hits. It covers a single local bounce and has no persistent GI history.
+- **Photography → Exposure Metering → Adaptive** stores one pixel of exposure history. Brightening and darkening use separate rates. Camera jumps, large turns and medium changes reset the meter. The standalone GPU test verified convergence across 30, 60 and 144 FPS inputs and invalid-history recovery. The one-pixel composite uses [Iris buffer sizing](https://shaders.properties/current/reference/shadersproperties/rendering/) and [non-cleared history](https://shaders.properties/current/reference/constants/buffer_clear/).
+- Wet stone gains patchy puddles. Four depth probes estimate nearby depressions and drainage, then select a coherent surface film and matching ripple strength. Synthetic depth tests passed for flat ground, a raised rim, drainage and an unrelated distant edge.
+
+Diffuse rays, opaque reflections and the adaptive meter are opt-in. The package continues to use original Native shader code. HRC, long-range or multi-bounce path tracing, SVGF, ReSTIR GI, and both LOD integrations remain open. The exposure history is a separate scalar signal from GI history.
+
+The final archive passed six pack checks and linked 210 raster or compute programs across four configurations. [Focused Iris run 38](../out/play-38/results.json) completed with diffuse rays, adaptive exposure, LabPBR, contact shadows, flood GI, voxel water and opaque reflections enabled. The [wet-stone capture](../out/preview10-wet-stone.png) shows a puddle reflecting the bright panel. This run exercises the Overworld and confirms combined rendering. It does not independently measure exposure convergence during a live camera move.
+
+The exact archive from run 38 was installed in MintRay-Lab. Iris still selects Halcyon-Native.zip.
+
+[Final ZIP](../out/Halcyon-Native.zip) · [Roadmap](ROADMAP.md)
+
+---
+
+# Opaque reflection preview
+
+**Materials → Opaque Material Reflections** enables an experimental Overworld terrain pass. Native metals and decoded LabPBR materials use captured world-space normals, material roughness and RGB Fresnel response. A depth-checked screen-space ray samples the opaque scene. Analytic sky and ground illumination cover misses. Rough materials favor that fallback. The pass reads the original opaque buffer and writes into the normal deferred resolve, keeping it available to water and ice without feedback.
+
+The feature defaults to Off. It adds two full-resolution material buffers and shares the existing reflection ray budget. Offscreen objects still require environment captures or another world-space source. This pass does not add path tracing, temporal accumulation, or mod compatibility.
+
+[Build archive](../out/Halcyon-Native.zip) and [workflow](PLAYTEST.md). The GLSL matrix linked 204 programs across four configurations, including the combined PBR, flood lighting and contact-shadow path. The focused in-game comparison uses runs 35 and 36.
+
+---
+
+# Halcyon Native Preview 09
+
+- **Aerial Depth** adds a low aerosol layer and wavelength-dependent atmospheric extinction over the existing haze. The sun can light the layer at dawn without filling enclosed caves with daylight. The model uses approximate sea-level and molecular scale heights.
+- **Procedural Terrain Relief** adds world-anchored pore and grain normals to common rock and sediment. The details fade with projected footprint. Authored LabPBR material parameters take precedence.
+- **Water Surface Displacement** is an experimental vertex pass for open water. Four mapped wet cells must agree before a corner moves. Unmapped water, shorelines, accessible corners near the volume edge, and low flow surfaces retain their original geometry. The optical rays use the displaced position and its long-wave slope. River current estimation uses the original surface slopes. The volume covers the near field and requires the Iris custom image path. Underwater camera classification still comes from the game.
+- **Photographic Aperture** and **Focus Distance** add a depth-aware disc gather in linear HDR for stills and video. The focal plane stays sharp and foreground samples suppress far-edge bleed. The circle of confusion is capped at 23 pixels. Very thin silhouettes and layered translucent surfaces remain approximate.
+
+Aerial depth and terrain relief are on by default. Displacement and aperture start off because of the scope and cost of those paths. The existing 16×16 water grid remains selected.
+
+Six build checks and 19 optics tests passed, including the wet-corner guard, a finite-difference check of mesh slope, the height-column integral, and the focal plane. Lighting, ice and reflection tests also ran. The isolated route compares **Water Edge**, **Waterline**, and **Coastal Dawn** at identical camera settings, with matching earlier fixtures for waterfalls, pond reflections and the End. The lens scene uses a five-block focus distance and an aperture strength of 1.
+
+The [Preview 08 control](../out/play-30/results.json) and [Preview 09 run](../out/play-33/results.json) completed across all three dimensions, with 30 named views each. The [matched water, dawn, and waterfall comparison](../out/preview09-in-game.png) shows the near focus plane and softened background with the optional lens enabled. It also shows how much the base terrain and atlas still shape the final image. The guard and wave slope were verified independently on the GPU. The live comparison enables multiple features and cannot isolate the contribution of each.
+
+The final Iris and OpenGL matrix linked 1,488 programs across 30 configurations. Earlier runs 31 and 32 stopped before completion, while run 33 used the final archive byte for byte. Run 33 reached 6.168 ms p95 in the meadow, 7.517 ms at the pool, and 5.927 ms in the cave at 1440p and eight chunks. Background load varied between these single runs. These figures are draw times.
+
+Preview 09 is installed in MintRay-Lab as Halcyon-Native.zip. The selected archive and Iris configuration were preserved. A more photo-real material scene and temporal validation across the actual waterline are still needed before promoting the optional mesh.
+
+---
+
+# Halcyon Native Preview 08
+
+**Lighting Contrast** defaults to 1.25. The main daytime beam is stronger, ambient fill recedes in the shade, and local sources have more headroom. The contrast change fades out around the sun-to-moon transition. The twilight regression test measures a luminance step of approximately 0.000001 across the horizon.
+
+**Shadows.** High moves from 2048² to 4096² and from five to nine comparison taps. Ultra uses 6144² and 16 taps. The menu offers 8192². High skips the blocker search where the center and four surrounding comparisons agree. Receiver-plane depth correction tracks sloping faces across the filter footprint. On supported Iris builds, separate [raw depth and comparison samplers](https://shaders.properties/current/reference/buffers/shadowtex/) allow blocker-distance estimates and a variable filter radius. A small output dither runs even with film grain off to reduce display quantization bands. It cannot remove source-image banding or prove temporal stability across every scene.
+
+**Water.** Crossing wave groups use slowly varying phase, height and direction, with steeper crests and irregular foam cover. Four overlapping short-wave groups break up the dominant crests on Medium and above. Shelter, river motion, rain impacts, optical depth and the selected pixel grid still apply. In a fixed synthetic 48×48-block sample, the directional slope variance ratio moved from 0.638 to 0.956. The largest windowed spectral peak fell from 5.74% to 1.44% of power across the sampled field. The measurements describe this fixture at one time. This study measures shaded slopes independently of actual surface displacement.
+
+The build, optics, lighting, ice, and reflection checks passed. The original Iris sampler fallback linked in a 24-configuration matrix before the final refinements. Trial 26 exposed a duplicate variable in the optional raw-depth branch that this matrix missed. The final hardware-sampler matrix linked 1,186 programs in 24 configurations. [Compare the matched shadow and water scenes](../out/preview08-lighting-and-water.png). The shadow transitions show finer edge detail. Some glancing water reflections still form long highlights because the surface geometry remains flat.
+
+The [Preview 07 control](../out/play-25/results.json) measured meadow, pool and cave p95 draw times of 5.222, 6.865 and 5.587 ms. [Preview 08](../out/play-29/results.json) measured 9.744, 10.855 and 9.144 ms respectively. Both used High at 1440p and eight chunks on the RTX 3070. These are single runs with background and tick-load variation. The higher shadow resolution and variable filter add work. Shadow Resolution remains independently adjustable in the Quality menu.
+
+The [Preview 08 archive](../out/Halcyon-Native.zip) matches run 29 byte for byte. The isolated client completed the Overworld, Nether and End and captured 27 named views. Preview 08 is installed as the selected Halcyon-Native.zip in MintRay-Lab. The installation preserved Iris settings.
+
+The [render roadmap](ROADMAP.md) covers directional lightmaps, trace and history requirements, ReSTIR SSGI, SVGF, water and lava displacement, volumetric coefficients, and separate Voxy and Distant Horizons test routes. Preview 08 focuses on direct lighting and water shading. HRC, expanded path tracing, physical water mesh displacement, and LOD integrations remain pending.
+
+---
+
+# Halcyon Native Preview 07
+
+| Control | Implementation |
+| --- | --- |
+| Lighting → Voxel Light Propagation | A seven-dispatch compute chain seeds warm and soul emitters, then diffuses six steps over the local 64 × 32 × 64 occupancy grid. Two RGBA16F volumes consume 2 MiB. Solid cells block propagation. The flood term softens mapped lamp shadows in opaque Overworld terrain. |
+| Lighting → Screen-Space Contact Shadows | Seven samples trace short sun and moon rays against opaque depth. A depth-aware resolve applies the mask only to the stored direct celestial light. The existing shadow map covers larger occluders and objects outside this pass's view. |
+| Rendering Quality → Contact Shadow Resolution | 50%, 75%, or 100% dimensions for the contact buffer. The scene, depth, and UI retain the loader's main resolution. |
+| Materials → LabPBR Terrain | Tangent-space normal reconstruction, material AO, perceptual roughness, dielectric F0, eight hardcoded conductor IDs and albedo conductors, porosity, thin-material transmission, emission, and an eight-layer atlas-bounded parallax pass. |
+
+The new shading paths are opt-in. Contact shadows cannot see offscreen geometry. The flood field transports emissive light locally. It does not simulate sunlight bounce or trace specular reflections. LabPBR currently covers opaque and cutout terrain. PBR normal maps and depth data were exercised with synthetic GPU textures. An authored resource-pack scene is still pending.
+
+Material channel definitions and conductor optical indices come from the [LabPBR 1.3 standard](https://shaderlabs.org/wiki/LabPBR_Material_Standard). The shader uses [Iris buffer directives](https://shaders.properties/current/reference/shadersproperties/rendering/) for the relative contact pass size. HRC and whole-scene render scaling remain pending.
+
+Six build checks passed. Fourteen optics tests passed, including real compute dispatch through an aperture, closed-wall isolation, and LabPBR atlas decode and conductor math. Lighting, ice, and reflection checks passed. The Iris and OpenGL matrix covered 24 configurations, including the combined path and all three contact resolutions.
+
+[Trial 22](../out/play-22/run.log) caught an Iris clear-color parser error. [Trial 23](../out/play-23/results.json) verified the combined routing in game and exposed a buffer-format warning. The final build uses Iris format names and applies the correct perceptual roughness before GGX squares it. [Final trial 24](../out/play-24/results.json) exercised all options together. The [scene comparison](../out/preview07-review.png) pairs the daylight, pool, and two-lamp views. Isolated 1440p GPU draw times at eight chunks reached 10.623 ms p95 in the meadow, 7.056 ms in the pool, and 6.267 ms in the cave. These are individual runs with different background loads. They do not isolate the cost of the compute or contact pass.
+
+The tested archive is [Preview 07](../out/Halcyon-Native.zip), SHA-256 `663c1be1604891e0191d5ca3ce510fb0260e904c2b27115f8843fed4433b2602`. The active MintRay-Lab copy is locked by another process, so the new pack is available in the workspace ZIP. Native's existing reflection rays, water and ice optics, air volumes, photographic controls, diagnostics, rounded-cube and spherical planets, and silhouette smoothing remain available.
+
+---
+
+# Lamplight • Halcyon Native Preview 06
+
+**Lighting → Local Block Light** enables an experimental Overworld terrain pass. The shadow pass records submitted opaque cells and groups nearby emitters in an eight-block world grid. Two rays per contributing emitter estimate visibility. Warm and soul sources use separate spectra. At the edge of the mapped volume and beyond the local radius, the pass fades into the existing block light. The shared occupancy image is 512 KiB. The coarse emitter image adds 1 KiB.
+
+**Exposure Metering** adds Center Weighted and Manual modes alongside Eye Light. Center Weighted uses low-resolution scene luminance and clamps compensation to −1.25 through +1 EV. It meters each frame independently. **Ice Dispersion** optionally separates red and blue refraction samples through clear ice, with depth rejection and a two-pixel offset limit. **Diagnostics** adds White World, Opaque Face Normals, Depth, and HDR Luminance. White World preserves texture alpha, cutouts, metals and emissive faces.
+
+The capture treats solid-stage geometry as opaque at block resolution. It can miss geometry that was never submitted, and it keeps one representative source per bin. Cutouts and translucent material do not block these rays. The directional term applies to terrain shading. Underwater lighting, moving entities, lava transport, and emissive reflections still use their existing paths. The option defaults to Off in all five presets while the implementation is evaluated.
+
+An offscreen GPU test verifies full blockage, a two-cell opening, reverse traversal and a diagonal ray. Six build checks and the optics, lighting, ice and reflection suites passed. The Iris parser and RTX 3070 linked 1,029 programs across 21 configurations, covering all diagnostic views and simultaneous voxel water, local light, ice dispersion and scene metering. The coast study rendered with the default profile.
+
+[Preview 05 control](../out/play-19/results.json) and [Preview 06 experiment](../out/play-20/results.json) use the same camera route and disable indirect light for a direct-light comparison. Both use isolated Minecraft Java 1.21.11 instances with Iris 1.10.6-vibris.3. The lamp fixture includes warm and soul sources, two solid posts, a turn to floor level, and removal of the warm source. [Compare the three paired scenes](../out/lamplight-comparison.png). In the experiment both posts interrupt the key light, the soul lamp lights the left side in blue, and the warm patch disappears after its source is removed.
+
+At 1440p and eight chunks, cave p95 was 6.523 ms in the control and 9.187 ms with local lighting. Meadow p95 was 3.653 and 8.402 ms respectively. Pool medians moved in the other direction, from 7.642 to 3.734 ms. These single runs include changing background load. Repeat them and isolate the shadow pass from ray cost before setting a budget.
+
+[Combined camera and lighting run](../out/play-21/results.json) completed all three dimensions with center-weighted metering, ice dispersion, local lighting and the default indirect pass enabled. [Ice capture](../out/lamplight-ice-meter.png) verifies the combined path in a daylight fixture with an opaque fence in front and a lantern beyond the ice. It does not isolate the two-pixel chromatic offset. Diagnostic views linked offscreen and still need an in-game visual pass.
+
+The final ZIP matches the run's 132 shader files byte for byte. The other ZIP entry is the updated README. Installed as the canonical Halcyon-Native.zip in MintRay-Lab. The instance currently selects Halcyon-Native (2).zip. Iris settings and the legacy Halcyon archive were verified by hash.
+
+---
+
+# Undertow • Halcyon Native Preview 05
+
+**Water Currents** in **Oceans and Rivers** defaults to **Surface**. Sloping water adds downhill ripples and moving foam. Surface direction comes from the geometric slope in world axes. The existing wind, rain, waterfalls and 16×16 effect grid still apply. Flat water receives no downhill term. **Off** removes the new current term.
+
+**Voxel (Experimental)** records submitted material and height samples in a 64 × 32 × 64 integer image during the Overworld shadow pass. It adds a weighted downhill estimate from immediately adjacent wet cells. **Survey** colors wet samples by height and current and uses magenta for missing coverage. Both options require Iris custom images and reversed culling. The default Surface mode uses the same GLSL 330 rendering path without allocating the voxel image.
+
+This is a local gradient estimate. Connected flow through flat sections, obstruction-aware foam transport, light occlusion and full-world voxel coverage remain research. A cell with no submitted geometry has unknown contents. Bubble columns retain water shading and are excluded from the downhill calculation.
+
+The test driver adds a spectator channel with four camera headings, a fixed inlet, a lantern on a post and a dam that interrupts the stream. The GPU optics suite checks downhill direction under mirrored and rotated projections plus zero gradient on flat surfaces. The Iris/WGL matrix linked all 49 programs in 14 cases, including Off, Voxel and Survey.
+
+[Preview 04 comparison run](../out/play-15/results.json) used the new driver and the archived Preview 04 renderer. At 1440p, the pool measured 4.029 ms median and 4.470 ms p95 at eight chunks. The moving route measured 6.206 ms median and 7.747 ms p95. [Preview 05 Surface](../out/play-17/results.json) completed the same isolated route and loaded all three dimensions. The pool measured 4.047 ms median and 5.033 ms p95. The moving route measured 6.065 ms median and 7.929 ms p95. The route hit 17.285 ms once at tick 108. The comparison run peaked at 13.709 ms at tick 301. Background GPU utilization and server tick delays varied. Use the recorded render distance for each sample. Treat these single runs as provisional.
+
+[Channel comparison](../out/undertow-current-comparison.png) shows Preview 04 on the left and Surface on the right. It captures the shading change at one moment. The water phases can vary across runs.
+
+[Survey run](../out/play-18/results.json) completed on the same Iris client. [Four overhead headings](../out/undertow-survey.png) show wet cells curling around the post with height bands anchored to the channel. Outside the local image, visible water is marked magenta. The dam capture shows the downstream surface receding. The survey confirmed coverage in this fixture. Complete geometry coverage and consistent timing on other scenes and devices still need measurement.
+
+Survey reached 15.279 ms p95 at the pool. Its extra shadow geometry and diagnostic path need separate profiling before voxel mode could become a default. The local [Preview 05 ZIP](../out/Halcyon-Native.zip) contains the same shader bytes as both client runs. The MintRay-Lab copy is currently open in another process, so the installer could not replace the Preview 04 archive there.
+
+---
+
+# Tideglass • Halcyon Native Preview 04
+
+[Compare Preview 03 and Preview 04](../out/Review.html) in a browser. This self-contained page includes 46 lossless game captures. Select **At the surface** to see the low-angle water fix. Select **Ice and lamplight** for the fence, leaves and lamp. Drag the divider over a feature or use the full-view buttons. The timing chart links to seven positions on the camera route.
+
+## What changed
+
+| Scene | What to look for | Implementation |
+| --- | --- | --- |
+| At the surface, tick 500 | The sky reflection to the right of the falls stays above the bed. The earlier capture showed dark serrated wedges. | `water.glsl` limits the wave slope projected toward the camera. `reflection.glsl` checks the depth of each contributing color tap and rejects false crossings. |
+| Downpour, wet planks | The blue squares in the old view give way to softly lit square splashes. Rings perturb water and wet top faces. | `impacts.glsl` drives world-anchored radial disturbances. `splash.glsl` and the particle program shade the droplets with local light and fade them near the eye. |
+| Under the canopy, tick 300 | Check the leaf silhouette against sky and the sharp pixels on the trunk. | `edges.glsl` estimates local coverage only at depth discontinuities. Haze now resolves in the composite pass before edge mixing. No new render target, jitter or frame history. |
+| Ice and lamplight | The fence in front stays sharp. The background softens through the central pane, with patchy frost and trapped air. | `ice.glsl` applies refraction, wavelength-dependent attenuation, filtered transmission and grazing reflections to ordinary and frosted ice. Packed and blue ice are opaque. |
+
+**Controls** — High remains the default. The surface grid is 16×16, the celestial bodies use curved cubes, and the film stock is Daylight. Photography → Silhouette Smoothing defaults to 0.75 with a true Off setting. Oceans and Rivers → Splash Lighting defaults to On. All five tiers preserve those choices.
+
+## Test record
+
+Minecraft Java 1.21.11, Java 21, Fabric Loader 0.19.5, Fabric API 0.141.7, Iris 1.10.6-vibris.3, Sodium 0.8.6, Ryzen 7 3700X, GeForce RTX 3070, driver 617.42. The [isolated client](PLAYTEST.md) built separate temporary worlds and exercised all three dimensions. The script verifies the camera pose and framebuffer on each of the 1,200 sampled draws. The camera route crosses the waterline twice and ends with a five-second hold at 20 ticks per second. Camera positions match. Clouds, water, particles and the animation clock can differ. Only the seven named route frames were saved per run.
+
+- [Run 11](../out/play-11/results.json) used Preview 03, SHA-256 `8b122cf8c66d5aa41285bf3e320a6917c40ce80f84802275d5e54b52440b9862`. [Run 13](../out/play-13/results.json) used Preview 04, SHA-256 `4d79ed667b26abb11f748ea627e2feabf485d867126e88a62fc455634af9b6dc`. The camera driver SHA-256 is `100813d94d878df7ffef7a2e2b39d87910c4c6c2dccb70c488f2a81a02559243`.
+- A first intermediate build failed to link when the display program no longer declared the camera uniform. Restoring the shared declarations fixed the link. In run 12 the jagged reflection was gone but fading all nearby particles left intrusive blue squares. The final version confines the light adjustment and near fade to the splash selection.
+- All 28 automated tests passed. The suite includes six packaging and routing checks plus 22 offscreen GPU checks. Of 262,144 deliberately challenging facet and angle combinations, 87,670 previously reflected into the wrong half-space. The revised test found zero. Stray red contribution from a bright foreground strip and confidence in a missed ledge both dropped to zero in the fixtures.
+- The moving synthetic diagonal had cumulative squared error 15.009 before smoothing and 3.833 after smoothing against 32×32 subpixel coverage. The tilted checkerboard and axis-aligned control were unchanged. A lit-background ice test returned mean linear RGB (0.767, 0.832, 0.847) at 0.1 blocks and (0.307, 0.467, 0.512) at 1 block. A 50× foreground stripe did not leak through the pane.
+- The target Iris validator processed 125 shader sources, 20 menu controls and five profiles. All 539 program links and 1,078 stages passed in 11 configurations including minimum and maximum controls. A second Iris checker passed 49 of 49 programs in each of ten configurations with matching links reused. The five quality profiles were compile-tested. The full game route used High and the separate no-bounce control.
+- The [noon](../out/coast.png), [marsh](../out/marsh.png), [sunset](../out/sunset.png), [storm](../out/storm.png), [cube](../out/orbit.png) and [round](../out/orbit-round.png) studies are synthetic. The comparison page exclusively uses in-game captures.
+
+## Rendering cost
+
+OpenGL draw times in milliseconds at 2560×1440. The three stationary views use 24 warm-ups and 96 measured draws. During the moving route one extra draw per client tick is timed outside screenshot capture, simulation and window presentation. Results include GPU command delivery stalls. They cannot establish gameplay FPS.
+
+| View | Chunks | 03 median | 04 median | 03 p95 | 04 p95 | 03 p99 | 04 p99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Coast | 16 | 4.397 | 4.478 | 5.626 | 6.202 | 6.195 | 6.758 |
+| Pool | 8 | 4.145 | 5.579 | 5.139 | 10.173 | 5.776 | 11.768 |
+| Cave | 8 | 2.798 | 3.637 | 3.790 | 6.640 | 4.412 | 7.260 |
+| Route | 8 | 3.948 | 4.232 | 5.041 | 7.381 | 5.648 | 8.201 |
+
+The median of the rainy route increased by 0.284 ms and p95 increased by 2.340 ms. In [run 14](../out/play-14/results.json) the same ZIP with indirect samples set to zero measured 3.573 ms median, 5.856 ms p95 and 7.020 ms p99. The shallow reflection wedge stayed clear in both 04 captures. The background light behind the ice remained visible and the opaque fence retained its contrast.
+
+Treat the differences as provisional. Run 13 had one isolated 16.446 ms draw at tick 289. Run 11 had two draws above 12.5 ms at other positions. The intermediate run peaked at 11.808 ms and the no-bounce run at 9.582 ms. The single slow draw did not recur at the same point. Each condition ran once. The test server logged occasional tick delays. The source export includes raw timestamp deltas for runs [11](../out/play-11/motion/timing.json), [13](../out/play-13/motion/timing.json) and [14](../out/play-14/motion/timing.json).
+
+The fixed 1440p synthetic storm also showed high variability across identical settings. The display pass with silhouette smoothing measured 0.188–0.208 ms median over four High trials versus 0.182–0.184 ms with the control off. In the second sweep, GPU utilization was 48–78% in the seconds before the synthetic workload and reached 99% during the sweep. Total GPU use during 25 samples of the no-bounce game route ranged from 37–50% and memory use from 3,250–3,405 MiB. Those figures include other workloads. The tests do not isolate a cause for the slowest game draws.
+
+## What remains
+
+The grazing water view still shows large projected grid cells close to the eye. Screen-space effects lose offscreen sources and can break up among thin leaves. Ice assumes at most one block of thickness and cannot resolve stacked transparent layers. Rain rings use an exposure estimate and are independent of sprite positions. [Iris particle IDs](https://shaders.properties/current/reference/miscellaneous/particle_properties/) have a separate branch covered by a shader probe. This client used the older fallback. A local check of the 254 vanilla particle textures found the three opaque splash colors only in the four splash sprites. Custom art that reuses those colors can opt out. No textures were copied into the pack.
+
+The 130-file ZIP installed alongside the original in MintRay-Lab matches run 13 byte for byte. The previous Native build is in `out/previous` locally. Iris still selects `Halcyon.zip`. The hashes of that archive, its settings and the Iris configuration were unchanged. This build remains a local experiment.
+
+Next, repeat the 60-second route three times per build on an idle GPU with synchronized device telemetry. Profile the pool first. Compare the 14-sample and zero-sample modes under identical load. Check the wet film on leaf silhouettes during a turn, then test overlapping glass, a moving entity behind ice, the hand, breaking particles and shader reload. Other GPUs, custom resource packs and gameplay FPS are unverified.
+
+This is an independent, AI-assisted local preview. No code or assets from other shader packs were used. No public release or license assignment was made.

@@ -1,0 +1,75 @@
+#include "/lib/settings.glsl"
+uniform mat4 gbufferModelViewInverse;
+#if defined HN_OVERWORLD && defined HN_WEATHER
+    uniform mat4 gbufferModelView;
+    uniform float frameTimeCounter;
+    uniform float rainStrength;
+    #include "/lib/wind.glsl"
+#endif
+#if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0
+    uniform mat4 gbufferModelView;
+    uniform vec3 cameraPosition;
+    uniform float frameTimeCounter;
+    uniform float rainStrength;
+    #include "/lib/water_mesh.glsl"
+    out vec4 waveSlope;
+    out vec3 originalWaterPos;
+#endif
+#if defined HN_TERRAIN && HN_LABPBR == 1
+    in vec2 mc_midTexCoord;
+    flat out vec2 atlasMidpoint;
+    flat out vec2 atlasHalfTile;
+#endif
+#if defined HN_TERRAIN || defined HN_TRANSLUCENT || (defined HN_SPRITE && defined IRIS_PARTICLE_PROPERTIES_SUPPORT)
+    #define HN_READ_ID
+    in vec2 mc_Entity;
+#endif
+out vec2 atlas;
+out vec2 illumination;
+out vec4 tint;
+out vec3 relativePos;
+out vec3 faceNormal;
+flat out int material;
+void main() {
+    vec4 eye=gl_ModelViewMatrix*gl_Vertex;
+    gl_Position=gl_ProjectionMatrix*eye;
+    relativePos=(gbufferModelViewInverse*eye).xyz;
+    #if defined HN_OVERWORLD && defined HN_WEATHER
+        // Shear about the viewer's height. The descending end of each
+        // streak travels downwind. Limit reach for high weather curtains.
+        relativePos.xz-=hnWind(frameTimeCounter)*clamp(relativePos.y,-9.0,9.0)*(0.14*rainStrength);
+        gl_Position=gl_ProjectionMatrix*(gbufferModelView*vec4(relativePos,1.0));
+    #endif
+    faceNormal=mat3(gbufferModelViewInverse)*(gl_NormalMatrix*gl_Normal);
+    atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
+    illumination=clamp(((gl_TextureMatrix[1]*gl_MultiTexCoord1).xy*16.0-0.5)/15.0,0.0,1.0);
+    tint=gl_Color;
+    #if defined HN_TERRAIN && HN_LABPBR == 1
+        atlasMidpoint=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
+        atlasHalfTile=abs(atlas-atlasMidpoint);
+    #endif
+    #ifdef HN_READ_ID
+        material=int(mc_Entity.x+0.5);
+        // Soul sand inherits sand relief. Keep magma distinct from lava.
+        if(material==112) material=111;
+    #else
+        material=0;
+    #endif
+    #if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0
+        waveSlope=vec4(0.0);
+        originalWaterPos=relativePos;
+        if (material==101 && HN_WAVE_STRENGTH>0.0) {
+            float coast=hnShoreCorner(relativePos);
+            float weight;
+            vec2 slope;
+            vec3 offset=hnWaterOffset(relativePos,frameTimeCounter,rainStrength,slope,weight);
+            float taper=1.0-0.76*coast;
+            waveSlope=vec4(slope*taper,weight*taper,coast);
+            offset*=taper;
+            if (any(notEqual(offset,vec3(0.0)))) {
+                relativePos+=offset;
+                gl_Position=gl_ProjectionMatrix*(gbufferModelView*vec4(relativePos,1.0));
+            }
+        }
+    #endif
+}

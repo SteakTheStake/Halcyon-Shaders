@@ -1,0 +1,21 @@
+{
+    "version": 1,
+    "excludeLodsFromVanillaDepth": true,
+    "opaqueDrawBuffers": [0, 5],
+    "translucentDrawBuffers": [0, 5],
+    "blending": {
+        "-1": "off",
+        "0": "SRC_ALPHA ONE_MINUS_SRC_ALPHA ONE ONE_MINUS_SRC_ALPHA"
+    },
+    "uniforms": [
+        "vxViewProjInv",
+        "viewWidth",
+        "viewHeight",
+        "gbufferModelViewInverse",
+        "cameraPosition",
+        "sunPosition",
+        "rainStrength",
+        "nightVision"
+    ],
+    "samplers": {}
+}

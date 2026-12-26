@@ -1,0 +1,187 @@
+# Reproducing real Minecraft frames
+
+The local Windows test runs a Minecraft single-player client through Fabric's client GameTest API, with only Fabric API, its separate client test module, Sodium, Iris and the small scene driver built here. Each run creates a new game directory in `out/play-N`. The scene driver constructs its own world. All commands affect only that world. The runner does not use a launcher account, read the player's settings, open existing saves, place files in an actual instance or change the shader selected by the player.
+
+## Local dependencies
+
+This is workstation-specific developer tooling. A player only needs the normal runtime ZIP. Keep the test jars, compiled class files, game directory, Java arguments and logs local.
+
+- Python 3.10+, a JDK with `javac --release 21`, and the existing PrismLauncher assets, game libraries and metadata on Windows
+- Minecraft Java 1.21.11, LWJGL 3.3.3, Java 21.0.10, Fabric Loader 0.19.5
+- Fabric API 0.141.7, client GameTest module 4.3.5, Iris 1.10.6-vibris.3 and Sodium 0.8.6
+- A matching intermediary-mapped client cached by the local MintRay-Lab installation
+
+`tools/playtest.py` lists precise file names. Recheck the intermediary names in `tools/NativeScene.java` when upgrading game versions. This program is a test mod only. Never put it in the shader archive or a normal play instance.
+
+## Procedure
+
+Pick a run number that does not exist. A previous directory causes a deliberate error to prevent accidentally reusing results. Run serially and leave the GPU idle for the timing sections.
+
+```powershell
+python -B tools/check.py
+python -B tools/lighting_checks.py
+python -B tools/optics_checks.py
+python -B build.py
+python -B tools/playtest.py 101 --chunks 16
+python -B tools/playtest.py 102 --chunks 16 --vanilla
+```
+
+The last command is the comparison case with Iris loaded and shaders disabled. The shorter default run uses 8 chunks everywhere. The 16-chunk option measures the landscape at the larger distance, then returns to 8 before the constructed scenes and dimension changes. Read the actual chunk count beside each measurement.
+
+- `frames/` contains 1600×900 game screenshots. Preserve originals for side-by-side review. Verify the meadow actually shows terrain, the central pool is liquid, the roof shades the water, the lantern emits light and the planet is present in the End.
+- `run.log` records the selected profile, dimension pipelines, screenshot paths and timings. An offline test identity can produce account service warnings. This Fabric test module also requests an unsupported anisotropic-filtering value on this client. Keep those messages distinct from GLSL compile and link errors.
+- `results.json` records the exact archive digest, frame names and timings on a successful run. Capture with the intended pack and settings. A successful exit only establishes test completion and the expected log and file evidence. Always inspect the frames.
+
+Use `--lamplight 1 --indirect 0` for the direct lamp fixture, or `--camera-lab --lamplight 1` for center-weighted exposure, ice dispersion and colored lighting with the default indirect pass. These switches apply to the isolated run. Under `frames/` the `lamps`, `lampTurn` and `lampRemoved` views provide paired checks for color, occlusion and changes to the emitter grid.
+
+Use `--systems-lab --camera-lab --lamplight 1` to enable Preview 07's combined flood field, LabPBR terrain, half-resolution contact shadows, voxel currents, ice dispersion, scene metering, and local colored lighting. This route uses vanilla Minecraft textures. The offscreen optics suite exercises authored synthetic LabPBR channels and wall-separated voxel flow.
+
+## Compare two runs
+
+After both runs succeed, run `python -B tools/review.py 101 102` with the Native run first and shaders-off control second. The script checks the build hashes, image sizes, scene lists and timing configurations. It embeds the original screenshots in `out/Review.html`. Open the file in a browser and use the slider, arrow keys or full-view buttons. Changing scenes preserves your comparison position. On narrow screens scroll the thumbnails horizontally. The viewer works offline. Keep it separate from the shader ZIP.
+
+To compare lighting revisions, pass the baseline Native ZIP explicitly to a second run of the same scene driver. For example, the lab used the Preview 03 archive from an earlier test directory. Verify its SHA-256 before starting the comparison.
+
+```powershell
+python -B tools/playtest.py 103 --chunks 16 --motion --archive out/play-10/shaderpacks/Halcyon-Native.zip
+python -B tools/playtest.py 104 --chunks 16 --motion
+python -B tools/review.py 104 103 --previous
+python -B tools/playtest.py 105 --chunks 16 --motion --indirect 0
+```
+
+The earlier archive is a local development artifact. Both sides of this comparison use shaders. The review requires matching scene driver hashes and different pack hashes for this mode. The default comparison mode expects the same pack with shaders disabled on the control side. The driver disables Fabric's client test network synchronizer to prevent a watchdog stall during startup. No network setting in a play instance is touched.
+
+The optional `--motion` adds a 1,200-tick route at 8 chunks in rain before the ice scene. Run it on both sides of a comparison. Each tick moves the spectator along an interpolated route and checks the camera and framebuffer. One extra complete 2560×1440 draw is measured per tick with OpenGL timestamps. Screenshots at seven fixed ticks are outside the timestamps. The JSON file `motion/timing.json` stores raw nanoseconds, pose coordinates and summary statistics. Compare the route medians and tails alongside the three stationary samples. The chart shows medians over consecutive groups of twelve draws. A route lasts 60 seconds at 20 ticks per second, with real elapsed time depending on client speed. No frame history is inferred between screenshots.
+
+Use `--indirect 0` for a separate control with the same ZIP. That switch writes a one-option sidecar inside the disposable directory only. Verify the custom profile in the test log. Never use it for either side of the default High gallery.
+
+The review tracks the High defaults and camera arrangement above. If the preset, dimensions or test setup change, revise the caption and scene notes before generating a new comparison.
+
+## Scene definitions
+
+The driver uses normal world generation with seed 1, spectator mode, an invisible HUD and controlled weather. The shots on land use coordinates near 166.5, 82, 157.5. A high test platform at the origin isolates the water and shadow cases above terrain. One section covers a one-block gravel bed and another looks down through deeper water. Two stone spillways differ in shelter. A sealed chamber below includes a shallow pool, lanterns and lava. Three Overworld captures share a spruce pier at (6.5, 137.3, 4.5) and yaw 91, pitch 8. Golden hour uses time 11100, rain uses 6000 and the night scene uses 18000. These occur after all three stationary timings. The ice court at (5.5, 137, 22.5) faces a central pane with lantern and leaves behind it, solid packed and blue ice, adjacent glass, and a fence and leaves in front. The isolated world also visits a lava basin in the Nether and the westward sky in the End.
+
+The scene is deterministic in layout. Fluid ticks, the precise position of clouds, dynamic particles and the shader time counter can differ. Compare spatial features in a crop or across multiple frames. Avoid exact RGB comparisons of moving surfaces.
+
+A loader issue can look like a renderer issue. Fabric's square chunk predicate can wait for distant corner chunks indefinitely at larger render distances. The driver checks a disk one chunk inside the requested radius instead. After loading, it lets the world tick before capture. A timeout is a test failure. Investigate the logged dimension, camera and chunk center before increasing a timeout.
+
+## What the timing means
+
+For each measured scene, the client resizes its framebuffer to 2560×1440 and runs 24 warm-up draws. It brackets another 96 complete game renderer draws with OpenGL timestamps, then reads the results and restores the previous size. The median averages samples 48 and 49. The nearest-rank p95 and p99 are samples 92 and 96. Each measurement includes the work submitted between stamps and can reflect stalls in GPU command delivery. It excludes PNG capture, normal tick advancement, window presentation and travel. This is a stationary draw timing. It does not predict player FPS, worst-case frame pacing or performance in a full modpack.
+
+Use the longer moving route in [DESIGN.md](DESIGN.md) before making a performance claim. Check GPU utilization and repeat across drivers and machines. Keep stock, grain, clarity and shape fixed when testing tiers.
+
+## Climate comparison
+
+Pick three unused run numbers. Use the same driver, default High settings, eight chunks, a 16×16 water grid and the fixed meter. The fixture changes biomes only in the disposable test world.
+
+```powershell
+python -B tools/playtest.py 301 --climate-study --archive out/previous/preview16.zip
+python -B tools/playtest.py 302 --climate-study --debug-light 19
+python -B tools/playtest.py 303 --climate-study
+python -B tools/climate_review.py 301 303 --chart 302
+```
+
+Open [the paired viewer](../out/Climate.html). It checks the driver hash, settings common to both archives, chunk count and nine capture pairs before writing. Follow the same post, sand shelf and three headlands through the noon biome changes. The close views separate the shallow bed from the deeper channel. Use the rainy dusk frame for the timing comparison. Wave, cloud and precipitation phases can differ across launches.
+
+**Biome Weights (19)** shows the live target above the eased response. Read left to right for cold coast, reef, dust, wetland, woodland and mountain. The check expects a mixed lower row four ticks after the warm to cold switch and at least 242/255 in the active column after settling. The fixture exercises five of the six columns. **Air Extinction (20)** can be captured in another run with `--debug-light 20`. Brighter surfaces have lost more light along the view ray. Inspect the near post, then the far wall. The chart excludes the final distance fade and rain curtains.
+
+To check launch order, repeat the current build in 304 and the previous archive in 305. Append `--repeat 305 304` to the review command. The viewer keeps the original images and reports both pairs of medians in its footer. Use each run’s JSON to check the tail as well.
+
+This is a controlled change under a stationary player. A walk across a natural boundary, a woodland interior and a dive under a roof are separate tests.
+
+### Altitude comparison
+
+```powershell
+python -B tools/playtest.py 306 --climate-climb --debug-light 20
+python -B tools/playtest.py 307 --climate-climb
+python -B tools/climate_review.py 306 307 --climb
+```
+
+In this separate fixture a level camera faces a stone wall about 80 blocks away. The route sets plains, old growth pine taiga and jagged peaks around the camera in turn. It checks the client biome and camera position at each stop. The same two ledges and groups of trees fill the foreground. Open [the altitude viewer](../out/Altitude.html). At each of five heights, the centre 32 × 16 pixels of the diagnostic show the fraction of light lost in air. Compare the gap above the low bank, the much denser mountain belt and the clear view above both. The normal frames show the same sightline in a separate run. Cloud and mist phases vary. These are discrete stops, so judge transition quality separately in flight.
+
+## Lighting comparison
+
+The focused Overworld route uses clear skies, neutral color, manual exposure, zero grain and zero glow. It visits the concrete receiver twice at time 8200, then at 10600, turns around two lamps, removes the warm lamp and opens a six-axis light box. Normal daylight and cloud motion can still change. Reserve unused run numbers and compare the same settings. These examples use the archived Preview 11 as a control.
+
+```powershell
+python -B tools/playtest.py 201 --light-study --lamplight 1 --contact 50 --archive out/previous/preview11.zip
+python -B tools/playtest.py 202 --light-study --lamplight 1 --contact 50
+python -B tools/shadow_review.py 201 202
+python -B tools/review.py 202 201 --lighting
+```
+
+The review writes a portable `out/Lighting.html` with lossless pairs. It checks the camera driver, ZIP digests and effective options. The numerical review measures 1600 × 900 display luminance at four fixed shadow transitions. Read the contrast and 10–90% width with the largest normalized step and RMS deviation from a straight contour. Lower contrast or more blur alone can improve a step metric.
+
+Use `--contact 0` to disable the contact pass. The other choices are 50, 75 and 100. Add `--debug-light N` on Preview 12 or later to isolate solar visibility (5), direct sunlight or moonlight (6), sky fill (7), block light (8), screen-space occlusion (9), bounce (10), contact (11), or lightmap levels (12). Debug views precede transparency and the camera. A disabled pass displays black. The red channel in the levels view is block light, blue is skylight. Keep a separate beauty run for final comparisons.
+
+The full route now moves back to the metal room and waits for loaded chunks before placing any blocks. A fixture placement failure invalidates the run. Use `--metal-only` for a short independent check.
+
+## Preview 14 integration
+
+Use fresh run numbers in place of these recorded runs. Start each command after the preceding client exits. Driver link batches affect timing.
+
+```powershell
+python -B tools/playtest.py 56 --archive out/previous/preview14.zip
+python -B tools/playtest.py 57 --motion --systems-lab --cinema --transport 4 --night-sea --local-reflections --lamplight 1 --water-mesh 100 --archive out/previous/preview14.zip
+python -B tools/feature_review.py 56 57
+```
+
+The slider compares the same archive and camera driver with 14 options changed together. It cannot isolate a single effect. Static draw times use 96 samples at 2560×1440. The moving camera only runs on the experimental side. Runs 56 and 57 used a final teleport that returned to the Overworld. The comparison excludes that frame. See the [rounded](../out/test-lens-1.png) and [spherical](../out/test-lens-0.png) studies for offscreen images.
+
+- `--transport 2`, `3` and `4` select two-bounce, four-bounce and reservoir modes. `--cinema` adds adaptive metering and temporal smoothing. `--tripod 1` starts a one-second exposure. GameTest screenshots resize the framebuffer, which can restart the shutter. Check elapsed time using `tools/temporal_checks.py` and a stationary native-resolution capture.
+- `--dh` copies just the pinned DH jar into the isolated game. Check for startup errors even if the frame list passes. Compare against an unmodded route with the same far shoreline. Use `tools/horizon_checks.py` to verify projection overlap.
+- The [Iris render target rules](https://shaders.properties/current/reference/shadersproperties/rendering/) limit resized attachments to non-geometry passes. The contact resolution slider controls that pass only.
+- For independent offscreen Voxy interface checks follow [VOXY.md](VOXY.md). Test Voxy and DH separately.
+
+## Fixed-camera cave study and motion route
+
+Use fresh run IDs. These are the recorded Preview 15 commands. Keep clients and GPU link jobs sequential.
+
+```powershell
+python -B tools/playtest.py 58 --cave-study --transport 4 --archive out/previous/preview14.zip
+python -B tools/playtest.py 59 --cave-study --transport 0 --archive out/previous/preview14.zip
+python -B tools/playtest.py 60 --cave-study --transport 3 --archive out/previous/preview14.zip
+python -B tools/playtest.py 63 --cave-study --transport 4 --archive out/previous/preview15.zip
+python -B tools/cave_review.py 58 59 60 63
+python -B tools/cave_compare.py 58 63
+python -B tools/playtest.py 64 --motion --systems-lab --cinema --transport 4 --night-sea --local-reflections --lamplight 1 --water-mesh 100 --archive out/previous/preview15.zip
+python -B tools/route_report.py 64
+python -B tools/playtest.py 65 --cave-study --transport 4 --archive out/previous/preview15.zip
+python -B tools/playtest.py 66 --cave-study --transport 4 --archive out/previous/preview14.zip
+python -B tools/cave_review.py 58 63 65 66
+```
+
+The cave route fixes position at (0.5, 114, 1.5), yaw 0°, pitch 15°, clear weather, time 6000, manual exposure and film off. The window and framebuffer stay at 1600 × 900 through 235 settling ticks and four frames five ticks apart. Resizing for each screenshot would interrupt temporal history. GPU timing follows separately at 2560 × 1440 with 24 warm-up draws and 96 samples.
+
+The [comparison](../out/Cave.html) requires matching driver hashes, options, dimensions and reservoir mode. Click **Inspect wall 4×** and drag the divider across the stone. Check each capture, especially after the lava emits smoke. The [measurement script](../tools/cave_review.py) supports `--json` and reports five regions separately. The all-region row pools pixels. Treat its bright-outlier ratio and temporal RMS as proxies. Use the left wall to cross-check the smoke-prone ceiling. Never compare a single full-route screenshot as a settled history sample.
+
+The last two poses in the full run should show the giant followed by the lens. The second teleport explicitly executes in the End. Verify the actual images after checking the log.
+
+The [route report](../out/play-64/Route.html) links directly to the run’s frame and motion folders. Preserve those folders alongside the HTML. Each chart point represents the median of twelve GPU draws. The stationary stills do not correspond to a route tick.
+
+
+## Ocean comparison
+
+Use new run numbers when reproducing these tests. The fixed-exposure study holds the surface grid, driver, camera angles, aperture and render resolution constant. The two builds can have different default mesh settings. The comparison checks both archive hashes against the recorded runs. It reports any differing common options other than displacement. One run with a higher wave strength and the smooth grid provides an additional close-up check outside that pair.
+
+```powershell
+python -B tools/playtest.py 67 --ocean-study --archive out/previous/preview15.zip
+python -B tools/playtest.py 73 --ocean-study --archive out/previous/preview16.zip
+python -B tools/ocean_compare.py 67 73
+python -B tools/playtest.py 74 --ocean-study --ocean-strong --grid 0 --archive out/previous/preview16.zip
+```
+
+The driver opens on seed 1 over deep water near the origin. Check the lip against the horizon, look down for broken filaments, then compare two rain shots 15 ticks apart. The stones appear only after the clear-water and open storm views. Inspect the lee side of each outcrop, the dive below it, then the artificial pond. Verify the shallow bed stays visible and no foam outlines the edge of the local map. Each capture is 1600 × 900. A separate, stationary 2560 × 1440 ocean timing follows 24 warm-up draws and records 96 GPU samples. Different runs can start at different wave phases.
+
+The open ocean test uses manual exposure without film or grain. The strong option also sets wave strength 2, clarity 0.75, six wave layers, 24 reflection steps, 12 cloud steps and nine shadow samples. The normal preset stays unchanged in the installed pack.
+
+
+### Motion preview
+
+The optional reel reads the live framebuffer once per game tick and saves 60 images for each shot on worker threads. The driver records the monotonic clock when it requests each read. The encoder uses those intervals within a shot and cuts out the preparation time between cameras. It checks that 240 frames of 1600 × 900 video were written. Capture overhead can affect cadence. Keep this run separate from the paired timings. Use a new run number for future recordings.
+
+```powershell
+python -B tools/playtest.py 76 --ocean-study --ocean-strong --grid 0 --ocean-reel --archive out/previous/preview16.zip
+python -B tools/ocean_reel.py 76
+```

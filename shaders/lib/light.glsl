@@ -1,0 +1,181 @@
+#ifdef HN_OVERWORLD
+    #include "/lib/caustics.glsl"
+    #if HN_LAMPLIGHT == 1 && defined HN_TERRAIN
+        #include "/lib/local_light.glsl"
+    #endif
+#endif
+
+// Isotropic GGX with a height-correlated Smith visibility term. The key
+// stores irradiance / pi, so pi cancels against the NDF normalization.
+vec3 hnSpecular(vec3 n,vec3 v,vec3 l,float roughness,vec3 f0) {
+    float nl=max(dot(n,l),0.0);
+    float nv=max(dot(n,v),0.001);
+    vec3 sumDir=l+v;
+    vec3 h=sumDir*inversesqrt(max(dot(sumDir,sumDir),1e-6));
+    float nh=clamp(dot(n,h),0.0,1.0);
+    float vh=clamp(dot(v,h),0.0,1.0);
+    float a=roughness*roughness;
+    float a2=a*a;
+    float d=1.0-nh*nh*(1.0-a2);
+    float dist=a2/max(d*d,1e-7);
+    float masking=nl*sqrt(a2+(1.0-a2)*nv*nv)+nv*sqrt(a2+(1.0-a2)*nl*nl);
+    vec3 fresnel=f0+(1.0-f0)*pow(1.0-vh,5.0);
+    return fresnel*(nl*0.5*dist/max(masking,1e-5));
+}
+
+float hnFilm(vec3 relative,float skylight,float rain) {
+    vec3 p=hnEffectPos(relative);
+    float broad=hnNoise(0.62*p.xz+0.17*p.y);
+    float pores=hnNoise(5.43*p.xz-0.65*p.y);
+    float film=smoothstep(0.26,0.74,broad*0.76+pores*0.24);
+    return rain*smoothstep(0.76,0.99,skylight)*(0.32+0.68*film);
+}
+
+bool hnMolten(int kind) { return kind==102 || kind==113; }
+bool hnGlowing(int kind) { return hnMolten(kind) || kind==104 || kind==108; }
+
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_FLOOD_GI == 1
+uniform sampler3D hnFloodMap;
+vec3 hnVoxelAmbient(vec3 relative, vec3 normal) {
+    vec3 pos=relative+fract(cameraPosition)+vec3(32,16,32)+0.58*normal;
+    vec3 size=vec3(textureSize(hnFloodMap,0));
+    vec3 room=min(pos,size-pos);
+    float edge=smoothstep(0.5,5.0,min(room.x,min(room.y,room.z)));
+    if (edge<=0.0) return vec3(0.0);
+    return textureLod(hnFloodMap,pos/size,0.0).rgb*edge;
+}
+#endif
+
+vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,
+                     float visibility,vec4 optical,vec4 surfaceMaterial,out vec3 keyOnly) {
+    keyOnly=vec3(0.0);
+    vec3 v=-p*inversesqrt(max(dot(p,p),1e-6));
+    float up=clamp(0.5+0.5*n.y,0.0,1.0);
+    float sky=light.y*light.y;
+    float open=mix(0.16,1.0,ao*ao);
+    vec3 lamp=hnBlockLight(light.x);
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_LAMPLIGHT == 1
+        if (light.x > 0.0) lamp = hnLocalBlockLight(p,n,light.x,lamp);
+    #endif
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_FLOOD_GI == 1
+        vec3 propagated=hnVoxelAmbient(p,n);
+        #if HN_LAMPLIGHT == 1
+            lamp+=propagated*0.27;
+        #else
+            lamp=mix(lamp,propagated+lamp*0.26,smoothstep(0.025,0.32,hnLuma(propagated)));
+        #endif
+    #endif
+    vec3 fill=vec3(0.014,0.017,0.024)/HN_LIGHT_CONTRAST+
+              lamp*(0.28+0.72*HN_LIGHT_CONTRAST);
+    vec3 diffuse=base;
+    vec3 direct=vec3(0.0);
+    bool leaves=kind==105;
+    bool metal=kind==107;
+    bool crystal=kind==103 || kind==106;
+    float rough=metal ? 0.29 : (crystal ? 0.21 : (leaves ? 0.60 : 0.76));
+    vec3 f0=metal ? mix(vec3(0.38),base,0.72) : vec3(crystal ? 0.019 : 0.035);
+    if (optical.a>=0.0) {
+        rough=optical.a;
+        f0=optical.rgb;
+        metal=surfaceMaterial.x>0.5;
+    }
+    if(metal) diffuse*=optical.a>=0.0 ? 0.0 : 0.17;
+    else diffuse*=1.0-f0;
+
+    #ifdef HN_OVERWORLD
+        vec3 l=sun.y>=0.0 ? sun : -sun;
+        float nl=dot(n,l);
+        float nv=clamp(dot(n,v),0.0,1.0);
+        vec3 skyLight=hnSkyFill(sun,rainStrength);
+        vec3 key=hnDirectLight(sun,rainStrength);
+        // Separate the downward sky hemisphere from broad ground return.
+        // The latter cools at night and reddens together with the incident light.
+        vec3 ground=vec3(0.25,0.205,0.166)*(skyLight+key*abs(sun.y)*0.53);
+        float keyExposure=visibility*smoothstep(0.43,0.93,light.y);
+        // When the key changes from moon to sun, its directional contribution
+        // fades in with irradiance. Keep the ambient term continuous at dusk.
+        float keyWeight=smoothstep(0.025,0.24,hnLuma(key));
+        // Diffuse sky sees a hemisphere. Passing a narrow post across the sun
+        // changes the beam alone. A broad horizon lobe keeps vertical faces
+        // directional without stamping the shadow map onto ambient light.
+        float horizon=4.0*up*(1.0-up);
+        float towards=clamp(0.5+0.5*dot(n.xz,l.xz),0.0,1.0);
+        float clear=keyWeight*(1.0-rainStrength);
+        float shadeFill=mix(1.0,pow(HN_LIGHT_CONTRAST,-1.75),keyWeight);
+        vec3 skyReturn=mix(ground,skyLight,up);
+        skyReturn+=skyLight*clear*horizon*(0.22*towards*towards-0.052);
+        vec3 skyAmbient=sky*skyReturn*shadeFill;
+        fill+=skyAmbient;
+        vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure);
+        float wet=0.0;
+        #ifdef HN_TERRAIN
+            if(rainStrength>0.0 && !hnGlowing(kind) && !crystal && !metal) {
+                wet=hnFilm(p,light.y,rainStrength)
+                   * (0.19+0.81*max(n.y,0.0))*(leaves ? 0.39 : 1.0);
+                rough=mix(rough,0.195,wet*(1.0-0.52*surfaceMaterial.y));
+                diffuse*=1.0-wet*0.36;
+            }
+            if (isEyeInWater==1 && sun.y>0.0 && p.y<0.0 && !hnGlowing(kind)) {
+                float path=smoothstep(0.0,0.35,-p.y)*(1.0-smoothstep(10.0,25.0,length(p)));
+                beam*=1.0+vec3(0.61,0.89,0.96)*path*hnReceiverLight(p,frameTimeCounter);
+            }
+        #endif
+        // Rough surfaces retain the atlas detail. Rain fills their pores,
+        // darkening diffuse return and sharpening the reflected sky.
+        float grazing=pow(1.0-nv,5.0)*(1.0-rough);
+        vec3 rim=f0+(1.0-f0)*grazing;
+        vec3 reflected=reflect(-v,n);
+        float hemisphere=smoothstep(-0.20,0.48,reflected.y);
+        vec3 env=mix(ground,skyLight*(1.0+0.55*(1.0-max(reflected.y,0.0))),hemisphere);
+        float polish=metal ? 0.91 : (crystal ? 1.0 : mix(0.14,0.44,wet));
+        vec3 ambientSpec=env*rim*polish*sky;
+        #if HN_MATERIAL_REFLECTIONS == 1 && defined HN_TERRAIN
+            if (kind==107 || optical.a>=0.0) ambientSpec=vec3(0.0);
+        #endif
+        diffuse*=1.0-grazing*polish;
+        vec3 spec=hnSpecular(n,v,l,rough,f0);
+        if(leaves) spec*=0.34;
+        // Compress only very hot subpixel highlights from the ideal point sun.
+        spec=spec/(1.0+spec*0.09);
+        direct=beam*(diffuse*max(nl,0.0)+spec);
+        if(leaves) {
+            float forward=pow(max(0.0,dot(-v,l)),4.0);
+            vec3 leaf=sqrt(base)*vec3(0.73,0.90,0.38);
+            direct+=beam*leaf*(0.11+max(-nl,0.0)*(0.29+0.61*forward));
+        }
+        if (surfaceMaterial.z > 0.0) {
+            direct+=beam*sqrt(base)*max(0.0,-nl)*surfaceMaterial.z*0.33;
+        }
+        keyOnly=direct*mix(0.70,1.0,open)*(1.0-nightVision);
+        direct=direct*mix(0.70,1.0,open)+ambientSpec*open;
+    #elif defined HN_END
+        vec3 l=normalize(vec3(-1,0.52,-0.25));
+        fill+=mix(vec3(0.123,0.086,0.218),vec3(0.453,0.414,0.746),up);
+        direct=vec3(0.83,0.54,0.30)*HN_LIGHT_CONTRAST*(diffuse*max(dot(n,l),0.0)+hnSpecular(n,v,l,rough,f0));
+    #else
+        fill+=mix(vec3(0.29,0.053,0.015),vec3(0.11,0.062,0.086),up)+hnLinear(fogColor)*0.45;
+    #endif
+    #if HN_DIAGNOSTIC == 6
+        return keyOnly;
+    #elif HN_DIAGNOSTIC == 7
+        #ifdef HN_OVERWORLD
+            return diffuse*skyAmbient*open;
+        #else
+            return vec3(0.0);
+        #endif
+    #elif HN_DIAGNOSTIC == 8
+        return diffuse*lamp*(0.28+0.72*HN_LIGHT_CONTRAST)*open;
+    #endif
+    vec3 lit=diffuse*fill*open+direct;
+    if(kind==104 || kind==108) {
+        vec3 emission=base*smoothstep(0.065,0.61,hnLuma(base))*4.2;
+        lit+=emission*HN_LIGHT_CONTRAST*(kind==108 ? vec3(0.43,1.13,1.50) : vec3(1.0));
+    }
+    lit+=base*surfaceMaterial.w*5.0;
+    return mix(lit,max(lit,base*1.1),nightVision);
+}
+
+vec3 hnShade(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,float visibility) {
+    vec3 keyOnly;
+    return hnShadeMaterial(base,n,p,light,ao,kind,sun,visibility,vec4(-1.0),vec4(0.0),keyOnly);
+}

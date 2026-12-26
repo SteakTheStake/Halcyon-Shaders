@@ -1,0 +1,60 @@
+float hnHash(vec2 p) {
+    // Fold the lattice coordinates before mixing so negative cells agree at seams.
+    vec2 u = fract(p * vec2(0.31830989,0.27182818));
+    float k = dot(u+17.35,u.yx+0.031);
+    return fract((u.x+k)*(u.y+2.73*k));
+}
+
+float hnNoise(vec2 p) {
+    vec2 b=floor(p), a=fract(p);
+    a=a*a*(3.0-2.0*a);
+    return mix(mix(hnHash(b), hnHash(b+vec2(1,0)), a.x),
+               mix(hnHash(b+vec2(0,1)),hnHash(b+vec2(1,1)),a.x),a.y);
+}
+
+float hnDay(vec3 sun) { return smoothstep(-0.16,0.29,sun.y); }
+
+// Relative daylight. Axial white diffuse response is 1.75 under a high sun.
+// A finite air column at the horizon keeps extinction and its slope bounded.
+float hnAirMass(vec3 sun) {
+    float h=max(0.0,sun.y);
+    return inversesqrt(h*h+0.0025);
+}
+vec3 hnSunTint(vec3 sun) {
+    float air=max(0.0,hnAirMass(sun)-1.0);
+    return vec3(1.0,0.946,0.853)*exp(-air*vec3(0.0,0.072,0.153));
+}
+vec3 hnDirectLight(vec3 sun,float rain) {
+    float beam=1.75*exp(-0.048*max(0.0,hnAirMass(sun)-1.0));
+    vec3 solar=hnSunTint(sun)*(beam*smoothstep(0.0,0.15,sun.y));
+    vec3 lunar=vec3(0.038,0.064,0.115)*smoothstep(0.0,0.32,-sun.y);
+    return (solar+lunar)*exp(-rain*(1.25+2.4*rain));
+}
+vec3 hnSkyFill(vec3 sun,float rain) {
+    float day=hnDay(sun);
+    float dusk=smoothstep(-0.18,0.015,sun.y)*(1.0-smoothstep(0.04,0.44,sun.y));
+    vec3 radiance=mix(vec3(0.013,0.026,0.061),vec3(0.235,0.363,0.59),day);
+    radiance=mix(radiance,vec3(0.22,0.151,0.191),dusk*0.77);
+    vec3 cloud=mix(vec3(0.009,0.016,0.031),vec3(0.176,0.213,0.279),day);
+    return mix(radiance,cloud,rain);
+}
+vec3 hnBlockLight(float level) {
+    // Convert the voxel light ramp to an approximate lamp distance.
+    // The emitter has finite area and the last few light levels fade out.
+    float radius=15.0*(1.0-clamp(level,0.0,1.0));
+    return vec3(2.28,1.07,0.405)*smoothstep(0.0,0.64,level)/(1.0+0.215*radius*radius);
+}
+vec3 hnEffectPos(vec3 relative) {
+    vec3 p=cameraPosition+relative;
+    #if HN_GRID > 0
+        // Move rounding into camera-relative space before restoring the origin.
+        vec3 grid=(relative+fract(cameraPosition))*float(HN_GRID);
+        p=relative+(0.5-fract(grid))/float(HN_GRID)+cameraPosition;
+    #endif
+    return p;
+}
+vec3 hnLinear(vec3 c) {
+    c=max(c,vec3(0.0));
+    return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),c));
+}
+float hnLuma(vec3 c) { return dot(c,vec3(0.2126,0.7152,0.0722)); }

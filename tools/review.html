@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310171a'/%3E%3Cpath d='M7 16a9 9 0 0 1 18 0M3 20q6-4 13 0t13 0M3 25q6-4 13 0t13 0' stroke='%2398e6d0' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+<title>Halcyon Native • @@TITLE@@</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171a;color:#ebf3ef;font:15px/1.5 'Segoe UI',sans-serif;--mint:#98e6d0;--line:#2d393c;--dim:#a4b3b7}
+main{width:min(95vw,1750px,calc(146vh + 265px));margin:0 auto;padding:0 0 24px}
+header,.identity,.meta,.bar,.caption,.actions{display:flex;align-items:center;gap:16px}
+header,.bar,.caption{justify-content:space-between}header{padding:24px 0 20px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.identity svg{width:44px;color:var(--mint)}h1,h2{font:normal 32px/1.15 Georgia,serif;margin:0;letter-spacing:-1px}
+small,.tag,.meta,#index,.railhead{font:12px/1.35 Consolas,monospace;text-transform:uppercase;letter-spacing:1.35px;color:var(--dim)}
+.meta span+span{border-left:1px solid var(--line);padding-left:16px}.meta span:first-child,#index{color:var(--mint)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:24px}
+#photo{position:relative;aspect-ratio:16/9;background:#182126;overflow:hidden;border-radius:5px;--split:28%;isolation:isolate}
+#photo img,#slide{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#line{position:absolute;left:var(--split);height:100%;width:2px;background:#fff;transform:translate(-50%);box-shadow:0 0 4px #1117}
+#line:after{content:'‹  ›';position:absolute;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;font:24px/39px Georgia;text-align:center;color:#122329;white-space:pre;background:white;box-shadow:0 2px 10px #121b2340}
+#slide{opacity:0;cursor:ew-resize}#photo:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.tag{position:absolute;top:14px;padding:6px 10px;border-radius:3px;background:#0b1118c7;color:white;letter-spacing:1px}
+#base{left:14px}#pack{right:14px;color:var(--mint)}
+.bar{padding:13px 0 14px;border-bottom:1px solid var(--line);gap:10px}
+button{appearance:none;border:none;background:none;font:inherit;color:inherit;cursor:pointer;padding:0}button:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.actions{gap:0;background:#192225;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex-shrink:0}
+.actions button{font-size:13px;padding:6px 16px;color:#c2cfd2}.actions button:hover,nav button:hover{background:#253336}
+.actions button[aria-pressed=true]{color:var(--mint);background:#27423e}
+.caption{padding:18px 0;gap:18px;align-items:flex-start}h2{font-size:27px;letter-spacing:-.4px}
+p{margin:6px 0 0;color:#c1cdd0;max-width:69ch}#times{text-align:right;white-space:nowrap;color:#d9e5e4;font-size:13px;line-height:1.75}
+#times b{color:var(--mint);font-weight:500}
+.key:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;color:#c1cdd0;font-size:13px;border-top:1px solid var(--line);padding:12px 0}
+.key strong{font-weight:500;color:var(--mint)}.key span:before{content:"";display:inline-block;width:10px;height:10px;background:var(--swatch);border-radius:50%;margin-right:6px;box-shadow:inset 0 0 0 1px #ffffff42}
+aside{position:relative}.railhead{height:30px}
+nav{position:absolute;inset:30px 0 0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3b5154 transparent}
+nav button{display:flex;align-items:center;gap:11px;width:100%;border-radius:4px;padding:7px 8px;text-align:left;margin-bottom:3px;font-size:14px;color:#bfccce}
+nav button[aria-pressed=true]{background:#233936;color:var(--mint)}nav img{width:74px;aspect-ratio:16/9;object-fit:cover;border-radius:2px}
+footer{padding:14px 0;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+@media(max-width:950px){
+.layout{display:block}nav{display:flex;position:static;overflow:auto;gap:4px}nav button{display:block;width:119px;flex-shrink:0;text-align:center;font-size:13px;padding:6px}
+nav img{display:block;width:100%;margin-bottom:4px}.meta span:nth-child(n+2){display:none}.caption{padding:14px 0}aside{margin-bottom:15px}.railhead{height:21px}}
+@media(max-width:620px){
+main{width:94vw}header{padding:15px 0;margin-bottom:13px}.identity{gap:9px}.identity svg{width:31px}h1{font-size:23px}.meta{font-size:10px;letter-spacing:.3px}
+.tag{font-size:9px;padding:4px 6px;top:7px}#base{left:7px}#pack{right:7px}#line:after{width:32px;height:32px;line-height:29px;font-size:19px}
+.actions button{padding:7px 10px;font-size:12px}.bar small{display:none}.bar{padding:9px 0}.caption{display:block}h2{font-size:23px}
+#times{text-align:left;margin-top:9px}#times br{display:none}#times small{display:block}#times b{margin-right:10px}
+}
+#route{border-top:1px solid var(--line);padding:20px 0 15px}
+.routehead,#stops,.scale{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.routehead{justify-content:space-between}#legend{font-size:13px}
+#previous{color:#efbc83;margin-right:16px}#current{color:var(--mint)}
+#route svg{display:block;width:100%;height:100px;margin-top:14px;background:repeating-linear-gradient(to top,#223133 0,#223133 1px,transparent 1px,transparent 25%)}
+#route polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.scale{justify-content:space-between;font-size:12px;color:var(--dim);margin:4px 0 12px}
+#stops{gap:6px}#stops button{padding:5px 10px;background:#192225;border-radius:4px;font-size:13px}
+#stops button:hover,#stops button[aria-pressed=true]{color:var(--mint);background:#27423e}
+@media(max-width:620px){#legend span{display:block}#stops button{font-size:12px}}
+</style>
+<main>
+<header>
+<div class="identity"><svg viewBox="0 0 48 44" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M10 21a14 14 0 0 1 28 0M2 24q10-6 22 0t22 0M2 31q10-6 22 0t22 0M7 36q8-3 17 1t17 1"/></svg><h1>Halcyon Native</h1></div>
+<div class="meta"><span>@@TITLE@@</span><span>Minecraft 1.21.11</span><span>@@MODE@@</span></div>
+</header>
+<div class="layout">
+<section>
+<div id="photo">
+<img id="right" alt=""><img id="left" alt="">
+<span class="tag" id="base">@@BASE@@</span><span class="tag" id="pack">@@CURRENT@@</span>
+<div aria-hidden="true" id="line"></div>
+<input id="slide" aria-label="Percentage of image with @@BASE@@" type="range" min="0" max="100" value="36">
+</div>
+<div class="bar">
+<span id="index"></span><small>Drag to compare</small>
+<div class="actions"><button data-x="100">@@BASE@@</button><button data-x="50">Split</button><button data-x="0">@@CURRENT@@</button></div>
+</div>
+<div class="caption" aria-live="polite"><div><h2 id="title"></h2><p id="note"></p></div><div id="times"></div></div>
+<div class="key" @@KEY@@>
+<strong>@@CURRENT@@ arrows point downstream</strong>
+<span style="--swatch:#163669">Still</span><span style="--swatch:#23bdb9">Fast</span><span style="--swatch:#e3a13d">Shear</span>
+<span style="--swatch:#e53891">Unmapped</span><span style="--swatch:#9255d7">Bubble column</span>
+</div>
+</section>
+<aside><div class="railhead">Scenes</div><nav aria-label="Scene selection"></nav></aside>
+</div>
+<section id="route" hidden aria-label="Motion timings">
+<div class="routehead"><h2>Along the waterline</h2><div id="legend"><span id="previous"></span><span id="current"></span></div></div>
+<svg aria-label="Median draw times by group of twelve ticks" role="img" viewBox="0 0 1000 100" preserveAspectRatio="none">
+<polyline id="past" stroke="#efbc83"/><polyline id="now" stroke="#98e6d0"/>
+<path id="cursor" stroke="white" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>
+<div class="scale"><span>0 ticks</span><span id="range"></span><span>1,200 ticks</span></div>
+<div id="stops" aria-label="Route captures"></div>
+</section>
+<footer>Paired 1600 × 900 captures in isolated worlds with Iris. The cameras match, but fluids, particles and clouds can move between runs. Timings show the median of 96 stationary 1440p draws after 24 warm-ups. <span id="route-note" hidden> The chart follows 1,200 extra draws in rain at 1440p and eight chunks. Each point represents twelve ticks. Choose a stop to view its capture.</span> Timings exclude game ticks, screenshot capture and presentation. They measure rendering cost only.</footer>
+</main>
+<script>
+const route=@@ROUTE@@;
+const views=@@DATA@@;
+const el=id=>document.getElementById(id), nav=document.querySelector("nav"), slider=el("slide");
+const modes=document.querySelectorAll("[data-x]");
+function wipe(x){
+  const v=Number(x);
+  slider.value=v;
+  slider.setAttribute("aria-valuetext",v+"% @@BASE@@, "+(100-v)+"% @@CURRENT@@");
+  el("photo").style.setProperty("--split",v+"%");
+  el("line").hidden=v===0||v===100;
+  el("base").hidden=v*el("photo").clientWidth/100<125;
+  el("pack").hidden=(100-v)*el("photo").clientWidth/100<120;
+  modes.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.x)===50?v>0&&v<100:Number(b.dataset.x)===v));
+}
+function show(i){
+  const v=views[i];
+  el("left").src=v.off;el("right").src=v.on;
+  el("left").alt=v.name+" with @@BASE@@";el("right").alt=v.name+" with @@CURRENT@@";
+  el("title").textContent=v.name;el("note").textContent=v.note;
+  el("index").textContent=String(i+1).padStart(2,"0")+" / "+views.length;
+  Array.from(nav.children).forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+  if(route){
+    el("cursor").setAttribute("d",v.tick==null?"":"M"+(1000*v.tick/1200)+",0V100");
+    Array.from(el("stops").children).forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.index)===i));
+  }
+  el("times").innerHTML=v.times?"<small>1440p · "+v.times[0]+" chunks</small><br><b>@@CURRENT@@ "+v.times[1].toFixed(3)+" ms</b><br> @@BASE@@ "+v.times[2].toFixed(3)+" ms":v.tick==null?"":"<small>Route · tick "+v.tick+"</small>";
+}
+views.forEach((v,i)=>{
+  const button=document.createElement("button"), img=document.createElement("img");
+  img.loading="lazy";img.src=v.on;img.alt="";button.append(img,v.name);button.onclick=()=>show(i);nav.append(button);
+});
+slider.oninput=()=>wipe(slider.value);
+window.onresize=()=>wipe(slider.value);
+modes.forEach(b=>b.onclick=()=>wipe(b.dataset.x));
+if(route){
+  el("route").hidden=false;el("route-note").hidden=false;
+  const max=Math.ceil(Math.max(...route.on,...route.off));
+  const line=a=>a.map((v,i)=>((i+0.5)*1000/a.length)+","+(100-100*v/max)).join(" ");
+  const stats=v=>v.p50.toFixed(2)+" ms median · "+v.p95.toFixed(2)+" ms p95";
+  el("previous").textContent="@@BASE@@ · "+stats(route.previous);
+  el("current").textContent="@@CURRENT@@ · "+stats(route.current);
+  el("range").textContent="0–"+max+" ms per draw";
+  el("past").setAttribute("points",line(route.off));el("now").setAttribute("points",line(route.on));
+  views.forEach((v,i)=>{
+    if(v.tick==null)return;
+    const b=document.createElement("button");
+    b.textContent=v.name;b.dataset.index=i;
+    b.onclick=()=>{show(i);nav.children[i].scrollIntoView({block:"nearest",inline:"nearest"});el("photo").scrollIntoView({block:"start"});};
+    el("stops").append(b);
+  });
+}
+show(0);wipe(slider.value);
+</script>
+</html>

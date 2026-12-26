@@ -1,0 +1,66 @@
+# Halcyon Native
+
+**Development Preview 17** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+
+An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Light and materials
+
+High and Ultra use a continuous shadow filter. The sun casts tight shadows at contact while the sky lights the surrounding shade independently. With Local Block Light enabled, mapped lights check multiple paths to the emitter to soften shadow edges around openings.
+
+The sky, land and water share an atmospheric sun, moon and skylight model. Watch the sun through tree cover, compare wet and dry stone, and follow a lantern reflection beneath the waterline. Local diffuse bounce and contact shading use nearby surfaces visible to the camera. Filtered shadow maps also control light scattering in the air.
+
+Scattered rain rings disturb exposed water and glossy patches on wet ground. Each reflection sample checks depth at its color source to keep foreground objects out of the reflected background. Ordinary and frosted ice bend light through a thin slab. Clear patches, cloudy seams and trapped air scatter light differently as you move past them. Packed ice and blue ice retain their solid cores.
+
+The material model combines diffuse color, rough reflections, leaf transmission, metal and ice highlights and local emission. The game supplies block light levels. Lamp range is estimated from those levels. Water uses a dielectric interface with angle-dependent reflection, total internal reflection and a depth-checked estimate of the refracted view. These are real-time approximations.
+
+## New in Preview 17
+
+**Biome Atmosphere** under **Sun, Moon and Planets** blends six Overworld responses as you travel. Expect low mist on a cold coast, clearer air over reefs, warm suspended dust, damp woodland haze, wetland fog and a separate cloud belt over high terrain. Surface water uses its local tint to adjust absorption. The atmosphere follows the player's biome, so distant terrain shares the local air. Off restores the previous air and water treatment.
+
+**Biome Weights** in Diagnostics shows the target on top and the smoothed result below. From left to right the columns represent cold coast, warm reef, dry country, wetland, forest and alpine terrain. Black columns indicate no contribution. **Air Extinction** shows the fraction of light lost before a visible surface, excluding the render limit and rain curtains. Empty sky and submerged views appear black.
+
+## Ocean motion
+
+Open ocean now rolls in crossing wave groups. Rain builds taller crests, fine wind ripples break up reflections, and patches of white foam trace the green, backlit lips of the waves. Look across the water from just above sea level for the clearest view of the moving silhouettes.
+
+In **Oceans and Rivers**, Water Surface Displacement defaults to Natural. Micro Ripples controls the fine texture of the reflections and Sea Foam controls whitecaps and coastal froth. Windblown Spray adds mist above nearby breaking crests at low angles. Try a Smooth surface grid for photography. Set displacement to Off to keep the wave lighting on a flat mesh.
+
+## New in Preview 15
+
+- **Reservoir lighting** now combines the available light samples before filtering indirect illumination at three scales. This reduces bright grains on cave walls while keeping the texture of the blocks intact. The extra passes run only in the experimental reservoir mode. High remains the default.
+- **Screen Motion** and **History Weight** can now be inspected during long exposures. History Weight shows the fraction of the previous image used by the active camera effect. Long Exposure takes priority when both effects are on.
+
+## New in Preview 14
+
+- **Photography** has a Film Camera switch for stock, focus blur, grain and glow. Exposure and tone mapping remain available with the switch off. Long Exposure averages linear light for 1 to 30 seconds. Hold the camera still until the exposure settles. Move to begin another. It takes priority over the experimental Temporal Smoothing option.
+- **Lighting** offers experimental two- and four-bounce paths in the Overworld. Reservoir Lab tries reusing visible samples from the previous frame and neighboring pixels. Start with the spiral mode. The additional paths trade memory and time for a different indirect-light estimate. Lighting changes can leave short-lived residual light.
+- **Materials** adds convection, fractured crust and adjustable lava radiance. Local Reflection Rays can find nearby voxel emitters when a water, ice or material reflection leaves the screen. Color and visibility are approximate. Optional propagated voxel light also scatters in the air.
+- **Oceans and Rivers** adds optional bioluminescence in disturbed, sky-lit water at night. Dispersion now covers water and clear ice. Rain sweeps with the wind, and distant curtains move through the haze.
+- **Sun, Moon and Planets** adds eight procedural lunar phases, adjustable sun and moon scale and a gravitational lens. In the End, try yaw −61.5° and pitch −31°. Shape and bevel also control the black hole.
+- **Diagnostics** adds GI history, rejection, confidence and variance views, screen motion and history weight. Use the GI views with a multi-bounce mode selected.
+
+## First look
+
+**Preview 13 water study.** Try Oceans and Rivers → Water Currents → Voxel and Water Surface Displacement → Natural. Look for a split current at posts, broken foam below waterfalls and localized bubbles directly above soul sand and magma. In Survey, white arrows point downstream, navy marks quiet water, teal marks speed, amber marks shear, violet marks bubble sources and pink marks missing data. The voxel solver needs Iris compute shaders and custom images. It infers nearby flow from surface heights within the same block layer. A shallow leading edge can act as an outlet, and missing cells fall back to the visible slope. Surface remains the default. These visual effects leave game physics unchanged.
+
+Put the intact `Halcyon-Native.zip` in your instance's `shaderpacks` directory. Select Halcyon-Native in Iris. Begin with High at a riverbank, with a view of the shaded shore and a sunlit bed. Dive below the surface and look down. In the End, face west and slightly north, about 27 degrees above horizontal.
+
+- **Surface Pixel Grid** defaults to 16×16 for water, wet surfaces and ice. Try Smooth for continuous ripples, or 8×8 through 256×256 to match a texture pack.
+- **Oceans and Rivers** controls wave strength and water clarity. Water responds to biome tint, cover and depth. Crossing swells, traveling wave groups, and broken foam give open water a less repetitive surface. Water Currents adds downhill motion to ripples and foam. Surface is the default. Water Surface Displacement uses Iris custom images to move open, mapped water near the player. The waves taper at banks, under low ceilings and near a swimmer. They do not change swimming or boat physics. Voxel and Survey are experimental modes for Iris with custom image support. Light patterns move across shallow beds. Falling water carries vertical strands of spray. Splash Lighting softens nearby droplets and picks up local light. Switch it off for custom splash artwork.
+- **Sun, Moon and Planets** controls silhouette, planet size and bevel. Rounded cube planets and curved square rings are the default. The End has a warm gas giant with a swirling storm, a distant Overworld with its moon and sun, and a drifting comet. The companion system and comet have separate switches. Gas Giant Lightning starts off.
+- **Materials** offers experimental opaque reflections and optional LabPBR materials with normal maps, hardcoded metals, emissive channels, material AO, porosity, subsurface tint, and bounded parallax occlusion mapping.
+- **Lighting** includes Lighting Contrast for stronger direct light and deeper shade. High uses a 4096² shadow map, Ultra uses 6144², and 8192² is selectable. It also adds experimental voxel light propagation and screen-space contact shadows, along with Local Block Light for solid Overworld terrain. Nearby mapped sources cast directional shadows and retain their emission color. This option starts off while performance and material coverage are being tested.
+- **Photography** offers optional depth of field with Photographic Aperture and Focus Distance. It also includes Eye Light, Center Weighted, Adaptive, and Manual exposure plus Neutral, Daylight, Tungsten and Monochrome treatments, exposure compensation, highlight glow and grain. Silhouette Smoothing softens stair steps on leaves and angled edges while preserving the texture on flat block faces. Set it to Off for raw outlines.
+- **Diagnostics** includes White World, normals, depth and HDR luminance. Use Shadow Map Visibility for the sun shadow before clouds. Direct Sun and Moon, Sky and Ground Fill, Block Lighting, Screen-Space Occlusion, Diffuse Bounce, Contact Shadows and Block and Sky Levels isolate the opaque lighting passes before camera effects. Oceans and Rivers includes opt-in Water and Ice Dispersion.
+- **Rendering Quality** sets the contact-shadow buffer to 50%, 75%, or 100% when contact shadows are enabled. It also varies shadow range and sampling costs. Reduce Indirect Light Samples and Light Shaft Samples first on slower hardware. All five profiles preserve your selected color treatment, grid and sky shape.
+
+## Scope
+
+This preview has run in isolated Minecraft Java 1.21.11 worlds with Fabric, Iris 1.10.6-vibris.3 and Sodium 0.8.6 on NVIDIA hardware. Test other configurations before depending on them. Start with vanilla terrain rendering. Overworld Distant Horizons and Voxy adapters are experimental. Distant geometry uses simpler water and lighting. Voxy needs a distinct client build and remains unverified in game. Custom dimensions remain untested.
+
+Screen rays lose information at the edges. The optional voxel fallback only approximates nearby offscreen emitters. Overlapping glass, water and ice have limited layer support. Underwater light patterns are an approximation on sunlit terrain below the camera. Ice assumes up to one block of thickness. Rain ring coverage uses skylight as an estimate of exposure, so individual rings can appear away from game particles. Temporal effects, depth of field and long exposure remain under development.
+
+This AI-assisted project uses original GLSL and the textures supplied by Minecraft or your resource pack. It has no runtime dependency on another shader pack. No public distribution license has been selected. This project is unaffiliated with Mojang, Microsoft and Iris.
+
+See `AGENTS.md`, `docs/ROADMAP.md`, `docs/DESIGN.md`, `docs/PLAYTEST.md` and `docs/STATUS.md` in the source tree for development and verification. Build with `python -B build.py`. The runtime archive contains only this readme and the generated shader pack.

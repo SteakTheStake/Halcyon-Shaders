@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>River study · Halcyon Native</title>
+<style>
+*{box-sizing:border-box}body{background:#091820;color:#e3f3ee;margin:0;font:16px/1.5 system-ui,sans-serif}main{width:min(1080px,93%);margin:3vh auto}
+header,.bar,footer,.metrics{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #35505a;padding-bottom:14px;color:#a4c4c8}
+small,header,b{font:600 12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:.12em}
+h1{font:normal clamp(32px,5vw,56px)/1.05 Georgia,serif;margin:22px 0 10px;letter-spacing:-.035em}
+p{margin:6px 0 19px;color:#b7cfd1}b{color:#96f3db}small{display:block;color:#a4c4c8}
+button,select{font:inherit;font-size:14px;background:#14323b;color:inherit;border:1px solid #41626c;border-radius:6px;padding:8px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#9eefdd}button[aria-pressed=true]{background:#a9eddb;color:#082331;border-color:#a9eddb}
+.bar{margin:16px 0 12px}.bar div{display:flex;gap:5px;flex-wrap:wrap}canvas{display:block;width:100%;border-radius:6px}
+.metrics{border-bottom:1px solid #35505a;padding:14px 0;font-variant-numeric:tabular-nums}.metrics div{font-size:20px}
+footer{margin:15px 0;color:#9ebcc2;font-size:14px}#note{color:#d9eee9;margin:14px 0 5px}footer span:before{content:'■';color:var(--key);margin-right:6px}
+@media(max-width:600px){.metrics div{min-width:42%}button,select{padding:7px}footer{gap:6px}}
+</style>
+<main>
+<header><b>Halcyon Native &nbsp; / &nbsp; Water</b><span>01 &nbsp;·&nbsp; Concept study</span></header>
+<h1>What bends a current?</h1>
+<p>Change the banks, then switch off the driving force. The water keeps its shape. The current can disappear.</p>
+<div class="bar">
+<div id="banks" role="group" aria-label="Channel geometry"><button aria-pressed="true">Island</button><button aria-pressed="false">Open reach</button><button aria-pressed="false">Narrow gap</button><button aria-pressed="false">Dam</button></div>
+<div><select id="drive" aria-label="Driving force"><option value="1">Flow right →</option><option value="-1">Flow left ←</option><option value="0">No drive</option></select>
+<button id="motion">Pause</button></div>
+</div>
+<canvas width="1840" height="800" aria-label="Overhead diagram of flow on a square grid. Arrows follow the water around solid banks."></canvas>
+<div class="metrics" aria-live="polite">
+<div><small>Throughput</small><span id="flux"></span></div>
+<div><small>Peak speed</small><span id="peak"></span></div>
+<div><small>Bank flux</small><span id="bank"></span></div>
+<div><small>In / out mismatch</small><span id="error"></span></div>
+</div>
+<p id="note"></p>
+<footer><span style="--key:#1e657b">Slow water</span><span style="--key:#4ae5ce">Fast water</span><span style="--key:#dfc485">Bank</span>92 × 40 cells &nbsp;·&nbsp; Synthetic scene</footer>
+<p>Both ends have a fixed water level. Their difference drives flow through connected cells. The same drop across a straight, unobstructed channel gives one speed unit. Throughput sums flow across the left boundary. This steady 2D model omits waves, inertia and turbulence. It runs locally in your browser, independently of Minecraft.</p>
+</main>
+<script>
+"use strict";
+const W=92, H=40, N=W*H;
+function solve(mode,drive){
+  const wet=new Uint8Array(N), h=new Float64Array(N), active=new Uint8Array(N);
+  for(let x=0;x<W;x++)for(let y=0;y<H;y++){
+    const i=x+y*W, a=2+Math.round(1.4*(1+Math.sin(x*.18)) + 5*Math.exp(-((x-69)**2)/92));
+    const b=H-3-Math.round(1.4*(1+Math.cos(x*.15))+6*Math.exp(-((x-22)**2)/115));
+    const island=((x-44)/14)**2+((y-18-.13*(x-44))/8)**2 < 1+.09*Math.cos(x);
+    const pool=(x-43)**2+(y-18)**2<=8;
+    const wall=x>=43 && x<=47 && (mode===3 || (mode===2 && (y<18 || y>22)));
+    wet[i]=y>=a && y<=b && !wall && (mode!==0 || !island || pool);
+  }
+  // Only solve components touching both ends. A blind reach has constant head.
+  function neighbors(i){
+    const x=i%W;
+    return [x?i-1:-1,x<W-1?i+1:-1,i-W,i+W].filter(j=>wet[j]);
+  }
+  const adj=Array.from({length:N},(_,i)=>neighbors(i)), seen=new Uint8Array(N);
+  for(let i=0;i<N;i++)if(wet[i]&&!seen[i]){
+    const q=[i];seen[i]=1;let left=false,right=false;
+    for(const j of q){
+      left ||= j%W===0; right ||= j%W===W-1;
+      for(const k of adj[j])if(!seen[k]){seen[k]=1;q.push(k)}
+    }
+    if(left&&right&&drive)for(const j of q){
+      const x=j%W; h[j]=drive*(W-1-x); active[j]=x>0&&x<W-1;
+    }
+  }
+  let residual=0;
+  for(let t=0;t<4000;t++){
+    residual=0;
+    for(let i=0;i<N;i++)if(active[i]){
+      let sum=0;for(const j of adj[i])sum+=h[j];
+      const delta=sum/adj[i].length-h[i];
+      h[i]+=1.91*delta;residual=Math.max(residual,Math.abs(delta));
+    }
+    if(residual<1e-8)break;
+  }
+  // One shared normal flux per wet face. At a bank the face is sealed.
+  const u=new Float64Array(N),v=new Float64Array(N);
+  for(let i=0;i<N;i++)if(wet[i]){
+    if(i%W<W-1&&wet[i+1])u[i]=h[i]-h[i+1];
+    if(wet[i+W])v[i]=h[i]-h[i+W];
+  }
+  function velocity(x,y){
+    const a=Math.floor(x), b=Math.floor(y),i=a+W*b;
+    if(a<0||a>=W||b<0||b>=H||!wet[i])return [0,0];
+    const l=a?u[i-1]:u[i],r=a===W-1?l:u[i],top=v[i-W]||0;
+    return [l+(r-l)*(x-a),top+(v[i]-top)*(y-b)];
+  }
+  let inlet=0,outlet=0,bank=0,peak=0;
+  for(let i=0;i<N;i++)if(wet[i]){
+    const x=i%W,y=Math.floor(i/W);
+    if(x===0)inlet+=u[i];if(x===W-1)outlet+=u[i-1];
+    peak=Math.max(peak,Math.hypot(...velocity(x+.5,y+.5)));
+    if(x&&!wet[i-1])bank+=Math.abs(u[i-1]);
+    if(x<W-1&&!wet[i+1])bank+=Math.abs(u[i]);
+    if(!wet[i-W])bank+=Math.abs(v[i-W]||0);
+    if(!wet[i+W])bank+=Math.abs(v[i]);
+  }
+  return {wet,velocity,peak,inlet,outlet,bank,residual};
+}
+const $=id=>document.getElementById(id),ctx=document.querySelector('canvas').getContext('2d');
+const map=document.createElement('canvas');map.width=W*20;map.height=H*20;
+const bg=map.getContext('2d'),buttons=[...$('banks').children];
+let clip,mode=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches, last=0,time=0,paths=[];
+function prepare(){
+  const drive=Number($('drive').value);
+  const {wet,velocity,peak,inlet,outlet,bank}=solve(mode,drive);
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+  $('flux').textContent=Math.abs(inlet).toFixed(2);
+  $('peak').textContent=peak.toFixed(2)+'×';
+  $('bank').textContent=bank.toFixed(2);
+  $('error').textContent=Math.abs(inlet-outlet).toFixed(5);
+  $('note').textContent=(!drive?'With equal levels there is no current, even in the narrowest channel.':[
+    'The current splits around the island. The enclosed pool remains still.',
+    'Follow the fine lines along the headlands. Each bend redirects the flow.',
+    'The water speeds up in the gap, even as less water gets through the whole channel.',
+    'The dam separates the two ends. Each side settles to its own level and the current stops.'
+  ][mode]);
+  clip=new Path2D();
+  for(let i=0;i<N;i++){
+    const x=i%W,y=Math.floor(i/W),noise=Math.sin(x*7.82+y*7.41)*3;
+    const s=Math.min(1,Math.hypot(...velocity(x+.5,y+.5))/3);
+    if(wet[i])clip.rect(x,y,1,1);
+    const edge=[i-1,i+1,i-W,i+W].some(j=>wet[j]&&Math.abs(j%W-x)<=1);
+    bg.fillStyle=wet[i]?'rgb('+(12+s*44)+','+(52+s*162)+','+(78+s*108)+')':
+        edge?'hsl(42 50% '+(68+noise)+'%)':'hsl(154 23% '+(27+noise)+'%)';
+    bg.fillRect(x*20,y*20,20,20);
+    bg.fillStyle='#03162616';bg.fillRect(x*20,y*20,1,20);bg.fillRect(x*20,y*20,20,1);
+  }
+  paths=[];
+  if(peak>0)for(let row=.5;row<H;row+=1.5){
+    let x=drive>0 ? .1 : W-.1,y=row;
+    const line=new Path2D();line.moveTo(x,y);const points=[];
+    for(let k=0;k<1400;k++){
+      const [u,v]=velocity(x,y),s=Math.hypot(u,v);
+      if(s<.0001)break;
+      const dt=Math.min(.12/s,.2);
+      const [a,b]=velocity(x+u*dt*.5,y+v*dt*.5);
+      x+=a*dt;y+=b*dt;
+      if(x<0||x>=W||!wet[Math.floor(x)+Math.floor(y)*W])break;
+      line.lineTo(x,y);points.push([x,y,Math.atan2(b,a),dt]);
+    }
+    if(points.length)paths.push({line,points});
+  }
+  draw();
+}
+function draw(){
+  ctx.drawImage(map,0,0);ctx.save();ctx.scale(20,20);ctx.clip(clip);
+  ctx.lineWidth=.067;ctx.strokeStyle='#d2fcf88c';ctx.fillStyle='#f2fffa';
+  paths.forEach(({line,points},j)=>{
+    ctx.stroke(line);let t=(time*3+j*7.65)%14;
+    for(const [x,y,a,dt] of points){
+      t+=dt;if(t<14)continue;t-=14;
+      ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.beginPath();
+      ctx.moveTo(.56,0);ctx.lineTo(-.45,-.23);ctx.lineTo(-.28,0);ctx.lineTo(-.45,.23);ctx.fill();ctx.restore();
+    }
+  });
+  ctx.restore();
+}
+function frame(t){
+  if(t-last>32){
+    if(!paused&&paths.length&&!document.hidden){time+=Math.min(.1,(t-last)*.001);draw()}
+    last=t;
+  }
+  requestAnimationFrame(frame);
+}
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;prepare()});
+$('drive').onchange=prepare;
+function label(){$('motion').textContent=paused?'Play':'Pause'}
+$('motion').onclick=()=>{paused=!paused;label()};
+label();prepare();requestAnimationFrame(frame);
+</script>
+</html>

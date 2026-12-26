@@ -1,0 +1,280 @@
+#include "/lib/settings.glsl"
+#include "/lib/environment.glsl"
+#include "/lib/shadow.glsl"
+#include "/lib/light.glsl"
+#if defined HN_TERRAIN || defined HN_TRANSLUCENT
+    #include "/lib/lava.glsl"
+#endif
+#ifdef HN_TRANSLUCENT
+    uniform sampler2D colortex4;
+    uniform sampler2D depthtex1;
+    #ifdef HN_OVERWORLD
+        #include "/lib/reflection.glsl"
+        #include "/lib/local_reflection.glsl"
+        #include "/lib/water.glsl"
+    #endif
+    #include "/lib/ice.glsl"
+#endif
+#ifdef HN_ENTITY
+    uniform vec4 entityColor;
+#endif
+#if defined HN_SPRITE && defined HN_OVERWORLD && HN_SPLASH_LIGHT == 1
+    #include "/lib/splash.glsl"
+#endif
+uniform sampler2D gtexture;
+#if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1
+    #include "/lib/relief.glsl"
+#endif
+#if HN_LABPBR == 1 && (defined HN_TERRAIN || defined HN_BLOCK || defined HN_ENTITY || defined HN_HAND || defined HN_TRANSLUCENT)
+    #define HN_LAB_READER
+    #include "/lib/labpbr.glsl"
+#endif
+#if defined HN_TERRAIN && HN_LABPBR == 1
+    flat in vec2 atlasMidpoint;
+    flat in vec2 atlasHalfTile;
+#endif
+#if defined HN_OVERWORLD && HN_CONTACT_SHADOWS == 1
+    #ifndef RGBA16F
+        const int RGBA16F=34842;
+        #define HN_RGBA16F_DECLARED
+    #endif
+    const int colortex6Format=RGBA16F;
+    const vec4 colortex6ClearColor=vec4(0.0,0.0,0.0,0.0);
+#endif
+#if defined HN_OVERWORLD && HN_MATERIAL_REFLECTIONS == 1
+    #if !defined RGBA16F && !defined HN_RGBA16F_DECLARED
+        const int RGBA16F=34842;
+    #endif
+    const int colortex8Format=RGBA16F;
+    const vec4 colortex8ClearColor=vec4(0.0,0.0,0.0,0.0);
+    const vec4 colortex9ClearColor=vec4(0.0,0.0,0.0,0.0);
+#endif
+in vec2 atlas;
+in vec2 illumination;
+in vec4 tint;
+in vec3 relativePos;
+in vec3 faceNormal;
+flat in int material;
+#if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0
+in vec4 waveSlope;
+in vec3 originalWaterPos;
+#endif
+
+#if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0 && HN_SPINDRIFT == 1 && HN_DIAGNOSTIC == 0
+/* RENDERTARGETS: 0,5 */
+#elif defined HN_TRANSLUCENT || defined HN_SPRITE
+/* RENDERTARGETS: 0 */
+#else
+    #if defined HN_OVERWORLD && HN_MATERIAL_REFLECTIONS == 1
+        #if HN_CONTACT_SHADOWS == 1
+/* RENDERTARGETS: 0,5,8,9,6 */
+        #else
+/* RENDERTARGETS: 0,5,8,9 */
+        #endif
+    #elif defined HN_OVERWORLD && HN_CONTACT_SHADOWS == 1
+/* RENDERTARGETS: 0,5,6 */
+    #else
+/* RENDERTARGETS: 0,5 */
+    #endif
+#endif
+void main() {
+    #if defined HN_TRANSLUCENT && defined HN_OVERWORLD && HN_CURRENT > 0
+        #if HN_WAVE_MESH > 0
+            vec2 currentSlope=hnSurfaceCurrent(originalWaterPos);
+        #else
+            vec2 currentSlope=hnSurfaceCurrent(relativePos);
+        #endif
+    #else
+        vec2 currentSlope=vec2(0.0);
+    #endif
+    vec2 materialUV=atlas;
+    vec3 n=dot(faceNormal,faceNormal)>0.0001 ? normalize(faceNormal) : vec3(0,1,0);
+    vec3 geometryNormal=n;
+    #if defined HN_TERRAIN || defined HN_TRANSLUCENT
+        vec3 dpdx=dFdx(relativePos),dpdy=dFdy(relativePos);
+        float materialFootprint=max(length(dpdx),length(dpdy));
+        vec3 moltenRadiance=vec3(0.0);
+    #endif
+    vec4 optical=vec4(-1.0);
+    vec4 surfaceMaterial=vec4(0.0);
+    vec3 keyOnly=vec3(0.0);
+    bool authored=false;
+    #ifdef HN_LAB_READER
+        vec2 uvDX=dFdx(atlas),uvDY=dFdy(atlas);
+        mat3 frame=hnSurfaceFrame(n,relativePos,atlas);
+        #ifdef HN_TERRAIN
+            vec3 eye=transpose(frame)*(-relativePos*inversesqrt(max(1e-6,dot(relativePos,relativePos))));
+            materialUV=hnRelief(atlas,atlasMidpoint,atlasHalfTile,eye,uvDX,uvDY);
+        #endif
+    #endif
+    #ifdef HN_BASIC
+        vec4 texel=vec4(1.0);
+    #else
+        #if defined HN_TERRAIN && HN_LABPBR == 1
+            vec4 texel=textureGrad(gtexture,materialUV,uvDX,uvDY);
+        #else
+            vec4 texel=texture(gtexture,atlas);
+        #endif
+    #endif
+    float alpha=texel.a;
+    float ao=1.0;
+    #if defined HN_TERRAIN || defined HN_TRANSLUCENT
+        ao=tint.a;
+    #else
+        alpha*=tint.a;
+    #endif
+    if(alpha<0.005) discard;
+    vec3 base=hnLinear(texel.rgb*tint.rgb);
+    #ifdef HN_ENTITY
+        base=mix(base,hnLinear(entityColor.rgb),entityColor.a);
+    #endif
+    #if HN_DIAGNOSTIC == 1 && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_BLOCK)
+        if (!hnGlowing(material) && material!=107 && material!=103) base=vec3(0.58);
+    #endif
+    #ifdef HN_LAB_READER
+        // Water and clear ice have their own optical model. Other layers
+        // can use a mapped normal without a terrain atlas midpoint.
+        if(material!=101 && material!=103 && material!=109)
+            authored=hnLabMaterial(materialUV,uvDX,uvDY,base,frame,n,ao,optical,surfaceMaterial);
+    #endif
+    #if defined HN_TERRAIN || defined HN_TRANSLUCENT
+        if(hnMolten(material)) {
+            // Some fluid meshes submit an axial normal for sloping tops.
+            // Quantize the measured slope to suppress derivative jitter.
+            vec3 plane=cross(dpdx,dpdy);
+            vec3 flowNormal=dot(plane,plane)>1e-20 ? normalize(plane) : geometryNormal;
+            flowNormal=round(flowNormal*64.0)/64.0;
+            moltenRadiance=hnLava(base,relativePos,flowNormal,materialFootprint,frameTimeCounter,material==113);
+            // The molten material supplies its own emission.
+            surfaceMaterial.w=0.0;
+        }
+    #endif
+    #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1
+        if ((material==110 || material==111) && !authored)
+            n=hnNaturalNormal(relativePos,geometryNormal,materialFootprint,material==111);
+    #endif
+    vec3 sun=hnSunWorld();
+    float visibility=1.0;
+    #if defined HN_OVERWORLD && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_TRANSLUCENT || defined HN_BLOCK)
+        if(illumination.y>0.39) {
+            visibility=hnVisibility(relativePos,geometryNormal,sun.y>=0.0 ? sun : -sun);
+            #if HN_DIAGNOSTIC != 5
+                visibility*=hnCloudVisibility(relativePos,sun,rainStrength,frameTimeCounter);
+            #endif
+        }
+    #endif
+    #if defined HN_WEATHER && defined HN_OVERWORLD
+        // Give the existing weather geometry local sky and lamp color.
+        // Snow and pale flakes retain more coverage than blue rain ribbons.
+        float drop=smoothstep(0.08,0.38,texel.b-texel.r);
+        vec3 scattered=hnSkyFill(sun,rainStrength)*(0.35+1.12*illumination.y)
+                      +0.41*hnBlockLight(illumination.x);
+        vec3 color=scattered*mix(vec3(1.0),vec3(0.73,0.89,1.0),drop);
+        alpha*=mix(0.75,0.215,drop)*smoothstep(0.32,1.6,length(relativePos));
+    #elif defined HN_UNLIT
+        vec3 color=base;
+    #else
+        vec3 color=hnShadeMaterial(base,n,relativePos,illumination,ao,material,sun,visibility,optical,surfaceMaterial,keyOnly);
+        #if (defined HN_TERRAIN || defined HN_TRANSLUCENT) && (HN_DIAGNOSTIC < 5 || HN_DIAGNOSTIC > 8)
+            color+=moltenRadiance;
+        #endif
+    #endif
+    #ifdef HN_TRANSLUCENT
+        float spraySeed=0.0;
+        vec2 screen=gl_FragCoord.xy/vec2(viewWidth,viewHeight);
+        #ifdef HN_OVERWORLD
+            if(material==101 || material==109) {
+                vec4 meshSlope=vec4(0.0);
+                vec3 restPos=relativePos;
+                #if HN_WAVE_MESH > 0
+                    meshSlope=waveSlope;
+                    restPos=originalWaterPos;
+                #endif
+                color=hnWaterMesh(relativePos,n,tint.rgb,illumination,sun,visibility,screen,frameTimeCounter,rainStrength,isEyeInWater==1,material==101,currentSlope,meshSlope,restPos,spraySeed);
+                alpha=1.0;
+            }
+        #endif
+        if(material==103) {
+            color=hnIce(relativePos,n,texel.rgb,color,screen);
+            alpha=1.0;
+        }
+    #endif
+    #if defined HN_SPRITE && defined HN_OVERWORLD && HN_SPLASH_LIGHT == 1
+        if(hnSplash(material,texel,tint)) {
+            float open=illumination.y*illumination.y;
+            vec3 fill=hnSkyFill(sun,rainStrength)*open+0.53*hnBlockLight(illumination.x);
+            vec3 key=hnDirectLight(sun,rainStrength)*smoothstep(0.93,1.0,illumination.y);
+            float glint=hnSplashGlint(texel.g,relativePos);
+            color=vec3(0.78,0.93,1.0)*(fill*(1.27+0.71*glint)+0.28*key);
+            alpha*=mix(0.32,0.64,glint)*smoothstep(0.1,1.45,length(relativePos));
+            if(alpha<0.005) discard;
+        }
+    #endif
+    #if HN_DIAGNOSTIC == 5
+        color=vec3(0.0);
+        #if defined HN_OVERWORLD && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_BLOCK)
+            if (illumination.y>0.39) color=vec3(visibility);
+        #endif
+    #elif HN_DIAGNOSTIC == 12
+        color=vec3(illumination.x,0.0,illumination.y);
+    #elif HN_DIAGNOSTIC >= 6 && HN_DIAGNOSTIC <= 8 && (defined HN_UNLIT || defined HN_WEATHER)
+        color=vec3(0.0);
+    #endif
+    gl_FragData[0]=vec4(color,alpha);
+    #if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0 && HN_SPINDRIFT == 1 && HN_DIAGNOSTIC == 0
+        // Deferred lighting has consumed the opaque receiver by this point.
+        // Reuse its storage only for the remaining composite pass.
+        gl_FragData[1]=vec4(spraySeed,0.0,1.0,1.0);
+    #endif
+    #if !defined HN_TRANSLUCENT && !defined HN_SPRITE
+        // Square-root albedo and the dominant block face. Zero skips the
+        // receiver. Self-luminous texels may still illuminate nearby faces.
+        vec4 receiver=vec4(0.0);
+        #if defined HN_TERRAIN || defined HN_BLOCK || defined HN_ENTITY
+            if(!hnGlowing(material) && material!=107 && surfaceMaterial.x<0.5) {
+                vec3 d=abs(geometryNormal);
+                float axis=d.x>max(d.y,d.z) ? (geometryNormal.x>0.0 ? 1.0 : 2.0)
+                          : d.y>d.z ? (geometryNormal.y>0.0 ? 3.0 : 4.0) : (geometryNormal.z>0.0 ? 5.0 : 6.0);
+                receiver=vec4(sqrt(max(base,vec3(0.0))),axis/6.0);
+                #if defined HN_TERRAIN && defined HN_OVERWORLD
+                    // Use the interval just above +Y for a wet film mask.
+                    // The largest offset remains below half a face code.
+                    if(axis==3.0 && rainStrength>0.0 && material!=103 && material!=105 && material!=106 && n.y>0.985) {
+                        receiver.a+=0.073*hnFilm(relativePos,illumination.y,rainStrength);
+                    }
+                #endif
+            }
+        #endif
+        #if defined HN_OVERWORLD && HN_TRACE_GI >= 2
+            #ifdef HN_TERRAIN
+                if(material==105) receiver=vec4(0.0);
+                if(material==104 || material==108) receiver=vec4(0.0,0.0,0.0,0.04);
+            #else
+                receiver=vec4(0.0);
+            #endif
+        #endif
+        #ifdef HN_TERRAIN
+            if(hnMolten(material)) receiver=vec4(sqrt(clamp(moltenRadiance/8.0,0.0,1.0)),0.0);
+        #endif
+        gl_FragData[1]=receiver;
+        #if defined HN_OVERWORLD && HN_MATERIAL_REFLECTIONS == 1
+            vec4 mirrorNormal=vec4(0.0);
+            vec4 mirrorColor=vec4(0.0);
+            #ifdef HN_TERRAIN
+                if (optical.a>=0.0 || material==107) {
+                    vec3 fresnel=optical.a>=0.0 ? optical.rgb : mix(vec3(0.38),base,0.72);
+                    float rough=optical.a>=0.0 ? optical.a : 0.29;
+                    mirrorNormal=vec4(n,rough);
+                    mirrorColor=vec4(fresnel,illumination.y);
+                }
+            #endif
+            gl_FragData[2]=mirrorNormal;
+            gl_FragData[3]=mirrorColor;
+            #if HN_CONTACT_SHADOWS == 1
+                gl_FragData[4]=vec4(keyOnly,1.0);
+            #endif
+        #elif defined HN_OVERWORLD && HN_CONTACT_SHADOWS == 1
+            gl_FragData[2]=vec4(keyOnly,1.0);
+        #endif
+    #endif
+}
