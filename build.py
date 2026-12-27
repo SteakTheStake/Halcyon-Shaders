@@ -49,7 +49,7 @@ def programs():
 
 def content():
     files=dict(programs())
-    for pattern in ['lib/*.glsl','program/*.glsl','voxy/*.glsl','world0/voxy*.glsl','world0/voxy.json','lang/*.lang','particle.properties','block.properties','shaders.properties']:
+    for pattern in ['lib/*.glsl','program/*.glsl','voxy/*.glsl','world0/voxy*.glsl','world0/voxy.json','lang/*.lang','particle.properties','item.properties','block.properties','shaders.properties']:
         for p in sorted(SOURCE.glob(pattern)):
             if p.is_symlink() or not p.resolve().is_relative_to(SOURCE):
                 raise ValueError(f'Unexpected external input {p}')

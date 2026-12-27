@@ -15,6 +15,25 @@ PRISM = Path(os.environ['APPDATA'])/'PrismLauncher'
 LAB = PRISM/'instances/MintRay-Lab/minecraft'
 JAVA = PRISM/'java/eclipse_temurin_jre21.0.10+7/bin/java.exe'
 
+LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','glasshouse','sunpatch',
+             'vault','embers','caldera','crust','archipelago','eclipse')
+LAND_TIMINGS=('wildflowers','vault','caldera')
+LAND_EVENTS=('sunlit','ingress','totality','egress','dunes','dawnFrost','emptyHand','firelight','soulLight','bothHands')
+
+def land_options(archive, changes):
+    with zipfile.ZipFile(archive) as pack:
+        source=pack.read('shaders/lib/settings.glsl').decode()
+    choices=dict(re.findall(r'^#define\s+(HN_\w+)\s+\S+\s*//\s*\[([^\]]+)\]',source,re.M))
+    options=dict(HN_METER=2,HN_FILM=1,HN_STOCK=1)
+    for change in changes:
+        key,_,value=change.partition('=')
+        if key in options or key in ('HN_GRID','HN_EXPOSURE','HN_SHUTTER','HN_DIAGNOSTIC'):
+            raise ValueError(f'Duplicate or fixed land study option {key}')
+        if key not in choices or value not in choices[key].split():
+            raise ValueError(f'Unknown setting or value for this archive: {change}')
+        options[key]=value
+    return options
+
 def classpath():
     result = []
     for name in ('net.fabricmc.fabric-loader/0.19.5','net.fabricmc.intermediary/1.21.11',
@@ -120,6 +139,11 @@ if __name__=='__main__':
     parser.add_argument('--roadmap-lab',action='store_true',help='Enable adaptive exposure and screen-space diffuse rays')
     route=parser.add_mutually_exclusive_group()
     route.add_argument('--metal-only',action='store_true')
+    route.add_argument('--land-study',action='store_true',help='Fixed Daylight comparison through all three dimensions')
+    parser.add_argument('--land-events',action='store_true',help='Overworld transit, desert, summit and held-light checks')
+    parser.add_argument('--land-detail',action='store_true',help='Mark a land study as a same-build option control')
+    parser.add_argument('--land-option',action='append',default=[],metavar='HN_KEY=VALUE',
+                        help='Set an extra archive option for the land study (repeatable)')
     route.add_argument('--light-study',action='store_true',help='Fixed exposure shadow and lamp comparison')
     route.add_argument('--water-study',action='store_true',help='Fixed exposure pond, spray, slopes and removable post comparison')
     route.add_argument('--climate-study',action='store_true',help='Fixed shore, biome transitions, shallow beds and rainy inlet')
@@ -178,6 +202,15 @@ if __name__=='__main__':
                                or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod or args.motion):
         parser.error('Weather study requires enabled shaders, fixed exposure and a dedicated route')
     focused=focused or args.weather_study
+    if (args.land_events or args.land_detail or args.land_option) and not args.land_study:
+        parser.error('--land-events, --land-detail and --land-option require --land-study')
+    if args.land_detail and not args.land_option:
+        parser.error('Provide at least one --land-option HN_KEY=VALUE for --land-detail')
+    if args.land_study:
+        allowed={'run','chunks','archive','land_study','land_detail','land_option','land_events'}
+        if any(value!=parser.get_default(k) for k,value in vars(args).items() if k not in allowed):
+            parser.error('Use a dedicated --land-study with --land-option for extra shader options')
+    focused=focused or args.land_study
     if args.cave_study and (args.vanilla or args.water_study or args.metal_only or args.light_study or args.camera_lab or args.cinema or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Cave study requires a neutral camera and a dedicated route')
     if args.water_study and (args.vanilla or args.debug_light or args.systems_lab or args.roadmap_lab or args.camera_lab or args.lens_lab):
@@ -188,6 +221,12 @@ if __name__=='__main__':
         parser.error('Lighting controls require enabled shaders')
     if not args.archive.is_file() or not zipfile.is_zipfile(args.archive):
         parser.error('Expected a local Halcyon Native ZIP')
+    options={}
+    if args.land_study:
+        try:
+            options=land_options(args.archive,args.land_option)
+        except (KeyError,ValueError) as exc:
+            parser.error(str(exc))
     if args.weather_exposure:
         with zipfile.ZipFile(args.archive) as pack:
             if b'#define HN_TRAILS ' not in pack.read('shaders/lib/settings.glsl'):
@@ -204,7 +243,6 @@ if __name__=='__main__':
     if args.dh:
         dh='DistantHorizons-3.4.1-1.21.11-fabric-neoforge.jar'
         shutil.copyfile(LAB/'mods'/dh,work/'mods'/dh)
-    options={}
     if args.weather_study:
         options.update(HN_METER=2,HN_FILM=int(not args.without_film),HN_PLANKTON=1)
         if args.weather_exposure:
@@ -271,6 +309,8 @@ if __name__=='__main__':
                            f'-Dhn.climateFlight={str(args.climate_flight).lower()}',
                            f'-Dhn.flightChart={str(args.debug_light==19).lower()}',
                            f'-Dhn.weatherStudy={str(args.weather_study).lower()}',
+                           f'-Dhn.landStudy={str(args.land_study).lower()}',
+                           f'-Dhn.landEvents={str(args.land_events).lower()}',
                            f'-Dhn.oceanStudy={str(args.ocean_study).lower()}',
                            f'-Dhn.oceanReel={str(args.ocean_reel).lower()}',
                            f'-Dhn.waterStudy={str(args.water_study).lower()}',f'-Dhn.caveStudy={str(args.cave_study).lower()}',
@@ -282,7 +322,7 @@ if __name__=='__main__':
     if not args.vanilla:
         expected=['Using shaderpack: Halcyon-Native.zip']
         if not options and not args.light_study and not args.water_study and args.grid is None and not args.debug_light and args.contact is None and args.indirect is None and args.current is None and args.lamplight is None and not args.camera_lab and not args.systems_lab and args.water_mesh is None and not args.lens_lab and not args.reflection_lab and not args.roadmap_lab: expected.append('Profile: HIGH')
-        dimensions=('overworld',) if focused else ('overworld','the_nether','the_end')
+        dimensions=('overworld',) if focused and (not args.land_study or args.land_events) else ('overworld','the_nether','the_end')
         expected += ['Creating pipeline for dimension minecraft:'+d for d in dimensions]
         if any(token not in output for token in expected) or re.search(
                 r'(?i)failed to (compile|link|create pipeline)|shader.*failed to load|shader compilation failed',output):
@@ -318,8 +358,17 @@ if __name__=='__main__':
     if args.weather_study:
         required={'cumulus','rim','firstRain','downpour','lastRain','afterRain','sunset','afterglow',
                   'darkCoast','starField','moon','whitecaps','lanterns','backlight'}
+    if args.land_study:
+        route_frames=LAND_EVENTS if args.land_events else LAND_FRAMES
+        required=set(route_frames)
+        poses={name:dict(biome=biome,xyz_yaw_pitch=json.loads(pose))
+               for name,biome,pose in re.findall(r'NATIVE_LAND (\w+) (\S+) (\[.*?\])',output)}
+        if tuple(poses)!=route_frames: raise SystemExit('Incomplete land route')
     if required-frames: raise SystemExit(f'Missing screenshots: {sorted(required-frames)}')
     times=re.findall(r'NATIVE_TIMING (.*)',output)
+    if args.land_study and [s.split()[:4] for s in times]!=[
+            [name,'2560x1440',f'chunks={args.chunks}','n=96'] for name in (('bothHands',) if args.land_events else LAND_TIMINGS)]:
+        raise SystemExit('Incomplete land timings')
     if args.weather_study and [s.split()[0] for s in times]!=['clouds','rain','night']:
         raise SystemExit('Incomplete weather timings')
     if args.cave_study and (len(times)!=1 or not times[0].startswith('cave ')):
@@ -350,6 +399,7 @@ if __name__=='__main__':
     if args.cave_study: summary['cave_study']=True
     if args.ocean_study: summary['ocean_study']=True
     if args.weather_study: summary.update(weather_study=True,chunks=args.chunks)
+    if args.land_study: summary.update(land_study=True,land_events=args.land_events,land_detail=bool(args.land_option),chunks=args.chunks,poses=poses)
     if args.climate_study: summary['climate_study']=True
     if args.climate_climb: summary['climate_climb']=True
     if args.climate_flight:

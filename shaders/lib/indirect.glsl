@@ -53,7 +53,13 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
                 send=max(0.0,-dot(delta,emitNormal)*inv);
             }
             vec3 radiance=texelFetch(opaque,at,0).rgb;
-            returned+=radiance*(w*send/(1.0+0.4*hnLuma(radiance)));
+            // Nearby dyed surfaces can return a strong hue. Compress all
+            // channels together and bound very saturated emissive donors.
+            float peak=max(radiance.r,max(radiance.g,radiance.b));
+            float flux=hnLuma(radiance);
+            float color=clamp((peak-flux)/max(peak,0.001),0.0,1.0);
+            float gain=1.0+0.38*color/(1.0+1.6*d2);
+            returned+=radiance*(w*send*gain/(1.0+0.30*flux+0.10*peak));
         }
         float scale=reach/float(HN_INDIRECT_SAMPLES);
 

@@ -21,6 +21,29 @@ float hnNoise(vec2 p) {
     return mix(rows.x,rows.y,a.y);
 }
 
+// An optional transit on one new-moon day in a 32-day cycle. Signed disk
+// offset is shared by the occulting limb and terrestrial light response.
+#if HN_ECLIPSE == 1 && defined HN_OVERWORLD
+uniform int worldDay;
+uniform int worldTime;
+#endif
+float hnSolarOffset() {
+    #if HN_ECLIPSE == 1 && defined HN_OVERWORLD
+        return (worldDay % 32)==4 ? (float(worldTime)-6000.0)/390.0 : 4.0;
+    #elif HN_ECLIPSE == 2
+        return -0.74;
+    #elif HN_ECLIPSE == 3
+        return 0.0;
+    #else
+        return 4.0;
+    #endif
+}
+float hnSolarCoverage() {
+    float d=clamp((abs(hnSolarOffset())-0.044)*0.5,0.0,1.0);
+    if(d<=0.0) return 1.0;
+    if(d>=1.0) return 0.0;
+    return (2.0/3.14159265)*(acos(d)-d*sqrt(max(0.0,1.0-d*d)));
+}
 float hnDay(vec3 sun) { return smoothstep(-0.16,0.29,sun.y); }
 
 // Relative daylight. Axial white diffuse response is 1.75 under a high sun.
@@ -45,6 +68,9 @@ vec3 hnDirectLight(vec3 sun,float rain) {
     // the horizon a small angle change must not flash on vertical faces.
     vec3 solar=hnSunTint(sun)*(beam*smoothstep(0.0,0.195,sun.y));
     vec3 lunar=vec3(0.038,0.064,0.115)*smoothstep(0.0,0.32,-sun.y);
+    #if HN_ECLIPSE > 0 && defined HN_OVERWORLD
+        solar*=1.0-0.998*hnSolarCoverage();
+    #endif
     return (solar+lunar)*exp(-rain*(1.25+2.4*rain));
 }
 vec3 hnSkyFill(vec3 sun,float rain) {
@@ -54,6 +80,10 @@ vec3 hnSkyFill(vec3 sun,float rain) {
     radiance*=mix(vec3(1.0),vec3(1.04,0.79,0.78),hnLateSun(sun));
     radiance=mix(radiance,vec3(0.22,0.151,0.191),dusk*0.77);
     vec3 cloud=mix(vec3(0.009,0.016,0.031),vec3(0.144,0.194,0.233),day);
+    #if HN_ECLIPSE > 0 && defined HN_OVERWORLD
+        float e=hnSolarCoverage()*smoothstep(0.0,0.16,sun.y);
+        radiance*=mix(vec3(1.0),vec3(0.044,0.073,0.138),e*e);
+    #endif
     return mix(radiance,cloud,rain);
 }
 vec3 hnBlockLight(float level) {

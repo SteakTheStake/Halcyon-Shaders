@@ -1,3 +1,43 @@
+# Halcyon Native Preview 22
+
+[Land and light guide](LAND.md) · [14 paired views](../out/Land.html) · [Detail comparison](../out/LandDetail.html) · [Eclipse and torches](../out/Transit.html) · [Repeat these tests](PLAYTEST.md#land-and-light)
+
+The [220-file archive](../out/previous/preview22.zip) has SHA-256 `0f14f785f66ca74e9de481171684d4d4d1d00dba987553a401fb8362d4d6fab8`. This independent build leaves the water and cloud algorithms in place. High, the 16 × 16 grid and the rounded cube sky remain the starting choices. Eclipse and stylized optics start off. Paths into `out/` point to local evidence.
+
+The [game-tested ZIP](../out/previous/preview22-game.zip) had SHA-256 `7a6407b003315703a2d942c6c6890942b6cca2314ae62d5ee9e79e90774fe298`. A file-by-file comparison confirmed the release ZIP removes only one trailing blank line from `shaders/lib/orbit.glsl`. Runs 118–120 and the full matrix used the game-tested ZIP. All [170 tests](../out/ship22.log), seven archive checks and [49 default links](../out/ship22link.log) passed on the release archive. The staged sources rebuilt it byte for byte. MintRay-Lab received the ZIP alongside the other packs. The active Iris selection and saved settings are unchanged. The installer retained a verified [Preview 21 backup](../out/previous/2026-12-27_02-17-06_4b8617a97bde.zip).
+
+## What changed in play
+
+- Look along the [quartz floor](../out/play-119/frames/sunpatch.png). Blue, yellow and red window light is visible on the ground. Displayed means in three fixed patches on runs 113 → 115 were (194,188,179) → (109,143,175), (206,198,188) → (192,186,104) and (202,195,185) → (179,105,118). The strip between them remained within one code value per channel. [Fixed regions](../out/lighting22.log)
+- Compare [flowers under trees](../out/play-119/frames/wildflowers.png) and [a cave](../out/play-119/frames/vault.png). The motion tests check shared wind and anchoring. Separate stills cannot prove that crowns and shadows stay in lockstep throughout a walk.
+- Inspect [the lava fall](../out/play-119/frames/caldera.png) and [the island](../out/play-119/frames/archipelago.png). Heat selects cracks along the basalt. The satellite and ring projection follow a prescribed orbit. The shaft beside the planet helps show the separation between sky and terrain.
+- The [events run](../out/play-120/results.json) uses day 4 and the Cinema lens. Look for [the corona](../out/play-120/frames/totality.png), [exposed rock at dawn](../out/play-120/frames/dawnFrost.png), [the desert floor](../out/play-120/frames/dunes.png) and [two lights underground](../out/play-120/frames/bothHands.png). Run 118 exposed an unsupported bed of sand. That capture was rejected. Run 120 uses a sandstone foundation.
+
+## Cost on the test machine
+
+Stationary 2560 × 1440 GPU draw times in milliseconds on an RTX 3070, driver 617.42. Eight chunks, Daylight film, fixed exposure, 24 warm-ups and 96 timed draws per scene. Each table cell gives median / p95. These measurements exclude simulation, startup and presentation.
+
+| Scene | Preview 21 · 113 | Candidate · 115 | Detailed · 116 | No particles · 117 | Final · 119 |
+| --- | --- | --- | --- | --- | --- |
+| Meadow | 5.390 / 7.198 | 5.962 / 7.892 | 6.237 / 8.211 | 5.718 / 7.684 | 6.003 / 7.904 |
+| Vault | 4.387 / 6.435 | 4.822 / 7.060 | 5.273 / 7.549 | 4.706 / 6.490 | 5.053 / 6.759 |
+| Caldera | 3.182 / 5.335 | 3.556 / 5.538 | 3.958 / 5.645 | 3.372 / 5.338 | 3.540 / 5.573 |
+
+Runs 113, 115, 116 and 117 share a driver hash. The two local land comparison pages use these matched captures. The candidate had hash prefix `f569ec4a9166`. The final pack limits green oxidation to unwaxed copper, widens the angular region around the passing limb and smooths the sand animation clock wrap. The [final run](../out/play-119/results.json) used the expanded test driver. Its fourteen poses, biomes, chunks and overrides match 113.
+
+Final medians increased by 0.613, 0.666 and 0.358 ms versus 113. The highest detailed vault sample percentile, p99, rose to 12.135 ms in 116. Standard measured 8.264 ms in 115 and 7.187 ms in 119. Keep detailed mode optional and repeat in reverse order before attributing that tail to any one setting. A single stationary run cannot establish a stable gameplay frame rate.
+
+## Verification
+
+The [hardware sampler matrix](../out/matrix24.log) linked 2,490 program instances across 48 configurations, including the five quality tiers and both celestial silhouettes. The driver linked 1,006 unique programs. A [separate Distant Horizons default](../out/matrix24-basic.log) linked 51 programs. The [pack checks](../out/pack22.log) cover the generated archive and rollback.
+
+[All 170 tests](../out/full24.log) and the seven archive checks passed. The 22 targeted checks, [five offscreen scenes](../out/study24.log) and [cascade benchmark](../out/cascade24.log) completed. In the [paired offscreen storm](../out/bench24.log) the measured changes for resolve, water and lens were +1.53%, +0.58% and +6.29%. Treat these as a comparison of that setup only.
+
+One standalone optics repeat initially saw a red residual of 0.000426 through a solid dam. Reading the driver uniforms showed both 3D images bound to unit zero in the standalone wrapper. The harness now assigns explicit units 0 and 1 and checks six-step propagation distance. Twelve repeats passed with the driver reporting distinct units. The pack's compute source is unchanged. The renderer also passed the original atmospheric transmission check after reducing excess cave extinction, and exact totality now bypasses inverse-cosine rounding.
+
+In run 120 the mean displayed RGB was (5,7,10) with no item, (43,33,29) with a torch, (34,35,43) with the soul torch and (48,43,47) with both. Both hands took 5.328 ms at the median and 7.338 ms at p95. The no-item view also contains sculk. The two land pages and the event page passed navigation and split controls in a test DOM. All 68 embedded images matched the source PNGs.
+
+**Next checks.** Walk a lit pillar past both edges of the screen, swap handedness and compare moving shadows. Test long-distance vegetation, biome transitions, Voxy and live Distant Horizons terrain. Check the pack on another GPU family. Surface wear, short-range particle movement, depth-based occlusion, heat and orbit shadows have the limits in [the feature guide](LAND.md). No long-duration gameplay frame rate is inferred from the stationary benchmark.
 # Halcyon Native Preview 21
 
 [14 weather pairs](../out/Weather.html) · [6 film pairs](../out/Camera.html) · [4 shutter pairs](../out/Trails.html) · [Shot list](WEATHER_SKY_PHOTOGRAPHY.md) · [Repeat the route](PLAYTEST.md#weather-and-camera-comparison)

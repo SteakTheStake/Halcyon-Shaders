@@ -1,0 +1,138 @@
+"""Compare two --land-study runs and an optional same-build settings control."""
+import argparse
+from html import escape
+import re
+import zipfile
+
+from climate_review import write_page
+from playtest import LAND_EVENTS, LAND_FRAMES, LAND_TIMINGS, land_options
+from review import capture, load_run, preview_name, study_options
+
+
+SCENES = {
+    "quarry": ("Spruce and stone", "Trace the bark on the posts and the end grain of the fallen log. Compare sand in sun and shade."),
+    "ledge": ("Snow shelf", "Look for the edge of each snow layer against the rock. Check the grain on the vertical and horizontal faces."),
+    "wildflowers": ("Wildflowers", "Compare the color of the petals, the grass between them and the light on the far trunks."),
+    "woodland": ("Under the trees", "Look through the gap between the crowns. Check the edges of the ferns and the light reaching the moss."),
+    "glade": ("Last light", "The camera stays beneath the same trees at dusk. Look for points of light near the low vegetation and detail in the shaded trunks."),
+    "shower": ("Summer rain", "Return to the meadow in rain. Compare the nearest leaves with the more distant canopy and the sky behind it."),
+    "glasshouse": ("West windows", "Follow the light from three stained windows onto white quartz. Check the shadows between the windows."),
+    "sunpatch": ("Across the floor", "The panes run from light blue through yellow to red, left to right. Compare each patch on the floor with the shade beside it."),
+    "vault": ("Torch by the pool", "Trace the torchlight over the water to the sculk and amethyst. Check that the far ledges remain visible."),
+    "embers": ("Torch removed", "Look for lingering orange light and for any daylight on the ceiling of this sealed cave."),
+    "caldera": ("Basalt pillars", "Compare the dark columns against the glowing pool. Check the distant lava fall and the air above the surface."),
+    "crust": ("Above the lava", "Follow the dark crust into the hot seams. Check the edge of the small rock shelf against the lava."),
+    "archipelago": ("End islands", "Follow the island across the void. Check the edges of the chorus stem and the rings above the horizon."),
+    "eclipse": ("Across the void", "Turn toward the dark center of the lens. Follow the bent starlight and the bright edge of the disk."),
+}
+
+
+EVENT_PAIRS = (
+    ("sunlit", "ingress", "First contact", "The camera holds still as the approaching disk cuts into the afternoon side of the sun."),
+    ("ingress", "totality", "Lights out", "Watch the uncovered arc disappear and look for a fine corona and the first stars."),
+    ("ingress", "egress", "Across the disk", "Equal time offsets about noon. The uncovered limb changes sides."),
+    ("emptyHand", "firelight", "Torch", "A lit torch occupies the main hand. Check the warm face of the pillar and the stone on either side."),
+    ("emptyHand", "soulLight", "Soul torch", "Only the off hand carries a light. Compare the cold side of the same pillar."),
+    ("firelight", "bothHands", "Both hands", "The warm torch stays put. A second, blue light falls across the opposite side.")
+)
+
+
+def event_page(number):
+    root, report, timings = load_run(number, True, [(k,) for k in LAND_EVENTS])
+    if (not report.get("land_events") or tuple(report["poses"]) != LAND_EVENTS
+            or tuple(timings) != ("bothHands",) or timings["bothHands"][0] != report["chunks"]):
+        raise ValueError("Use a complete --land-events session")
+    label = preview_name(root, report)
+    settings = study_options(root)
+    if settings.get("HN_ECLIPSE") != "1" or settings.get("HN_METER") != "2":
+        raise ValueError("Event shots require the natural eclipse and fixed land exposure")
+    pairs = []
+    for a, b, title, note in EVENT_PAIRS:
+        if report["poses"][a] != report["poses"][b]:
+            raise ValueError("Event camera moved")
+        pairs.append(dict(name=title, note=note, off=capture(root,a), on=capture(root,b)))
+    footer = (f"<strong>{label} · {root.name} · {report['chunks']} chunks</strong><br>"
+              "Original 1600 × 900 images from a single run. Each pair changes game time or inventory. "
+              "The camera, exposure and shader settings stay fixed within the pair.")
+    write_page("Transit", "At noon and underground", "Before", "After", pairs, footer)
+
+
+def inspect(number):
+    root, report, times = load_run(number, True, [(key,) for key in LAND_FRAMES])
+    if (not report.get("land_study") or tuple(report["poses"]) != LAND_FRAMES
+            or tuple(times) != LAND_TIMINGS or any(n != report["chunks"] for n, _ in times.values())):
+        raise ValueError(f"Missing land study poses or timings in {root}")
+    label = preview_name(root, report)
+    archive = root / "shaderpacks/Halcyon-Native.zip"
+    with zipfile.ZipFile(archive) as pack:
+        text = pack.read("shaders/lib/settings.glsl").decode()
+    defaults = dict(re.findall(r"^#define (HN_\w+) (\S+)", text, re.M))
+    requested = report["overrides"]
+    changes = [f"{k}={v}" for k, v in requested.items() if k not in {"HN_METER", "HN_FILM", "HN_STOCK"}]
+    if land_options(archive, changes) != requested:
+        raise ValueError(f"Unexpected fixed camera settings in {root}")
+    effective = defaults | study_options(root)
+    expected = defaults | {k: str(v) for k, v in requested.items()}
+    if effective != expected:
+        raise ValueError(f"Saved Iris options disagree with the capture record in {root}")
+    if any(effective[k] != v for k, v in dict(HN_GRID="16", HN_EXPOSURE="0.0", HN_DIAGNOSTIC="0",
+                                              HN_SHUTTER="0").items()):
+        raise ValueError(f"Expected the default grid, exposure and standard view in {root}")
+    return root, report, times, label, effective
+
+
+def compare(before, current, name, scenes, control=False):
+    a, left, ta, base, x = inspect(before)
+    b, right, tb, label, y = inspect(current)
+    if any(left.get(k) != right.get(k) for k in ("driver_sha256", "poses", "chunks", "dh")):
+        raise ValueError("Camera driver, poses, biomes, view distance or mods differ")
+    changed = sorted(k for k in x.keys() & y.keys() if x[k] != y[k])
+    if left["pack_sha256"] == right["pack_sha256"]:
+        if not changed or left["land_detail"] or not right["land_detail"]:
+            raise ValueError("Use the standard run first, then a control with different settings")
+        base, label = "Standard", "Control"
+        description = "Changed controls · " + " · ".join(
+            f"{escape(k)} {escape(x[k])} → {escape(y[k])}" for k in changed)
+        name = name or "LandDetail"
+    else:
+        if control:
+            raise ValueError("Use the current build for the extra control")
+        if changed or left["overrides"] != right["overrides"]:
+            raise ValueError("Use identical shared settings and overrides for two builds")
+        if base == label:
+            base, label = f"Run {before}", f"Run {current}"
+        description = "Shared settings match. Each build uses its own defaults for newly introduced options."
+        name = name or "Land"
+    pairs = []
+    for key in scenes or LAND_FRAMES:
+        title, note = SCENES[key]
+        pair = dict(name=title, note=note, off=capture(a, key), on=capture(b, key))
+        if key in ta:
+            pair["times"] = [left["chunks"], tb[key][1], ta[key][1]]
+        pairs.append(pair)
+    footer = (f"<strong>{a.name} → {b.name} · Daylight film · 16 × 16 grid · {left['chunks']} chunks</strong><br>"
+              f"{description}<br>Original 1600 × 900 captures in constructed scenes. Poses and weather commands match. "
+              "Particles, plants and clouds can move between runs. Timings show the median of 96 stationary "
+              "1440p GPU draws after 24 warm-ups.")
+    write_page(name, "From meadow to void", base, label, pairs, footer)
+
+
+def build(before, current, detail=None, name=None, scenes=None, events=None):
+    if name and not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise ValueError("Use a simple filename without extension")
+    compare(before, current, name, scenes)
+    if detail is not None:
+        compare(current, detail, (name or "Land") + "Detail", scenes, control=True)
+    if events is not None:
+        event_page(events)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("before", type=int)
+    parser.add_argument("current", type=int)
+    parser.add_argument("--events", type=int, help="Additional eclipse and held-light session")
+    parser.add_argument("--detail", type=int, help="Additional run with the current ZIP and changed controls")
+    parser.add_argument("--name", help="Output filename in out without extension")
+    parser.add_argument("--scenes", choices=LAND_FRAMES, nargs="+", help="Include only these shots in the given order")
+    build(**vars(parser.parse_args()))

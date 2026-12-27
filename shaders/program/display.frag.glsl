@@ -20,7 +20,8 @@ const bool colortex0MipmapEnabled = true;
 #endif
 
 void main() {
-    vec3 scene=textureLod(colortex0,texcoord,0.0).rgb;
+    vec2 lensUV=hnLensUV(texcoord);
+    vec3 scene=textureLod(colortex0,lensUV,0.0).rgb;
     #if HN_DIAGNOSTIC == 19
         #ifdef HN_OVERWORLD
             gl_FragColor=vec4(hnClimateChart(texcoord),1.0);
@@ -63,8 +64,9 @@ void main() {
         #elif HN_METER == 3
             meterEV=texelFetch(colortex10,ivec2(0),0).r;
         #endif
-        if(HN_EDGE_AA>0.0) scene=hnEdgeResolve(colortex0,depthtex0,texcoord,scene,HN_EDGE_AA);
-        if(HN_FILM == 1 && HN_APERTURE>0.0) scene=hnFocusResolve(colortex0,depthtex0,texcoord,scene);
+        scene=hnLensColor(colortex0,lensUV,scene);
+        if(HN_EDGE_AA>0.0) scene=hnEdgeResolve(colortex0,depthtex0,lensUV,scene,HN_EDGE_AA);
+        if(HN_FILM == 1 && HN_APERTURE>0.0) scene=hnFocusResolve(colortex0,depthtex0,lensUV,scene);
         gl_FragColor=vec4(hnPrint(scene,gl_FragCoord.xy,floor(frameTimeCounter*24.0),meterEV),1.0);
     #endif
 }

@@ -256,3 +256,21 @@ The optional reel reads the live framebuffer once per game tick and saves 60 ima
 python -B tools/playtest.py 76 --ocean-study --ocean-strong --grid 0 --ocean-reel --archive out/previous/preview16.zip
 python -B tools/ocean_reel.py 76
 ```
+## Land and light
+
+Use fresh run numbers. The first two archives in these examples live under the local `out/previous` directory. Replace their paths if needed. A comparator requires matching scene-driver hashes. Capture both sides with the same checkout. The land route freezes game time, sets Daylight film and fixed exposure, and leaves the default 16 × 16 grid intact. Each run uses a fresh single-player test world. The events route switches its disposable test player to Creative to equip items.
+
+```powershell
+python -B tools/playtest.py 201 --land-study --archive out/previous/preview21final.zip
+python -B tools/playtest.py 202 --land-study --archive out/previous/preview22.zip
+python -B tools/playtest.py 203 --land-study --archive out/previous/preview22.zip --land-detail --land-option HN_PATINA=2 --land-option HN_VEGETATION=2 --land-option HN_MOTES=2 --land-option HN_THERMAL=2 --land-option HN_LENS_STYLE=1
+python -B tools/playtest.py 204 --land-study --archive out/previous/preview22.zip --land-detail --land-option HN_MOTES=0
+python -B tools/playtest.py 205 --land-study --archive out/previous/preview22.zip --land-events --land-detail --land-option HN_ECLIPSE=1 --land-option HN_LENS_STYLE=1 --land-option HN_PATINA=2
+python -B tools/land_review.py 201 202 --detail 203 --events 205
+python -B tools/land_review.py 202 204 --name Particles
+```
+
+* **Land** compares fourteen pairs through the Overworld, Nether and End. Select the forest floor, glasshouse, vault, basalt or planet and wipe across the center. The last view, named `eclipse`, faces the End lens. The separate events route captures the solar transit.
+* **LandDetail** compares one archive at two sets of options. Changes in plants, particles and atmospheric motion can occur even with identical camera poses. The study changes several settings at once. Use the single-switch run for particle cost.
+* **Transit** presents six pairs from a single events run. Check opposite limbs before and after noon, the corona at totality, the warm torch in the main hand and the blue soul torch in the off hand. Check `dunes.png` and `dawnFrost.png` separately in the run's frames folder. A sandstone foundation must support the sand.
+* Default timings cover `wildflowers`, `vault` and `caldera`. Events time `bothHands`. Each timing covers 96 stationary 2560 × 1440 GPU draws after warm-up. PNGs are 1600 × 900. Keep the rendering tests sequential and compare the same GPU, driver and view distance. Camera motion and real gameplay need a separate test.

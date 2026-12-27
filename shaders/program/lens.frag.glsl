@@ -6,6 +6,16 @@ uniform sampler2D depthtex0;
     uniform sampler2D dhDepthTex0;
 #endif
 uniform sampler2D colortex0;
+#include "/lib/flare.glsl"
+#if defined HN_NETHER && HN_THERMAL > 0 && HN_DIAGNOSTIC == 0
+    #include "/lib/refraction_heat.glsl"
+#endif
+#if defined HN_OVERWORLD && HN_BIOME_AIR == 1 && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
+    #include "/lib/desert.glsl"
+#endif
+#if HN_MOTES > 0 && HN_DIAGNOSTIC == 0 && (defined HN_OVERWORLD || (defined HN_NETHER && HN_THERMAL > 0))
+    #include "/lib/motes.glsl"
+#endif
 #if defined HN_OVERWORLD && HN_WAVE_MESH > 0 && HN_SPINDRIFT == 1 && HN_DIAGNOSTIC == 0
     #include "/lib/spindrift.glsl"
 #endif
@@ -62,9 +72,16 @@ vec3 hnDevelopGlow(vec3 hdr) {
 }
 /* RENDERTARGETS: 0 */
 void main() {
-    vec3 hdr=hnDevelopGlow(textureLod(colortex0,texcoord,0.0).rgb);
-    // Resolve haze at the depth of each visible surface before mixing silhouettes.
     float z=textureLod(depthtex0,texcoord,0.0).x;
+    vec3 source=textureLod(colortex0,texcoord,0.0).rgb;
+    #if defined HN_OVERWORLD && HN_BIOME_AIR == 1 && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
+        source=hnMirage(source,texcoord,z);
+    #endif
+    #if defined HN_NETHER && HN_THERMAL > 0 && HN_DIAGNOSTIC == 0
+        source=hnHeatRefraction(source,texcoord,z);
+    #endif
+    vec3 hdr=hnDevelopGlow(source);
+    // Resolve haze at the depth of each visible surface before mixing silhouettes.
     bool airHit=z<1.0;
     #if defined HN_OVERWORLD && defined DISTANT_HORIZONS
         vec3 lodView;
@@ -89,5 +106,11 @@ void main() {
             hdr=vec3(0.0);
         #endif
     #endif
+    #if HN_MOTES > 0 && HN_DIAGNOSTIC == 0 && (defined HN_OVERWORLD || (defined HN_NETHER && HN_THERMAL > 0))
+        vec4 endpoint=gbufferProjectionInverse*vec4(texcoord*2.0-1.0,z*2.0-1.0,1.0);
+        vec3 reach=(gbufferModelViewInverse*vec4(endpoint.xyz/max(1e-6,endpoint.w),1.0)).xyz;
+        hdr=hnAirParticles(hdr,reach/max(0.001,length(reach)),length(reach),hnSunWorld());
+    #endif
+    hdr+=hnSolarFlare(texcoord);
     gl_FragData[0]=vec4(hdr,1.0);
 }

@@ -1,3 +1,7 @@
+#include "/lib/transmission.glsl"
+#if defined HN_END && HN_ORBIT == 1
+    #include "/lib/orbit.glsl"
+#endif
 #ifdef HN_OVERWORLD
     #include "/lib/caustics.glsl"
     #if HN_LAMPLIGHT == 1 && defined HN_TERRAIN
@@ -32,7 +36,7 @@ float hnFilm(vec3 relative,float skylight,float rain) {
 }
 
 bool hnMolten(int kind) { return kind==102 || kind==113; }
-bool hnGlowing(int kind) { return hnMolten(kind) || kind==104 || kind==108; }
+bool hnGlowing(int kind) { return hnMolten(kind) || kind==104 || kind==108 || kind==122 || kind==123; }
 
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_FLOOD_GI == 1
 uniform sampler3D hnFloodMap;
@@ -47,15 +51,39 @@ vec3 hnVoxelAmbient(vec3 relative, vec3 normal) {
 #endif
 
 vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,
-                     float visibility,vec4 optical,vec4 surfaceMaterial,out vec3 keyOnly) {
+                     vec3 visibility,vec4 optical,vec4 surfaceMaterial,out vec3 keyOnly) {
     keyOnly=vec3(0.0);
     vec3 v=-p*inversesqrt(max(dot(p,p),1e-6));
     float up=clamp(0.5+0.5*n.y,0.0,1.0);
     float sky=light.y*light.y;
     float open=mix(0.16,1.0,ao*ao);
+    vec3 diffuse=base;
+    vec3 direct=vec3(0.0);
+    bool leaves=hnFoliage(kind);
+    bool metal=hnMetal(kind);
+    bool crystal=kind==103 || kind==106 || kind==116;
+    float rough=metal ? 0.29 : (crystal ? 0.21 : (leaves ? 0.60 : 0.76));
+    vec3 f0=metal ? mix(vec3(0.38),base,0.72) : vec3(crystal ? 0.019 : 0.035);
+    if (optical.a>=0.0) {
+        rough=optical.a;
+        f0=optical.rgb;
+        metal=surfaceMaterial.x>0.5;
+    }
+    float wet=0.0;
+    #if defined HN_OVERWORLD && defined HN_TERRAIN
+        if(rainStrength>0.0 && !hnGlowing(kind) && !crystal && !metal) {
+            wet=hnFilm(p,light.y,rainStrength)
+               * (0.19+0.81*max(n.y,0.0))*(leaves ? 0.39 : 1.0);
+            rough=mix(rough,0.195,wet*(1.0-0.52*surfaceMaterial.y));
+            diffuse*=1.0-wet*0.36;
+        }
+    #endif
+    if(metal) diffuse*=optical.a>=0.0 ? 0.0 : 0.17;
+    else diffuse*=1.0-f0;
+    vec3 glint=vec3(0.0);
     vec3 lamp=hnBlockLight(light.x);
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_LAMPLIGHT == 1
-        if (light.x > 0.0) lamp = hnLocalBlockLight(p,n,light.x,lamp);
+        if (light.x > 0.0) lamp = hnLocalBlockLight(p,n,light.x,lamp,v,rough,f0,frameTimeCounter,glint);
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_FLOOD_GI == 1
         vec3 propagated=hnVoxelAmbient(p,n);
@@ -67,20 +95,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
     #endif
     vec3 fill=vec3(0.014,0.017,0.024)/HN_LIGHT_CONTRAST+
               lamp*(0.28+0.72*HN_LIGHT_CONTRAST);
-    vec3 diffuse=base;
-    vec3 direct=vec3(0.0);
-    bool leaves=kind==105;
-    bool metal=kind==107;
-    bool crystal=kind==103 || kind==106;
-    float rough=metal ? 0.29 : (crystal ? 0.21 : (leaves ? 0.60 : 0.76));
-    vec3 f0=metal ? mix(vec3(0.38),base,0.72) : vec3(crystal ? 0.019 : 0.035);
-    if (optical.a>=0.0) {
-        rough=optical.a;
-        f0=optical.rgb;
-        metal=surfaceMaterial.x>0.5;
-    }
-    if(metal) diffuse*=optical.a>=0.0 ? 0.0 : 0.17;
-    else diffuse*=1.0-f0;
+
 
     #ifdef HN_OVERWORLD
         vec3 l=sun.y>=0.0 ? sun : -sun;
@@ -91,7 +106,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         // Separate the downward sky hemisphere from broad ground return.
         // The latter cools at night and reddens together with the incident light.
         vec3 ground=vec3(0.215,0.188,0.142)*(skyLight+key*abs(sun.y)*0.43);
-        float keyExposure=visibility*smoothstep(0.43,0.93,light.y);
+        vec3 keyExposure=visibility*smoothstep(0.43,0.93,light.y);
         // When the key changes from moon to sun, its directional contribution
         // fades in with irradiance. Keep the ambient term continuous at dusk.
         float keyWeight=smoothstep(0.025,0.24,hnLuma(key));
@@ -110,14 +125,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         vec3 skyAmbient=sky*skyReturn*shadeFill;
         fill+=skyAmbient;
         vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure*(1.0+0.16*clear));
-        float wet=0.0;
         #ifdef HN_TERRAIN
-            if(rainStrength>0.0 && !hnGlowing(kind) && !crystal && !metal) {
-                wet=hnFilm(p,light.y,rainStrength)
-                   * (0.19+0.81*max(n.y,0.0))*(leaves ? 0.39 : 1.0);
-                rough=mix(rough,0.195,wet*(1.0-0.52*surfaceMaterial.y));
-                diffuse*=1.0-wet*0.36;
-            }
             if (isEyeInWater==1 && sun.y>0.0 && p.y<0.0 && !hnGlowing(kind)) {
                 float path=smoothstep(0.0,0.35,-p.y)*(1.0-smoothstep(10.0,25.0,length(p)));
                 beam*=1.0+vec3(0.61,0.89,0.96)*path*hnReceiverLight(p,frameTimeCounter);
@@ -133,7 +141,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         float polish=metal ? 0.91 : (crystal ? 1.0 : mix(0.14,0.44,wet));
         vec3 ambientSpec=env*rim*polish*sky;
         #if HN_MATERIAL_REFLECTIONS == 1 && defined HN_TERRAIN
-            if (kind==107 || optical.a>=0.0) ambientSpec=vec3(0.0);
+            if (hnMetal(kind) || optical.a>=0.0) ambientSpec=vec3(0.0);
         #endif
         diffuse*=1.0-grazing*polish;
         vec3 spec=hnSpecular(n,v,l,rough,f0);
@@ -143,7 +151,9 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         direct=beam*(diffuse*max(nl,0.0)+spec);
         if(leaves) {
             float forward=pow(max(0.0,dot(-v,l)),4.0);
-            vec3 leaf=sqrt(base)*vec3(0.84,0.94,0.34);
+            vec3 leaf=sqrt(max(base,vec3(0.0)));
+            if(hnCanopy(kind)) leaf*=vec3(0.90,1.02,0.64);
+            else if(kind!=120) leaf*=vec3(0.84,0.94,0.50);
             float through=max(-nl,0.0);
             direct+=beam*leaf*(0.065+through*(0.31+0.71*forward)
                     +0.19*forward*(1.0-nv));
@@ -154,9 +164,17 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         keyOnly=direct*mix(0.70,1.0,open)*(1.0-nightVision);
         direct=direct*mix(0.70,1.0,open)+ambientSpec*open;
     #elif defined HN_END
-        vec3 l=normalize(vec3(-1,0.52,-0.25));
-        fill+=mix(vec3(0.123,0.086,0.218),vec3(0.453,0.414,0.746),up);
+        #if HN_ORBIT == 1
+            vec3 l=hnGiantAxis(frameTimeCounter);
+        #else
+            vec3 l=normalize(vec3(-1,0.52,-0.25));
+        #endif
+        vec3 islandSky=mix(vec3(0.123,0.086,0.218),vec3(0.453,0.414,0.746),up);
         direct=vec3(0.83,0.54,0.30)*HN_LIGHT_CONTRAST*(diffuse*max(dot(n,l),0.0)+hnSpecular(n,v,l,rough,f0));
+        #if HN_ORBIT == 1
+            hnOrbitLight(p,n,v,base,kind,frameTimeCounter,islandSky,direct);
+        #endif
+        fill+=islandSky;
     #else
         fill+=mix(vec3(0.29,0.053,0.015),vec3(0.11,0.062,0.086),up)+hnLinear(fogColor)*0.45;
     #endif
@@ -169,15 +187,29 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
             return vec3(0.0);
         #endif
     #elif HN_DIAGNOSTIC == 8
-        return diffuse*lamp*(0.28+0.72*HN_LIGHT_CONTRAST)*open;
+        return (diffuse*lamp+glint)*(0.28+0.72*HN_LIGHT_CONTRAST)*open;
     #endif
-    vec3 lit=diffuse*fill*open+direct;
+    vec3 lit=(diffuse*fill+glint*(0.28+0.72*HN_LIGHT_CONTRAST))*open+direct;
     if(kind==104 || kind==108) {
         vec3 emission=base*smoothstep(0.065,0.61,hnLuma(base))*4.2;
         lit+=emission*HN_LIGHT_CONTRAST*(kind==108 ? vec3(0.43,1.13,1.50) : vec3(1.0));
     }
+    #ifdef HN_TERRAIN
+        if(kind==122 || kind==123) {
+            // A restrained pulse on warm, bright texels preserves dark wicks.
+            vec3 source=p+fract(cameraPosition)-n*0.004;
+            float pulse=hnFlamePulse(floor(cameraPosition)+floor(source),frameTimeCounter,kind==122);
+            float fire=smoothstep(0.24,0.86,base.r)*smoothstep(0.015,0.20,base.r-base.b);
+            lit+=base*fire*pulse*(kind==122 ? 2.35 : 4.15)*HN_LIGHT_CONTRAST;
+        }
+    #endif
     lit+=base*surfaceMaterial.w*5.0;
     return mix(lit,max(lit,base*1.1),nightVision);
+}
+
+vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,
+                     float visibility,vec4 optical,vec4 surfaceMaterial,out vec3 keyOnly) {
+    return hnShadeMaterial(base,n,p,light,ao,kind,sun,vec3(visibility),optical,surfaceMaterial,keyOnly);
 }
 
 vec3 hnShade(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,float visibility) {

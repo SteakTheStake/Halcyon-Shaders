@@ -1,0 +1,135 @@
+# Light on land · Preview 22
+
+Follow a shadow from a moving branch across the ground. Walk under colored glass, then take two different lights underground. In the Nether look along the foot of a basalt column. In the End check that a moving light belongs to something in the sky.
+
+[Preview 21 and 22](../out/Land.html) · [Standard and detailed settings](../out/LandDetail.html) · [Eclipse and handheld lights](../out/Transit.html) · [Reproduce the comparisons](PLAYTEST.md#land-and-light)
+
+The comparison pages live beside the local captures. The repository includes the generator. The [build record](STATUS.md) identifies the exact archives and remaining checks.
+
+## Controls
+
+| Iris page | Start here | For a photograph |
+| --- | --- | --- |
+| Materials | Natural weathering, moving plants, airborne particles and volcanic heat | Try Detailed on each separately. Natural Relief controls the underlying grain. |
+| Lighting | Colored Sunlight and Cave Lighting on | Enable Local Block Light for a mapped candle lighting its neighbors. |
+| Sun, Moon and Planets | Mountain and Desert Light and Orbital Light on | Solar Eclipse offers a natural cycle or fixed partial and total studies. Select the round or beveled silhouette here. |
+| Photography | Clean lens and Low Light Vision | Try Cinema against the sun, Vintage with a bright point near a frame edge. Open the aperture for out-of-focus highlights. |
+
+## Implementation and limits
+
+These are effects in the renderer. A passing image cannot establish that a process was simulated. In particular the pack keeps no per-block calendar, deposited leaves, evolving oxide, falling sand simulation or persistent heat map. Each group below pairs its visible behavior with its constraints.
+
+### 1. Terrain and construction
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 01 | Bark catches narrow bands of sunlight | Long grain runs along the vertical face with a warped cross section. Horizontally placed logs do not carry a full axis tag. |
+| 02 | Planks read differently from living trunks | A shallower, transverse fiber normal leaves the original atlas visible. |
+| 03 | Exposed wood pales | Skylight weights broad, position-dependent bleaching. The apparent age stays fixed. |
+| 04 | Metal reflects along a brushed axis | The half-vector highlight has different widths along the two tangents. |
+| 05 | Unwaxed copper picks up green patches | A dedicated ID and warm-texel mask exclude iron, gold and waxed copper. No block state changes. |
+| 06 | Some edges look rubbed smooth | Break up the abrasion mask along block edges to avoid outlining the grid. |
+| 07 | Stone carries damp streaks and warmer deposits | Broad changes follow world coordinates across the original strata. |
+| 08 | Humid rock grows darker and greener | Pine and marsh weights select patchy moss on illuminated stone. |
+| 09 | Dust accumulates on ledges and recedes in rain | Face direction, contact and exposure control the deposit. |
+| 10 | Snow, stone and sand throw brief points of light | Detailed mode filters the glint area with distance and gates it by lighting. |
+
+[Surface code](../shaders/lib/patina.glsl) · [GPU checks](../tools/land_surface_checks.py). Authored LabPBR surfaces retain their own detail. The shader adds no polygons to the terrain.
+
+### 2. Vegetation and movement
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 11 | A gust travels across multiple plants | The visible and shadow vertices evaluate the same wind field on rest positions. |
+| 12 | Grass bends from its roots | Stem height comes from the block midpoint. Tall grass spans two halves. |
+| 13 | Flowers rock more gently | Shorter reach and a separate tip response preserve petal color. |
+| 14 | Spruce resists wind | Conifers bend and twist less than broad crowns. |
+| 15 | Broad leaves, tropical foliage and vines have different sway | Shared crown corners move together. Vines have a short travel limit. |
+| 16 | Fine movement follows a large bend | Smaller harmonics add flutter, which fades with distance. |
+| 17 | A canopy has cool undersides and warmer tips | Skylight, face orientation and irregular patches modulate green tissue. |
+| 18 | Leaf veins interrupt backlight | A procedural midrib and side veins break up transmission. |
+| 19 | Grass blades brighten toward their tips | Curved normals, root shading and tip transmission stay separate. |
+| 20 | Pollen catches the sun | A short traversal through world-space cells stops at the first visible depth. |
+| 21 | Leaves turn and fall in wooded air | Individual paths fade out before repeating. No collision or ground litter persists. |
+| 22 | Warm points pulse around trees after dusk | Forest, skylight, weather and time gate the fireflies. These are shader particles. |
+
+[Plant code](../shaders/lib/flora.glsl) · [Airborne particles](../shaders/lib/motes.glsl) · [Motion checks](../tools/flora_checks.py). The particle budget covers six cells in Standard and ten in Detailed. Close to the camera a soft fade prevents a single particle from filling the frame.
+
+### 3. Windows, fire and sunlight
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 23 | Blue, yellow and red window light reaches nearby stone | Compare the nearest colored caster against opaque shadow depth. Several stacked panes cannot all contribute independently. |
+| 24 | Canopy shadows carry a little leaf color | Light passing through thin tissue picks up its atlas tint. Solid walls still occlude it. |
+| 25 | Nearby colors spill into the shade | The existing indirect gather favors nearby saturated sources and bounds very bright returns. Offscreen emitters can be missing. |
+| 26 | A candle has a warm core and a darker wick | Select flame texels before adding light. |
+| 27 | Nearby candles flicker out of phase | The emitter position seeds three oscillations. Local Block Light also varies mapped emission and source radius by type. |
+| 28 | A solar transit crosses the noon sky | In Natural cycle, game days 4, 36 and every 32 days thereafter share a transit near tick 6000. Default is Off. |
+| 29 | The sun narrows to an arc and then a corona | The occulting limb follows the chosen celestial shape. Coverage for lighting uses a circular approximation. |
+| 30 | Outdoor light fades and stars appear during totality | The direct beam and ambient sky dim independently. The moonlight calculation stays intact. |
+| 31 | Small openings change the shape of soft shadows | A weighted aperture removes the occluded portion of the solar filter. Resolution limits the crescent detail. |
+
+[Shadow filtering](../shaders/lib/shadow.glsl) · [Transmission](../shaders/lib/transmission.glsl) · [Light tests](../tools/transmission_checks.py)
+
+### 4. Underground
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 32 | A torch travels with either hand | Each side uses its own item, light level, position and range. Positions assume a right-handed player. |
+| 33 | Soul, redstone and neutral lights retain different colors | Item mappings pick a spectrum. A positive unmapped light level falls back to warm light. |
+| 34 | Pillars interrupt handheld light | Eight depth samples per active hand trace toward the lamp. A thin or offscreen blocker can leak. |
+| 35 | Amethyst flashes different colors as the view moves | Three angular lobes suggest dispersion on opaque facets. They do not transmit a refracted view. |
+| 36 | Sculk veins pulse and an active sensor responds | Cyan texels carry the pulse. A separate block-state tag brightens the active sensor. The wider pulse is procedural. |
+| 37 | Deep passages take on a cool mineral haze | Height along the view segment and sky access control absorption. The near field stays clear. |
+| 38 | Lit cave air reveals floating dust | The camera's local block light gates nearby motes. It cannot represent every pool of light in a long tunnel. |
+
+[Held lights](../shaders/lib/lamps_in_hand.glsl) · [Cave materials](../shaders/lib/cave.glsl) · [Occlusion tests](../tools/cave_checks.py)
+
+### 5. Mountains and deserts
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 39 | A ridge holds peach light at sunset | Exposed rock and snow get a short warm grazing response above the valley. |
+| 40 | The upper sky deepens on a climb | Camera altitude reduces low-altitude scatter toward the zenith. |
+| 41 | Thin branching frost forms on exposed ledges | A sixfold field fades with sun height, shelter and pixel footprint. |
+| 42 | Sand skims the ground in loose streaks | Short wind-driven filaments appear on exposed granular faces in dry biomes. |
+| 43 | A distant desert floor shimmers | Reflect a narrow band of the scene across the apparent horizon with foreground depth rejection. This needs distant pixels in view. |
+
+[Uplands](../shaders/lib/uplands.glsl) · [Desert mirage](../shaders/lib/desert.glsl). Climate comes from the smoothed biome around the eye. A distant biome may inherit the observer's climate.
+
+### 6. Nether
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 44 | Orange heat appears inside fractures | The procedural joints stretch along basalt and break into shorter sections on Nether rock. Block light estimates heat, so other bright sources can activate cracks. |
+| 45 | Ash settles on cooler tops | Face orientation and local heat select powdery deposits. |
+| 46 | Ash and embers rise at different intensities | The local light level shifts the balance between hot fragments and dark particles. |
+| 47 | The air distorts above a hot edge | A depth-aware search below the receiving pixel bounds the displacement and protects foreground silhouettes. |
+
+[Rock](../shaders/lib/heat.glsl) · [Distortion](../shaders/lib/refraction_heat.glsl) · [Heat checks](../tools/heat_checks.py)
+
+### 7. The End
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 48 | The giant drifts and the island key follows | A five-minute path shares an axis between sky and terrain. |
+| 49 | Ring shadows cross the island belt | A repeating local projection uses the visible ring profile. It is an artistic approximation to the orbital geometry. |
+| 50 | A satellite travels across the giant | Signed orbital depth switches between front and rear occlusion with companions enabled. |
+| 51 | Narrow streams of stellar dust curve behind the rings | Filtered knots and tails stay in the sky layer behind opaque terrain. |
+| 52 | Edges of End stone and purpur change hue | World-space veins carry a view-dependent pearly reflection. |
+
+[Orbital geometry](../shaders/lib/orbit.glsl) · [Sky](../shaders/lib/void.glsl) · [Motion tests](../tools/orbit_checks.py)
+
+### 8. Photography
+
+| # | Visible behavior | How it works |
+| --- | --- | --- |
+| 53 | Bright sun produces a horizontal streak or six rays | Four HDR samples and depth tests reject foreground cover. The wide field rejects flat white backgrounds. |
+| 54 | Faint colored ghosts follow the optical axis | Pupil size and position differ between Cinema and Vintage. |
+| 55 | Edges separate slightly by color | Lens Character uses a small radial channel offset. Clean bypasses it. |
+| 56 | Focus changes slightly alter framing | A small lens magnification follows the focus control. |
+| 57 | Out-of-focus points narrow near the frame edge | Aperture sampling clips the pupil and keeps a nearer focused edge in front. |
+| 58 | Grain changes texture between film treatments | Fine and clustered signals use different weights. Grain amount remains independent. |
+| 59 | Dark scenes lose color while bright lamps keep theirs | The Overworld rod response combines local luminance and exposure or eye light. Night vision suppresses the effect. |
+
+[Flare](../shaders/lib/flare.glsl) · [Lens](../shaders/lib/focus.glsl) · [Display](../shaders/lib/print.glsl) · [Camera checks](../tools/photo_checks.py). The film bypass and diagnostic modes keep their clean paths.

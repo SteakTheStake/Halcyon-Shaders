@@ -1,11 +1,19 @@
 #extension GL_ARB_shader_image_load_store : enable
 #include "/lib/settings.glsl"
+uniform mat4 shadowModelViewInverse;
+uniform vec3 cameraPosition;
+in vec4 at_midBlock;
+in vec2 mc_Entity;
+flat out int casterMaterial;
+out vec3 casterTint;
+#if HN_VEGETATION > 0
+    uniform mat4 shadowModelView;
+    uniform float frameTimeCounter;
+    uniform float rainStrength;
+    #include "/lib/flora.glsl"
+#endif
 #if HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
-    uniform mat4 shadowModelViewInverse;
-    uniform vec3 cameraPosition;
     uniform int renderStage;
-    in vec4 at_midBlock;
-    in vec2 mc_Entity;
     layout(r32ui) uniform uimage3D hnCells;
     #if HN_LAMPLIGHT == 1
         layout(r32ui) uniform uimage3D hnEmitters;
@@ -21,8 +29,8 @@
             // Prefer the emitter closest to the bin center. Ties use the packed cell.
             uint priority = uint(23 - int(dot(abs(vec3(offset)*2.0-7.0),vec3(1.0))));
             uint packedCell = uint(offset.x + 8*offset.y + 64*offset.z);
-            uint color = material == 108 ? 512u : 0u;
-            imageAtomicMax(hnEmitters,address,(priority << 10u) | color | packedCell);
+            uint color = (material==108 ? 1u : material==122 ? 2u : material==123 ? 3u : 0u) << 9u;
+            imageAtomicMax(hnEmitters,address,(priority << 11u) | color | packedCell);
         }
     #endif
     const float voxelDistance = 48.0;
@@ -39,7 +47,7 @@
         int id = int(mc_Entity.x + 0.5);
         // Max picks the highest submitted corner regardless of draw order.
         // Zero is unknown. Water takes precedence over waterlogged cutouts.
-        bool emitter = id == 104 || id == 108;
+        bool emitter = id == 104 || id == 108 || id == 122 || id == 123;
         #if HN_LAMPLIGHT == 1
             if (emitter && !liquid) hnRecordEmitter(center,id);
         #endif
@@ -60,5 +68,15 @@ void main() {
         hnRecord();
     #endif
     atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
+    casterMaterial=int(mc_Entity.x+0.5);
+    casterTint=gl_Color.rgb;
     gl_Position=ftransform();
+    #if HN_VEGETATION > 0
+        if(hnFoliage(casterMaterial)) {
+            vec4 eye=gl_ModelViewMatrix*gl_Vertex;
+            vec3 rel=(shadowModelViewInverse*eye).xyz;
+            vec3 move=hnPlantOffset(casterMaterial,rel,vec3(0.5)-at_midBlock.xyz/64.0,cameraPosition,frameTimeCounter,rainStrength);
+            gl_Position=gl_ProjectionMatrix*(eye+shadowModelView*vec4(move,0.0));
+        }
+    #endif
 }

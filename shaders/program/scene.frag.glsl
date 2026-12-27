@@ -2,8 +2,17 @@
 #include "/lib/environment.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/light.glsl"
+#if defined HN_TERRAIN && defined HN_OVERWORLD && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
+    #include "/lib/uplands.glsl"
+#endif
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
+    #include "/lib/cave.glsl"
+#endif
 #if defined HN_TERRAIN || defined HN_TRANSLUCENT
     #include "/lib/lava.glsl"
+    #if defined HN_NETHER && defined HN_TERRAIN && HN_THERMAL > 0 && HN_DIAGNOSTIC == 0
+        #include "/lib/heat.glsl"
+    #endif
 #endif
 #ifdef HN_TRANSLUCENT
     uniform sampler2D colortex4;
@@ -24,6 +33,9 @@
 uniform sampler2D gtexture;
 #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1
     #include "/lib/relief.glsl"
+    #if defined HN_OVERWORLD && HN_PATINA > 0
+        #include "/lib/patina.glsl"
+    #endif
 #endif
 #if HN_LABPBR == 1 && (defined HN_TERRAIN || defined HN_BLOCK || defined HN_ENTITY || defined HN_HAND || defined HN_TRANSLUCENT)
     #define HN_LAB_READER
@@ -55,6 +67,10 @@ in vec4 tint;
 in vec3 relativePos;
 in vec3 faceNormal;
 flat in int material;
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
+    in vec3 plantLocal;
+    #include "/lib/flora.glsl"
+#endif
 #if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0
 in vec4 waveSlope;
 in vec3 originalWaterPos;
@@ -129,7 +145,7 @@ void main() {
         base=mix(base,hnLinear(entityColor.rgb),entityColor.a);
     #endif
     #if HN_DIAGNOSTIC == 1 && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_BLOCK)
-        if (!hnGlowing(material) && material!=107 && material!=103) base=vec3(0.58);
+        if (!hnGlowing(material) && !hnMetal(material) && material!=103) base=vec3(0.58);
     #endif
     #ifdef HN_LAB_READER
         // Water and clear ice have their own optical model. Other layers
@@ -158,16 +174,32 @@ void main() {
                     hnGlacier(relativePos,geometryNormal,materialFootprint,base,n,optical,surfaceMaterial.z);
                 else if(material==114)
                     hnSnow(relativePos,geometryNormal,materialFootprint,base,n,optical);
-                else if(material==110 || material==111)
+                else if(material==110 || material==111 || material==129)
                     base=hnStrata(relativePos,base,materialFootprint,material==111);
+                #if HN_PATINA > 0
+                    if(material==110 || material==111 || material==115 || material==128 || material==129 || hnMetal(material))
+                        hnWeatherSurface(material,relativePos,geometryNormal,materialFootprint,illumination.y,ao,base,n);
+                #endif
             }
         #endif
     #endif
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
+        if(!authored && hnFoliage(material))
+            hnPlantSurface(material,relativePos+cameraPosition,plantLocal,geometryNormal,materialFootprint,illumination.y,base,n,ao,surfaceMaterial.z);
+    #endif
+    #if defined HN_NETHER && defined HN_TERRAIN && HN_THERMAL > 0 && HN_DIAGNOSTIC == 0
+        if(!authored && (material==110 || material==126))
+            moltenRadiance+=hnHeatSurface(material,relativePos,geometryNormal,materialFootprint,illumination.x,ao,base,n);
+    #endif
     vec3 sun=hnSunWorld();
-    float visibility=1.0;
+    #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
+        if(!authored && (material==110 || material==115 || material==129))
+            hnFrost(cameraPosition+relativePos,geometryNormal,materialFootprint,sun,illumination.y,base,n);
+    #endif
+    vec3 visibility=vec3(1.0);
     #if defined HN_OVERWORLD && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_TRANSLUCENT || defined HN_BLOCK)
         if(illumination.y>0.39) {
-            visibility=hnVisibility(relativePos,geometryNormal,sun.y>=0.0 ? sun : -sun);
+            visibility=hnVisibilityRGB(relativePos,geometryNormal,sun.y>=0.0 ? sun : -sun);
             #if HN_DIAGNOSTIC != 5
                 visibility*=hnCloudVisibility(relativePos,sun,rainStrength,frameTimeCounter);
             #endif
@@ -185,6 +217,28 @@ void main() {
         vec3 color=base;
     #else
         vec3 color=hnShadeMaterial(base,n,relativePos,illumination,ao,material,sun,visibility,optical,surfaceMaterial,keyOnly);
+        #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
+            if(material==110 || material==114 || material==129) {
+                vec3 glow=hnPeakLight(cameraPosition+relativePos,n,sun,illumination.y,visibility,base);
+                color+=glow;
+                keyOnly+=glow;
+            }
+            #if HN_BIOME_AIR == 1
+                if(material==111 && geometryNormal.y>0.8 && hnDustAir>0.01)
+                    color+=hnSaltation(cameraPosition+relativePos,materialFootprint,illumination.y,sun,visibility);
+            #endif
+        #endif
+        #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
+            if(!authored) color=hnCaveMaterial(material,relativePos+cameraPosition,n,base,illumination,materialFootprint,color);
+        #endif
+        #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_NATURAL_RELIEF == 1 && HN_PATINA > 0 && HN_DIAGNOSTIC == 0
+            if(!authored && (material==115 || material==128 || hnMetal(material) || material==110 || material==111 || material==114)) {
+                vec3 sheen=hnGrainLight(material,relativePos,n,geometryNormal,base,sun.y>=0.0 ? sun : -sun,materialFootprint);
+                sheen*=hnDirectLight(sun,rainStrength)*visibility*smoothstep(0.43,0.93,illumination.y);
+                color+=sheen;
+                keyOnly+=sheen;
+            }
+        #endif
         #if (defined HN_TERRAIN || defined HN_TRANSLUCENT) && (HN_DIAGNOSTIC < 5 || HN_DIAGNOSTIC > 8)
             color+=moltenRadiance;
         #endif
@@ -200,7 +254,7 @@ void main() {
                     meshSlope=waveSlope;
                     restPos=originalWaterPos;
                 #endif
-                color=hnWaterMesh(relativePos,n,tint.rgb,illumination,sun,visibility,screen,frameTimeCounter,rainStrength,isEyeInWater==1,material==101,currentSlope,meshSlope,restPos,spraySeed);
+                color=hnWaterMesh(relativePos,n,tint.rgb,illumination,sun,hnLuma(visibility),screen,frameTimeCounter,rainStrength,isEyeInWater==1,material==101,currentSlope,meshSlope,restPos,spraySeed);
                 alpha=1.0;
             }
         #endif
@@ -223,7 +277,7 @@ void main() {
     #if HN_DIAGNOSTIC == 5
         color=vec3(0.0);
         #if defined HN_OVERWORLD && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_BLOCK)
-            if (illumination.y>0.39) color=vec3(visibility);
+            if (illumination.y>0.39) color=visibility;
         #endif
     #elif HN_DIAGNOSTIC == 12
         color=vec3(illumination.x,0.0,illumination.y);
@@ -241,7 +295,7 @@ void main() {
         // receiver. Self-luminous texels may still illuminate nearby faces.
         vec4 receiver=vec4(0.0);
         #if defined HN_TERRAIN || defined HN_BLOCK || defined HN_ENTITY
-            if(!hnGlowing(material) && material!=107 && surfaceMaterial.x<0.5) {
+            if(!hnGlowing(material) && !hnMetal(material) && surfaceMaterial.x<0.5) {
                 vec3 d=abs(geometryNormal);
                 float axis=d.x>max(d.y,d.z) ? (geometryNormal.x>0.0 ? 1.0 : 2.0)
                           : d.y>d.z ? (geometryNormal.y>0.0 ? 3.0 : 4.0) : (geometryNormal.z>0.0 ? 5.0 : 6.0);
@@ -249,7 +303,7 @@ void main() {
                 #if defined HN_TERRAIN && defined HN_OVERWORLD
                     // Use the interval just above +Y for a wet film mask.
                     // The largest offset remains below half a face code.
-                    if(axis==3.0 && rainStrength>0.0 && material!=103 && material!=105 && material!=106 && n.y>0.985) {
+                    if(axis==3.0 && rainStrength>0.0 && material!=103 && !hnFoliage(material) && material!=106 && n.y>0.985) {
                         receiver.a+=0.073*hnFilm(relativePos,illumination.y,rainStrength);
                     }
                 #endif
@@ -257,8 +311,8 @@ void main() {
         #endif
         #if defined HN_OVERWORLD && HN_TRACE_GI >= 2
             #ifdef HN_TERRAIN
-                if(material==105) receiver=vec4(0.0);
-                if(material==104 || material==108) receiver=vec4(0.0,0.0,0.0,0.04);
+                if(hnFoliage(material)) receiver=vec4(0.0);
+                if(material==104 || material==108 || material==122 || material==123) receiver=vec4(0.0,0.0,0.0,0.04);
             #else
                 receiver=vec4(0.0);
             #endif
@@ -271,7 +325,7 @@ void main() {
             vec4 mirrorNormal=vec4(0.0);
             vec4 mirrorColor=vec4(0.0);
             #ifdef HN_TERRAIN
-                if (optical.a>=0.0 || material==107) {
+                if (optical.a>=0.0 || hnMetal(material)) {
                     vec3 fresnel=optical.a>=0.0 ? optical.rgb : mix(vec3(0.38),base,0.72);
                     float rough=optical.a>=0.0 ? optical.a : 0.29;
                     mirrorNormal=vec4(n,rough);

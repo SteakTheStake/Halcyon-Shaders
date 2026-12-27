@@ -2,6 +2,12 @@
 
 **Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
 
+## Land, light and photography
+
+Preview 22 covers the eight stages in the [land and light guide](LAND.md). Review [standard against detailed](../out/LandDetail.html) and [the transit and hand studies](../out/Transit.html). Start with the stained window, shaded floor and dark room. Check the shadow of a moving crown and a narrow pillar from both sides.
+
+Next, run a continuous walk from bright terrain into a torchlit cave. Hold the same torch against the left and right screen edges and pass a one-block pillar. Compare both directions before changing the depth trace. Test left-handed play, the first-person hand, offscreen blockers and the transition from copper to waxed copper. Keep foliage and shadow motion locked. Check a natural desert and a high pass on a longer draw distance before tuning the terrain effects further. Repeat the stationary and moving measurements with particles enabled and disabled in reverse order. Prioritize the meadow and cave median cost and the tail of the detailed cave run.
+
 ## Biomes and dimensions
 
 Preview 20 brings the warm evening light, shadowed cloud folds, snow and stone, glacial seams and breaking wave colors together in [31 matched views](../out/Landscapes.html). Use [the surface comparison](../out/Surface.html) to separate the look of the default grid from the shape of the swell. [Capture instructions](PLAYTEST.md#landscape-comparison) include a repeatable comparison with film off. Prioritize the ice edge and the passage through low cloud on the next route.

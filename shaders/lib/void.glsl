@@ -1,14 +1,7 @@
 #ifndef HN_VOID_GLSL
 #define HN_VOID_GLSL
 
-// An orthographic model of the planet on the tangent plane of the sky.
-// The visible faces point along the positive axes of the planet frame.
-#if HN_SKY_SHAPE == 1
-const float hnEdge = HN_BEVEL;
-#else
-const float hnEdge = 1.0;
-#endif
-const float hnCore = 1.0 - hnEdge;
+#include "/lib/orbit.glsl"
 
 // Exact distance to the projected silhouette. Each pair of opposite edges
 // of the inner box contributes two sides of the projected hexagon.
@@ -48,46 +41,48 @@ vec3 hnSurface(vec3 p, vec3 v) {
 #endif
 }
 
-// Radius of the scaled rounded square on whose boundary p lies. Solving
-// for the corner circle keeps all rings concentric at any bevel setting.
-float hnOrbit(vec2 p) {
-#if HN_SKY_SHAPE == 1
-    vec2 a = abs(p);
-    float x = max(a.x, a.y);
-    float y = min(a.x, a.y);
-    if (y <= x * hnCore) return x;
-    float l2 = dot(a, a);
-    float gap = hnCore * (x - y);
-    return l2 / (hnCore * (x + y) + sqrt(max(0.0, hnEdge * hnEdge * l2 - gap * gap)));
-#else
-    return length(p);
+#if HN_ORBIT == 1
+// Sheared streamers behind the ring system. Each moving cell carries one
+// resolved knot plus a longer tail. Conserve its area under minification.
+vec3 hnStarStream(vec2 plane,float time,float pixel) {
+    float x=plane.x;
+    float y=plane.y+1.68-0.065*x*x+0.31*sin(0.87*x+0.6);
+    float reach=(1.0-smoothstep(3.8,5.6,abs(x)))*(1.0-smoothstep(0.36,0.74,abs(y)));
+    if(reach<=0.0) return vec3(0.0);
+    float phase=mod(time,180.0)/180.0;
+    float wire=y+0.12*sin(1.74*x+0.7);
+    float veil=hnNoise(vec2(1.1*x+0.47*sin(6.2831853*phase),4.2*y));
+    vec3 tint=mix(vec3(0.13,0.61,1.38),vec3(0.98,0.35,0.71),veil);
+    vec3 dust=tint*veil*(0.17*exp2(-12.0*y*y)+0.29*exp2(-43.0*abs(wire)));
+    for(int j=0;j<2;j++) {
+        float k=float(j);
+        vec2 uv=vec2(x,k==0.0 ? y : wire)*(5.0+3.0*k)+vec2(64.0*phase*(1.0+k),7.3*k);
+        vec2 cell=floor(uv);
+        cell.x=mod(cell.x,64.0);
+        float seed=hnHash(cell);
+        vec2 delta=fract(uv)-vec2(0.34+0.30*seed,0.18+0.64*hnHash(cell+1.51));
+        float width=0.022+0.039*seed*seed;
+        float variance=width*width+0.25*pixel*pixel*(25.0+39.0*k);
+        float knot=exp2(-dot(delta,delta)/variance)*(width*width/variance);
+        float tail=exp2(-abs(delta.x)*14.0-abs(delta.y)*57.0)
+                  *(1.0-smoothstep(0.21,0.33,abs(delta.x)));
+        float strength=exp2(-24.0*(k==0.0 ? y*y : wire*wire));
+        dust+=mix(tint,vec3(0.64,1.43,2.14),seed)*(knot+0.17*tail)*strength*(0.38+2.6*seed*seed);
+    }
+    return dust*reach;
+}
+
+#if HN_END_COMPANIONS == 1
+// A close satellite dips across the disk, then behind it. The third
+// component is signed depth in the same orthographic frame as the giant.
+vec3 hnTransit(float time) {
+    float a=mod(time,120.0)*(6.28318530718/120.0);
+    // Align the long axis with the same slant as the gas giant's sun so
+    // the satellite also casts a shadow when viewed from the side.
+    return vec3(2.52,-1.66,0.0)*sin(a)+vec3(0.30,0.45,2.97)*cos(a);
+}
 #endif
-}
-
-float hnRingBand(float r, float lo, float hi, float w) {
-    return smoothstep(lo - w, lo + w, r) - smoothstep(hi - w, hi + w, r);
-}
-
-vec4 hnRings(float r, float w) {
-    float inner = hnRingBand(r, 1.32, 1.63, w) * smoothstep(1.32, 1.59, r);
-    float ice = hnRingBand(r, 1.674, 1.797, w)
-              + 0.83 * hnRingBand(r, 1.825, 1.85, w)
-              + 0.74 * hnRingBand(r, 2.265, 2.28, w);
-    float gold = hnRingBand(r, 1.919, 2.106, w)
-               + 0.88 * hnRingBand(r, 2.127, 2.16, w)
-               + 0.68 * hnRingBand(r, 1.504, 1.52, w);
-    // Integrate finer ringlets toward their mean as the pixel footprint grows.
-    float fine = exp2(-46000.0 * w * w);
-    float ripple = sin(87.0*r + 1.4*sin(15.0*r))*exp2(-2000.0*w*w);
-    float grain = 0.72 + 0.15*ripple + 0.13*sin(251.0*r)*exp2(-17000.0*w*w)
-                + fine*(0.075*sin(521.0*r)+0.07*sin(711.0*r+2.4*ripple));
-    float fineGap = hnRingBand(r,1.982,1.994,w) + hnRingBand(r,1.732,1.744,w);
-    float dust = hnRingBand(r,1.46,2.31,w)*(0.15+0.10*ripple);
-    float depth = (0.35*inner + grain*(ice+gold) + dust)*(1.0-0.86*fineGap);
-    vec3 tint = mix(vec3(0.27,0.32,0.73),vec3(1.42,0.68,0.37),smoothstep(1.46,2.06,r));
-    tint = mix(tint,vec3(1.26,0.93,0.88),0.64*ice);
-    return vec4(tint*depth*(0.75+0.30*grain),min(0.96,depth));
-}
+#endif
 
 vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     vec3 normal = normalize(q - clamp(q, vec3(-hnCore), vec3(hnCore)));
@@ -267,7 +262,11 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
     if (dot(ray,lens)>0.78) return hnBlackHole(ray,lens,time,pixel);
 #endif
     vec3 sky = hnDeepSky(ray, pixel);
+    #if HN_ORBIT == 1
+    vec3 axis = hnGiantAxis(time);
+    #else
     const vec3 axis = normalize(vec3(-1.0, 0.52, -0.25));
+    #endif
     float alignment = dot(ray, axis);
     if (alignment < 0.48) return sky;
 
@@ -295,6 +294,14 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
     float scale = 4.78 / (alignment * HN_PLANET_SIZE);
     vec2 plane = mat2(0.97589745, -0.21822962, 0.21822962, 0.97589745) * screen * scale;
     float w = max(0.0001, pixel * scale);
+    #if HN_ORBIT == 1
+        sky+=hnStarStream(plane,time,w)*smoothstep(0.48,0.64,alignment);
+        #if HN_END_COMPANIONS == 1
+            vec3 transit=hnTransit(time);
+            vec2 moonUV=(plane-transit.xy)/0.143;
+            if(transit.z<=0.0) sky=hnCompanion(sky,moonUV,w/0.143,true,time);
+        #endif
+    #endif
     if (abs(plane.x) > 3.34 || abs(plane.y) > 2.65) return sky;
 
     const float slope = 0.39;
@@ -314,7 +321,15 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
     sky += scatter*exposure*0.26*exp2(-9.0*outer);
     float coverage = 1.0 - smoothstep(-w, w, limb);
     vec3 body = vec3(0.0);
-    if (coverage > 0.0) body = hnGas(hnSurface(p, v), v, sun, time, w);
+    if (coverage > 0.0) {
+        vec3 q=hnSurface(p,v);
+        body=hnGas(q,v,sun,time,w);
+        #if HN_ORBIT == 1 && HN_END_COMPANIONS == 1
+            vec3 toMoon=side*transit.x+up*transit.y+v*transit.z-q;
+            float gap=length(cross(toMoon,sun));
+            if(dot(toMoon,sun)>0.0) body*=0.31+0.69*smoothstep(0.09,0.19,gap);
+        #endif
+    }
     vec3 color = mix(sky, body, coverage);
     // A shallow shoulder spreads the sunlit limb, with a thinner night haze.
     color += scatter*(0.22+0.74*exposure)*exp2(-abs(limb)*(22.0-10.0*exposure));
@@ -333,6 +348,9 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
             color += (bands.rgb - bands.a * color) * visible;
         }
     }
+    #if HN_ORBIT == 1 && HN_END_COMPANIONS == 1
+        if(transit.z>0.0) color=hnCompanion(color,moonUV,w/0.143,true,time);
+    #endif
     return color;
 }
 #endif

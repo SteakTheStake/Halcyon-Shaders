@@ -1,8 +1,16 @@
 # Halcyon Native
 
-**Development Preview 21** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 22** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## New in Preview 22
+
+Walk through a grove at sunset, enter a chapel through stained sunlight and take a soul torch underground. Living Vegetation moves plants and their shadows together. Surface Weathering adds wood fibers, mineral deposits and fine reflections to unmapped terrain. Cave Lighting picks up held items in either hand. Their shadows use visible depth, so offscreen walls can leak light.
+
+Try Mountain and Desert Light on an exposed summit at dawn or a desert at noon. Volcanic Heat follows bright Nether rock. Orbital Light moves the End's illumination with the gas giant. Airborne Particles adds pollen, falling leaves, fireflies, cave dust and embers. Switch it off first to save GPU time.
+
+Solar Eclipse starts off. Choose Partial or Total to preview a transit in daylight. Lens Character adds optional flare, colored edges and shaped highlights with Film Camera. Low Light Vision gently shifts dim outdoor colors. See the [land and light notes](docs/LAND.md) for limitations and comparisons.
 
 ## Light and materials
 

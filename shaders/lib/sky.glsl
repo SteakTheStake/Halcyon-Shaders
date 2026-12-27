@@ -57,6 +57,14 @@ vec3 hnAir(vec3 ray, vec3 sun, float rain) {
     vec3 overcast = mix(vec3(0.014, 0.024, 0.042), vec3(0.138, 0.195, 0.241), day);
     overcast *= 1.0 + 1.36 * low;
     vec3 radiance=mix(sky, overcast, rain * 0.94) + aureole * hnAerosolTint * (1.0 - rain);
+    #if HN_ECLIPSE > 0
+        float e=hnSolarCoverage()*smoothstep(0.0,0.16,sun.y);
+        radiance*=mix(vec3(1.0),vec3(0.018,0.029,0.055),e*e*(1.0-0.65*rain));
+    #endif
+    #if HN_TERRAIN_AIR == 1
+        float thin=smoothstep(100.0,262.0,cameraPosition.y)*day*altitude*(1.0-rain);
+        radiance*=mix(vec3(1.0),vec3(0.51,0.68,0.90),thin);
+    #endif
     return radiance*exp(-0.5*column*hnAbsorption);
 }
 
@@ -316,14 +324,43 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigi
     float mu = dot(ray, sun);
     float clear = 1.0 - rain;
     vec3 sky = air;
+    #if HN_ECLIPSE > 0
+        float covered=hnSolarCoverage()*smoothstep(0.0,0.16,sun.y);
+        if(covered>0.85 && !reflection)
+            sky+=hnStars(ray,time)*smoothstep(0.85,1.0,covered)*clear*0.57;
+    #endif
     if (night > 0.0 && clear > 0.0 && ray.y>0.025) {
         sky += hnNightSky(ray,-sun,time,reflection)*night*clear*clear*smoothstep(0.025,0.32,ray.y);
     }
-    if (abs(mu) > 0.994 && clear > 0.0 && (!reflection || mu < 0.0)) {
+    float orbLimit=0.994;
+    #if HN_ECLIPSE > 0
+        // Keep the whole passing limb inside the fast angular reject, even
+        // for the largest rounded square and a grazing partial transit.
+        if(covered>0.0 && mu>0.0) orbLimit=0.970;
+    #endif
+    if (abs(mu) > orbLimit && clear > 0.0 && (!reflection || mu < 0.0)) {
         vec4 orb=hnOrb(ray,sun,mu,dusk);
         float extent=smoothstep(0.0,0.026,ray.y)*orb.a;
         vec3 extinction=exp(-hnAirMass(ray)*hnAbsorption);
         sky=mix(sky,air+orb.rgb*clear*clear*extinction,extent);
+        #if HN_ECLIPSE > 0
+            if(mu>0.0 && covered>0.0) {
+                vec3 x=abs(sun.z)<0.999 ? normalize(vec3(sun.y,-sun.x,0.0)) :
+                                           normalize(vec3(sun.z,0.0,-sun.x));
+                vec2 q=vec2(dot(ray,x),dot(ray,cross(sun,x)))/(0.043*HN_ORB_SIZE);
+                vec2 d=abs(q-vec2(hnSolarOffset(),0.0));
+                float radius=length(d);
+                #if HN_SKY_SHAPE == 1
+                    vec2 side=d-(1.0-HN_BEVEL);
+                    radius=length(max(side,0.0))+min(max(side.x,side.y),0.0)+1.0-HN_BEVEL;
+                #endif
+                float mask=(1.0-smoothstep(1.027,1.054,radius))*clear*smoothstep(0.0,0.08,covered);
+                sky=mix(sky,0.105*air,mask);
+                float fringe=abs(radius-1.045);
+                float corona=exp(-fringe*22.0)+0.17*exp(-fringe*5.5);
+                sky+=corona*vec3(1.5,1.13,0.83)*smoothstep(0.81,1.0,covered)*clear*(1.0-smoothstep(0.17,0.23,length(q)*0.043*HN_ORB_SIZE));
+            }
+        #endif
     }
 
 #if HN_CLOUD_STEPS > 0

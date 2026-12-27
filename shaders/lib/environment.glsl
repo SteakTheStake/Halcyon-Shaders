@@ -131,6 +131,14 @@ vec3 hnAtmosphere(vec3 color,vec3 p,vec3 sun) {
             }
             vec3 transmit=(1.0-edge)*exp(-opticalDepth);
             vec3 airColor=mix(horizon,color,transmit);
+            #if HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
+                // Cool mineral haze changes slowly with the height of the
+                // segment. Extinguish it in open air and near the eye.
+                float deep=1.0-smoothstep(-38.0,48.0,cameraPosition.y+p.y*0.42);
+                float cave=(1.0-openAir)*smoothstep(2.0,23.0,dist);
+                vec3 mineral=mix(vec3(0.014,0.015,0.017),vec3(0.004,0.014,0.024),deep);
+                airColor=mix(airColor,mineral,cave*(1.0-exp(-dist*(0.00060+0.0042*deep))));
+            #endif
             float span=mix(dist,230.0,edge);
             airColor=hnCurtain(airColor,ray,span,sun,rainStrength*openAir,frameTimeCounter,cameraPosition,false);
             float bank=0.0;

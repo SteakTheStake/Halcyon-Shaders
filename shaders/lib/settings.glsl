@@ -54,3 +54,17 @@
 const int shadowMapResolution = 4096; // [1024 2048 3072 4096 6144 8192]
 const float shadowDistance = 128.0; // [64.0 96.0 128.0 160.0]
 const float sunPathRotation = -25.0;
+#define HN_PATINA 1 // [0 1 2]
+#define HN_VEGETATION 1 // [0 1 2]
+#define HN_LIGHT_GLASS 1 // [0 1]
+#define HN_MOTES 1 // [0 1 2]
+#define HN_CAVERNS 1 // [0 1]
+#define HN_TERRAIN_AIR 1 // [0 1]
+#define HN_THERMAL 1 // [0 1 2]
+#define HN_ORBIT 1 // [0 1]
+#define HN_ECLIPSE 0 // [0 1 2 3]
+#define HN_LENS_STYLE 0 // [0 1 2]
+#define HN_SCOTOPIC 1 // [0 1]
+bool hnCanopy(int m) { return m>=117 && m<=119; }
+bool hnMetal(int m) { return m==107 || m==134; }
+bool hnFoliage(int m) { return m==105 || (m>=117 && m<=121) || (m>=130 && m<=132); }

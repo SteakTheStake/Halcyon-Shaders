@@ -844,6 +844,220 @@ public final class NativeScene implements FabricClientGameTest {
         timeView(ctx,"cave");
     }
 
+    // The land study uses one fixed framebuffer, including after a world change.
+    // Verify the actual spectator after each command and record the client biome.
+    private static void landFrame(ClientGameTestContext ctx, TestServerContext server, String name,
+                                  int ticks, double x, double y, double z, double yaw, double pitch) {
+        server.runCommand("execute as @a at @s run tp @s "+x+" "+y+" "+z+" "+yaw+" "+pitch);
+        ctx.waitTicks(ticks);
+        double[] pose={x,y,z,yaw,pitch};
+        ctx.runOnClient(mc -> {
+            checkCamera(mc,pose);
+            var fb=mc.method_1522();
+            if(fb.field_1482!=1600 || fb.field_1481!=900) throw new AssertionError("Land target resized");
+            var block=new net.minecraft.class_2338((int)Math.floor(x),(int)Math.floor(y+1.62),(int)Math.floor(z));
+            var biome=mc.field_1687.method_23753(block).method_40230().orElseThrow().method_29177();
+            System.out.println("NATIVE_LAND "+name+" "+biome+" "+Arrays.toString(pose));
+        });
+        fixedFrame(ctx,name,1);
+    }
+
+    private static void landEvents(ClientGameTestContext ctx, TestServerContext server) {
+        server.runCommand("tp @a 0.5 88 0.5 90 -85");
+        ctx.waitTicks(55);
+        ready(ctx,0,0);
+        fixedTarget(ctx);
+        server.runCommand("gamerule minecraft:advance_time false");
+        server.runCommand("gamerule minecraft:advance_weather false");
+        server.runCommand("weather clear");
+        // Day 4. The 25 degree inclination falls along the wide axis.
+        String[] phases={"sunlit","ingress","totality","egress"};
+        int[] ticks={101090,101708,102000,102292};
+        for(int k=0;k<ticks.length;k++) {
+            server.runCommand("time set "+ticks[k]);
+            landFrame(ctx,server,phases[k],k==0 ? 70 : 26,0.5,88,0.5,90,-85);
+        }
+        for(String cmd:new String[]{
+             "time set 6000","fillbiome -8 60 -8 8 74 12 minecraft:desert",
+             "fill -32 64 -7 32 64 103 sandstone","fill -32 65 -7 32 65 103 sand",
+             "fill -30 66 77 -7 74 88 sandstone",
+             "fill -26 75 80 -13 79 85 red_sandstone","fill 9 66 84 27 80 96 sandstone",
+             "fill -6 66 72 -2 78 77 chiseled_sandstone",
+             "fill 3 66 19 4 70 20 sandstone","fill -7 66 12 -6 68 13 cut_sandstone"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"dunes",155,0.5,66.1,0.5,0,3);
+
+        for(String cmd:new String[]{
+             "time set 22880","fillbiome -8 184 -8 12 210 12 minecraft:jagged_peaks",
+             "fill -16 188 -12 16 191 19 stone","fill -8 192 4 -3 202 8 stone",
+             "fill -8 203 4 -3 203 8 snow_block","fill 3 192 6 5 195 9 andesite",
+             "fill 1 192 3 2 192 4 tuff","fill 1 193 4 2 193 4 snow",
+             "fill -2 192 3 -1 192 3 spruce_log[axis=x]"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"dawnFrost",103,0.3,192.08,0.4,0,23);
+
+        // Keep the inventory and game mode changes inside the disposable world.
+        for(String cmd:new String[]{
+             "fill -8 13 -5 8 25 13 deepslate","fill -7 15 -4 7 23 12 air",
+             "fill -4 15 3 -2 19 4 andesite","fill 2 15 4 4 19 4 stone_bricks",
+             "fill -1 15 6 1 16 7 stone","fill 0 15 3 0 17 3 polished_basalt",
+             "fill -2 15 0 -2 15 2 amethyst_block","fill 1 15 1 1 15 3 sculk",
+             "tp @a 0.5 15 0.0 0 9","gamemode creative @a","clear @a"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"emptyHand",68,0.5,15,0.0,0,9);
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:torch");
+        landFrame(ctx,server,"firelight",28,0.5,15,0.0,0,9);
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:air");
+        server.runCommand("item replace entity @a weapon.offhand with minecraft:soul_torch");
+        landFrame(ctx,server,"soulLight",28,0.5,15,0.0,0,9);
+        server.runCommand("item replace entity @a weapon.mainhand with minecraft:torch");
+        landFrame(ctx,server,"bothHands",28,0.5,15,0.0,0,9);
+        timeView(ctx,"bothHands");
+    }
+
+    private static void landStudy(ClientGameTestContext ctx, TestServerContext server) {
+        server.runCommand("tp @a 0.5 68.5 0.5 90 8");
+        ctx.waitTicks(60);
+        ready(ctx,0,0);
+        fixedTarget(ctx);
+        // Two banks on the seed-1 ocean. Keep the west clear of the cliff so
+        // angled afternoon light can reach its stone ledges and log retaining wall.
+        for(String cmd : new String[]{
+            "gamerule minecraft:advance_time false","gamerule minecraft:advance_weather false",
+            "weather clear","time set 9150",
+            "fill -24 59 -6 22 63 20 dirt","fill -24 64 -6 22 64 20 grass_block",
+            "fill -18 63 -6 2 64 -4 gravel","fill -20 63 -6 -9 64 0 moss_block",
+            "fill 2 63 -6 16 64 4 sand","fill 4 64 3 9 64 5 gravel",
+            "fill 12 65 -5 22 70 6 stone","fill 10 65 -3 13 66 2 andesite",
+            "fill 9 65 2 12 67 5 stone","fill 11 68 3 13 69 5 tuff",
+            "fill 11 67 -2 14 67 1 snow_block","fill 9 68 3 10 68 5 snow_block",
+            "fill 12 71 -5 21 71 6 snow_block","fill 11 65 -5 12 68 -3 tuff",
+            "fill 9 65 -4 9 69 -4 spruce_log","fill 9 65 -2 9 67 -2 stripped_spruce_log",
+            "fill 9 65 -3 9 66 -3 spruce_planks","fill 8 65 -4 8 65 -2 spruce_log[axis=z]",
+            "setblock 8 66 -2 lantern","setblock 10 67 1 snow[layers=3]",
+            "fillbiome -24 60 0 -1 79 19 minecraft:old_growth_pine_taiga",
+            "fillbiome 0 60 -8 19 79 19 minecraft:meadow"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"quarry",80,5.7,65.4,0.6,-96,13);
+        landFrame(ctx,server,"ledge",25,7.1,66.7,-1.3,-54,24);
+
+        // Leave a window between overlapping crowns towards the setting sun.
+        for(int[] tree:new int[][]{{6,15,7},{0,6,7},{-2,16,9},{-6,12,8},{-8,5,9},
+                                   {-12,16,8},{-14,8,7},{-17,3,8},{-20,14,10},{-21,7,9}}) {
+            int x=tree[0],z=tree[1],top=64+tree[2];
+            String wood=x<-4 ? "spruce" : x==0 ? "birch" : "oak";
+            server.runCommand("fill "+x+" 65 "+z+" "+x+" "+top+" "+z+" "+wood+"_log");
+            for(int i=0;i<4;i++) {
+                int r=i==0 ? 1 : i==2 ? 3 : 2, h=top+1-i;
+                server.runCommand("fill "+(x-r)+" "+h+" "+(z-r)+" "+(x+r)+" "+h+" "+(z+r)
+                    +" "+wood+"_leaves[persistent=true] replace air");
+            }
+        }
+        var random=new java.util.Random(43);
+        String[] plants={"poppy","oxeye_daisy","cornflower","dandelion","short_grass","short_grass"};
+        for(int i=0;i<100;i++) {
+            int x=random.nextInt(26)-16,z=random.nextInt(13)+5;
+            String plant=x<0 ? (i%3==0 ? "short_grass" : "fern") : plants[i%plants.length];
+            server.runCommand("setblock "+x+" 65 "+z+" "+plant+" keep");
+        }
+        for(String cmd:new String[]{
+            "fill -8 65 13 -4 65 14 moss_block","fill -10 65 6 -7 65 7 mossy_cobblestone",
+            "fill -16 65 11 -13 65 12 oak_leaves[persistent=true]",
+            "fill -11 65 14 -11 65 17 spruce_log[axis=z]",
+            "setblock -5 66 13 fern","setblock -7 66 14 fern","setblock -9 65 10 fern",
+            "setblock 5 65 9 poppy","setblock 4 65 11 cornflower","setblock 5 65 12 oxeye_daisy",
+            "setblock 2 65 10 short_grass","setblock 1 65 8 dandelion","setblock 1 65 12 fern"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"wildflowers",55,8.3,64.8,10.4,87,11);
+        timeView(ctx,"wildflowers");
+        server.runCommand("time set 10600");
+        landFrame(ctx,server,"woodland",50,-3.1,64.65,9.5,92,-4);
+        server.runCommand("time set 12800");
+        landFrame(ctx,server,"glade",45,-3.1,64.65,9.5,92,-4);
+        server.runCommand("time set 9600");
+        server.runCommand("weather rain");
+        landFrame(ctx,server,"shower",125,8.3,64.8,10.4,87,11);
+
+        // Side-lit gallery. Narrow stone piers separate three panes from one
+        // another. The unbroken west wall below them provides a shadow control.
+        for(String cmd:new String[]{
+            "weather clear","time set 9300",
+            "fill -6 65 -33 10 75 -17 stone_bricks hollow",
+            "fill -5 65 -32 9 65 -18 smooth_quartz",
+            "fill -6 67 -31 -6 72 -29 red_stained_glass",
+            "fill -6 67 -27 -6 72 -25 yellow_stained_glass",
+            "fill -6 67 -23 -6 72 -21 light_blue_stained_glass",
+            "fill -5 73 -32 -5 73 -18 dark_oak_log[axis=z]",
+            "fill -5 66 -28 -5 72 -28 polished_andesite",
+            "fill -5 66 -24 -5 72 -24 polished_andesite"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"glasshouse",120,6.2,68.8,-20.0,120,12);
+        landFrame(ctx,server,"sunpatch",28,2.2,67.6,-30.7,42,31);
+
+        // Sealed geode with a shallow pool. Remove the single torch without
+        // changing the pose to expose leakage and residual mineral emission.
+        for(String cmd:new String[]{
+            "fill -11 17 -3 11 30 21 deepslate hollow","fill -10 18 -2 10 19 20 tuff",
+            "fill -4 19 5 4 19 15 water","fill -2 19 4 3 19 4 water",
+            "fill -10 20 8 -5 24 20 deepslate","fill -9 20 5 -6 21 7 andesite",
+            "fill -6 20 9 -4 20 13 calcite","fill -5 21 10 -5 23 13 calcite",
+            "fill -5 21 10 -4 22 12 amethyst_block","setblock -4 23 10 amethyst_cluster",
+            "setblock -4 23 12 medium_amethyst_bud","setblock -4 21 9 amethyst_cluster[facing=north]",
+            "fill 4 19 6 9 20 14 sculk","fill 6 21 8 9 22 13 sculk",
+            "setblock 5 21 8 sculk_catalyst","setblock 6 23 10 sculk_sensor",
+            "fill 3 20 15 6 27 17 deepslate","fill -5 26 16 7 29 20 deepslate",
+            "fill -3 26 7 -1 29 9 dripstone_block","fill -1 20 16 2 21 20 gravel",
+            "fill 2 20 4 3 20 5 stone","setblock 3 21 5 torch"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"vault",65,0.5,20.8,0.3,0,7);
+        timeView(ctx,"vault");
+        server.runCommand("setblock 3 21 5 air");
+        landFrame(ctx,server,"embers",45,0.5,20.8,0.3,0,7);
+
+        String nether="execute in minecraft:the_nether run ";
+        server.runCommand(nether+"tp @a 0.5 50.0 0.5 0 4");
+        ctx.waitTicks(90);
+        ready(ctx,0,0);
+        fixedTarget(ctx);
+        for(String cmd:new String[]{
+            "fill -16 43 -5 16 61 34 blackstone hollow",
+            "fill -15 44 -4 15 44 33 lava","fill -8 45 -4 10 46 2 basalt",
+            "fill -5 45 3 5 45 4 magma_block","fill -4 46 3 2 46 3 blackstone",
+            "fill -2 45 14 2 46 17 blackstone","fill -1 47 15 1 47 16 magma_block",
+            "fill 8 45 24 14 60 29 netherrack","fill 8 46 23 10 60 23 lava",
+            "fill -8 45 8 -5 47 10 netherrack","setblock -5 48 9 fire",
+            "fillbiome -16 44 -4 15 59 31 minecraft:basalt_deltas"
+        }) server.runCommand(nether+cmd);
+        for(int[] spire:new int[][]{{6,6,51},{7,8,55},{9,9,56},{8,12,50},{-9,12,59},{-7,16,52},
+                                    {-5,18,55},{-3,21,50},{2,26,57},{4,28,53},{-10,30,60}}) {
+            int x=spire[0],z=spire[1];
+            server.runCommand(nether+"fill "+x+" 45 "+z+" "+(x+1)+" "+spire[2]+" "+(z+1)+" basalt");
+        }
+        landFrame(ctx,server,"caldera",105,0.5,47.2,1.5,0,7);
+        timeView(ctx,"caldera");
+        landFrame(ctx,server,"crust",32,1.3,45.25,6.0,-5,19);
+
+        // Face away from the central island. A low second island and chorus
+        // stems break the outline of the sky without hiding the whole planet.
+        String end="execute in minecraft:the_end run ";
+        server.runCommand(end+"tp @a -168.5 82.0 0.5 104 -20");
+        ctx.waitTicks(100);
+        ready(ctx,-11,0);
+        fixedTarget(ctx);
+        for(String cmd:new String[]{
+            "fill -174 77 -9 -159 79 8 end_stone","fill -177 77 -6 -174 78 4 end_stone",
+            "fill -174 80 3 -171 81 6 end_stone","fill -174 82 4 -174 85 4 purpur_pillar",
+            "setblock -174 86 4 end_rod","fill -176 79 -6 -174 80 -5 end_stone",
+            "fill -175 81 -5 -175 86 -5 chorus_plant[down=true,up=true]",
+            "setblock -175 87 -5 chorus_flower[age=5]",
+            "fill -208 73 -20 -190 77 -4 end_stone","fill -205 70 -18 -194 72 -6 end_stone",
+            "fill -202 68 -16 -198 69 -8 end_stone","fill -204 78 -16 -198 80 -6 end_stone",
+            "fill -200 81 -10 -200 85 -10 purpur_pillar","setblock -200 86 -10 end_rod"
+        }) server.runCommand(end+cmd);
+        landFrame(ctx,server,"archipelago",70,-168.5,80.2,0.5,104,-17);
+        landFrame(ctx,server,"eclipse",35,-168.5,80.2,0.5,-61.5,-26);
+    }
+
     public void runTest(ClientGameTestContext ctx) {
         System.out.println("NATIVE starting isolated test");
         ctx.runOnClient(mc -> mc.field_1690.method_42503().method_41748(Integer.getInteger("hn.chunks",8)));
@@ -851,7 +1065,11 @@ public final class NativeScene implements FabricClientGameTest {
             TestServerContext server = world.getServer();
             ctx.runOnClient(mc -> mc.field_1690.field_1842 = true);
             server.runCommand("gamemode spectator @a");
-            if (Boolean.getBoolean("hn.weatherStudy")) {
+            if (Boolean.getBoolean("hn.landEvents")) {
+                landEvents(ctx,server);
+            } else if (Boolean.getBoolean("hn.landStudy")) {
+                landStudy(ctx,server);
+            } else if (Boolean.getBoolean("hn.weatherStudy")) {
                 weatherStudy(ctx,server);
             } else if (Boolean.getBoolean("hn.climateFlight")) {
                 climateFlight(ctx,server);

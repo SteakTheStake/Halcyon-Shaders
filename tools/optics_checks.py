@@ -1,6 +1,7 @@
 """GPU invariants for the physical-lighting preview. No game assets required."""
 from pathlib import Path
 import sys
+import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,15 @@ class OpticsChecks(unittest.TestCase):
             self.addCleanup(texture.release)
         source=expand(ROOT/"shaders/program/flood.comp.glsl").replace(
             "#define HN_FLOOD_GI 0","#define HN_FLOOD_GI 1")
+        # Iris assigns separate units to the two custom images. In this
+        # standalone context the wrapper leaves both image3D uniforms on
+        # unit zero even after a .value write. Bind them explicitly so
+        # neighboring invocations can never read their own dispatch.
+        source, declarations = re.subn(
+            r"layout\(rgba16f\)(\s+(?:readonly|writeonly) uniform image3D hnFlood([AB]);)",
+            lambda m: "layout(rgba16f,binding="+("0" if m[2]=="A" else "1")+")"+m[1],
+            source)
+        self.assertEqual(declarations,4)
         programs=[]
         for i in range(7):
             program=ctx.compute_shader("#version 430 core\n#define HN_FLOOD_STEP "+str(i)+"\n"+source)
@@ -60,10 +70,8 @@ class OpticsChecks(unittest.TestCase):
         def propagate():
             for i,program in enumerate(programs):
                 if "hnFloodA" in program:
-                    program["hnFloodA"].value=0
                     buffers[0].bind_to_image(0,read=bool(i%2),write=not bool(i%2))
                 if "hnFloodB" in program:
-                    program["hnFloodB"].value=1
                     buffers[1].bind_to_image(1,read=not bool(i%2),write=bool(i%2))
                 program.run(16,8,16)
                 ctx.memory_barrier()
@@ -76,6 +84,9 @@ class OpticsChecks(unittest.TestCase):
         occupancy[32,16,32]=0
         cell_map.write(occupancy.tobytes())
         opened=propagate()
+        # Six face-neighbor steps cannot carry light seven cells.
+        # The distant cool emitter also cannot reach this point.
+        self.assertEqual(float(opened[32,16,37,0]),0.0)
         self.assertGreater(float(opened[32,16,33,0]),0.09)
         self.assertEqual(float(opened[31,16,32,0]),0.0)
         self.assertTrue(np.isfinite(opened).all())

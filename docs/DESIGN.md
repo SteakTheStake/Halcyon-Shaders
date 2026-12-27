@@ -2,6 +2,8 @@
 
 **Working build name — Tideglass.** The goal is a recognizably Minecraft landscape that feels quiet enough to inhabit, vivid enough to photograph, and consistent enough to trust in motion. Halcyon suggests calm. Make that calm come from the way light moves through the scene. Leave room for a violent storm or an enormous planet to feel extraordinary by comparison.
 
+The [land and light guide](LAND.md) maps the material, vegetation, lighting, cave, climate, Nether, End and lens stages to their controls and tests. Preserve the same undeformed coordinates in the terrain and caster programs. Test the nearest colored pane in front of an opaque wall before changing the shadow buffers. Keep the held-light contribution independent of direct sun and before exposure. Test both hands and a thin intervening pillar. Preserve the shared phase between planetary motion and the island light.
+
 This is a living design specification. [STATUS.md](STATUS.md) is the record of shipped code and tests. Everything described as a target, planned pass or future experiment is open work. [AGENTS.md](../AGENTS.md) is the short operating checklist.
 
 ## 1. What should survive every revision

@@ -1,3 +1,4 @@
+#include "/lib/transmission.glsl"
 #include "/lib/local_light_grid.glsl"
 
 uniform usampler3D hnMap;
@@ -52,7 +53,26 @@ float hnLampVisibility(vec3 start,vec3 center) {
     return hits*0.25;
 }
 
-vec3 hnLocalBlockLight(vec3 relative, vec3 normal, float level, vec3 fallback) {
+// Convolve the microfacet slope width with the angular size of a lamp.
+// The broadened distribution has a finite peak even on polished blocks.
+vec3 hnLampHighlight(vec3 normal,vec3 view,vec3 direction,float roughness,
+                     vec3 f0,float radius,float distance2) {
+    vec3 sumDir=view+direction;
+    vec3 halfDir=sumDir*inversesqrt(max(1e-6,dot(sumDir,sumDir)));
+    float nh=clamp(dot(normal,halfDir),0.0,1.0);
+    float vh=clamp(dot(view,halfDir),0.0,1.0);
+    float variance=radius*radius/max(0.06,4.0*distance2);
+    float a=roughness*roughness;
+    float a2=clamp(a*a+variance,0.0009,1.0);
+    float denom=1.0-nh*nh*(1.0-a2);
+    float lobe=0.25*a2/(denom*denom);
+    vec3 fresnel=f0+(1.0-f0)*pow(1.0-vh,5.0);
+    return fresnel*(lobe/(1.0+0.045*lobe));
+}
+
+vec3 hnLocalBlockLight(vec3 relative, vec3 normal, float level, vec3 fallback,
+                       vec3 view,float roughness,vec3 f0,float seconds,out vec3 glint) {
+    glint=vec3(0.0);
     vec3 receiver = relative+fract(cameraPosition);
     vec3 edge = vec3(hnOccupancyOrigin)-abs(receiver);
     float coverage = smoothstep(1.0,7.0,min(edge.x,min(edge.y,edge.z)));
@@ -81,7 +101,8 @@ vec3 hnLocalBlockLight(vec3 relative, vec3 normal, float level, vec3 fallback) {
         float sourceCoverage = smoothstep(0.5,3.5,min(margin.x,min(margin.y,margin.z)));
         if (sourceCoverage<=0.0) continue;
         ivec3 address = ivec3(floor(center))+hnOccupancyOrigin;
-        uint expected = (entry&512u)!=0u ? 5u : 4u;
+        uint typeCode=(entry>>9u)&3u;
+        uint expected=typeCode==1u ? 5u : 4u;
         if (texelFetch(hnMap,address,0).r!=expected) continue;
         float reach = sourceCoverage*(1.0-smoothstep(36.0,64.0,distance2));
         influence = max(influence,reach);
@@ -90,12 +111,28 @@ vec3 hnLocalBlockLight(vec3 relative, vec3 normal, float level, vec3 fallback) {
         if (cosine <= 0.001) continue;
         vec3 start = receiver+normal*0.006;
         float visibility = hnLampVisibility(start,center);
-        vec3 emission = (entry&512u) != 0u ? vec3(0.21,1.22,1.64) : vec3(2.28,1.07,0.405);
-        localLight += emission*(1.5*cosine*visibility*reach/(1.0+0.32*distance2));
+        if(visibility<=0.0) continue;
+        vec3 emission=typeCode==1u ? vec3(0.21,1.22,1.64) : vec3(2.28,1.07,0.405);
+        float radius=0.26;
+        if(typeCode>=2u) {
+            bool candle=typeCode==2u;
+            radius=candle ? 0.072 : 0.14;
+            emission*=hnFlamePulse(floor(cameraPosition)+center,seconds,candle);
+            if(candle) emission*=vec3(0.39,0.31,0.21);
+        }
+        vec3 beam=emission*(1.5*cosine*visibility*reach/(1.0+0.32*distance2));
+        localLight+=beam;
+        glint+=beam*hnLampHighlight(normal,view,direction,roughness,f0,radius,distance2);
     }
     // A low vanilla level often means the light took a detour around a
     // wall. Never reintroduce that scalar term behind a mapped blocker.
     // Fade only the mapped contribution into darkness at light level zero.
     float levelFade = smoothstep(0.0,3.0/15.0,level);
+    glint*=coverage*levelFade;
     return fallback*(1.0-coverage*influence)+localLight*coverage*levelFade;
+}
+
+vec3 hnLocalBlockLight(vec3 relative,vec3 normal,float level,vec3 fallback) {
+    vec3 unused;
+    return hnLocalBlockLight(relative,normal,level,fallback,normal,1.0,vec3(0.0),0.0,unused);
 }

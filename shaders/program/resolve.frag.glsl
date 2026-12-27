@@ -9,6 +9,9 @@ uniform sampler2D depthtex1;
     uniform sampler2D colortex3;
 #endif
 #include "/lib/indirect.glsl"
+#if HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
+    #include "/lib/lamps_in_hand.glsl"
+#endif
 #ifdef HN_OVERWORLD
     #if HN_CONTACT_SHADOWS == 1
         uniform sampler2D colortex6;
@@ -103,6 +106,9 @@ void main() {
         float occlusion;
         vec3 bounce;
         scene=hnIndirect(colortex0,texcoord,z,scene,occlusion,bounce);
+        #if HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
+            scene+=hnHandLight(texcoord,z)*(1.0-occlusion);
+        #endif
         #if defined HN_OVERWORLD && HN_TRACE_GI == 1
             bounce=hnTransport(colortex0,texcoord,z);
             scene+=bounce;

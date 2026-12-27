@@ -1,5 +1,14 @@
 #include "/lib/settings.glsl"
 uniform mat4 gbufferModelViewInverse;
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
+    uniform mat4 gbufferModelView;
+    uniform vec3 cameraPosition;
+    uniform float frameTimeCounter;
+    uniform float rainStrength;
+    in vec4 at_midBlock;
+    out vec3 plantLocal;
+    #include "/lib/flora.glsl"
+#endif
 #if defined HN_OVERWORLD && defined HN_WEATHER
     uniform mat4 gbufferModelView;
     uniform float frameTimeCounter;
@@ -39,6 +48,15 @@ void main() {
         // streak travels downwind. Limit reach for high weather curtains.
         relativePos.xz-=hnWind(frameTimeCounter)*clamp(relativePos.y,-9.0,9.0)*(0.14*rainStrength);
         gl_Position=gl_ProjectionMatrix*(gbufferModelView*vec4(relativePos,1.0));
+    #endif
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
+        plantLocal=vec3(0.5)-at_midBlock.xyz/64.0;
+        int plant=int(mc_Entity.x+0.5);
+        if(hnFoliage(plant)) {
+            vec3 move=hnPlantOffset(plant,relativePos,plantLocal,cameraPosition,frameTimeCounter,rainStrength);
+            relativePos+=move;
+            gl_Position=gl_ProjectionMatrix*(eye+gbufferModelView*vec4(move,0.0));
+        }
     #endif
     faceNormal=mat3(gbufferModelViewInverse)*(gl_NormalMatrix*gl_Normal);
     atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
