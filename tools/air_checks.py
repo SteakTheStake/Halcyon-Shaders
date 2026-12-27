@@ -154,6 +154,37 @@ void main() {
         for t in (0,745,3599):
             self.assertGreater(self.render(code,time=t).min(),0.999)
 
+    def test_noise_matches_four_corner_interpolation(self):
+        # Include negative cells, exact grid intersections and sub-cell samples.
+        image = self.render("""
+        vec2 q=(floor(gl_FragCoord.xy)-72.0)*vec2(0.375,0.8125);
+        vec2 b=floor(q), a=fract(q);
+        a=a*a*(3.0-2.0*a);
+        float lower=mix(hnHash(b),hnHash(b+vec2(1,0)),a.x);
+        float upper=mix(hnHash(b+vec2(0,1)),hnHash(b+1.0),a.x);
+        color=vec4(hnNoise(q),mix(lower,upper,a.y),hnNoise(b),hnHash(b));
+        """)
+        self.assertGreater(image[...,0].std(),0.10)
+        np.testing.assert_allclose(image[...,::2],image[...,1::2],rtol=0,atol=2e-6)
+
+    def test_clipped_banks_in_both_directions(self):
+        mean = self.render("""
+        vec2 a=vec2(0.9999,0.5);
+        vec2 b=vec2(1.0001,0.5);
+        color=vec4(hnLayerMean(a,b),hnLayerMean(vec2(-1.0,1.0),vec2(-2.0,1.0)));
+        """)
+        # Only half of the short segment at the upper edge is in the layer.
+        np.testing.assert_allclose(mean[0,0],[0.00005,0.75,0,0],atol=2e-7)
+        depth = self.render("""
+        vec3 up=vec3(0.0,0.5,-0.8660254);
+        color=vec4(hnBankDepth(-up,230.0,210.0,0.0,0.0,sun),
+                   hnBankDepth( up,230.0, 15.0,0.0,0.0,sun),
+                   hnBankDepth( up,230.0,210.0,0.0,0.0,sun),
+                   hnBankDepth(-up,230.0, 15.0,0.0,0.0,sun));
+        """,climate={"Alpine":1.0})
+        self.assertGreater(depth[...,:2].min(),0.01)
+        np.testing.assert_array_equal(depth[...,2:],0.0)
+
     def test_climate_column(self):
         # Constant ray direction, extending the end point across both interval
         # boundaries should only ever add opacity. The first three blocks stay clear.

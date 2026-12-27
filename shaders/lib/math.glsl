@@ -1,15 +1,24 @@
-float hnHash(vec2 p) {
-    // Fold the lattice coordinates before mixing so negative cells agree at seams.
-    vec2 u = fract(p * vec2(0.31830989,0.27182818));
+const vec2 hnLatticeScale=vec2(0.31830989,0.27182818);
+
+float hnFoldedHash(vec2 u) {
     float k = dot(u+17.35,u.yx+0.031);
     return fract((u.x+k)*(u.y+2.73*k));
+}
+
+float hnHash(vec2 p) {
+    return hnFoldedHash(fract(p*hnLatticeScale));
 }
 
 float hnNoise(vec2 p) {
     vec2 b=floor(p), a=fract(p);
     a=a*a*(3.0-2.0*a);
-    return mix(mix(hnHash(b), hnHash(b+vec2(1,0)), a.x),
-               mix(hnHash(b+vec2(0,1)),hnHash(b+vec2(1,1)),a.x),a.y);
+    // Each cell has only two distinct coordinates on each axis. Fold them
+    // once and reuse the same values at both ends of every shared edge.
+    vec4 r=fract(vec4(b,b+1.0)*hnLatticeScale.xyxy);
+    vec2 left=vec2(hnFoldedHash(r.xy),hnFoldedHash(r.xw));
+    vec2 right=vec2(hnFoldedHash(r.zy),hnFoldedHash(r.zw));
+    vec2 rows=mix(left,right,a.x);
+    return mix(rows.x,rows.y,a.y);
 }
 
 float hnDay(vec3 sun) { return smoothstep(-0.16,0.29,sun.y); }

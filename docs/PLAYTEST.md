@@ -90,6 +90,23 @@ To check launch order, repeat the current build in 304 and the previous archive 
 
 This is a controlled change under a stationary player. A walk across a natural boundary, a woodland interior and a dive under a roof are separate tests.
 
+### Atmosphere performance
+
+Use an archived baseline and a fresh build. All run numbers below are examples. Choose unused numbers and run these jobs serially. The offscreen comparison needs the Preview 17 archive. It swaps the fog and noise functions into the current test harness. `--scene` also swaps the water shader for a fixed 1440p storm. Check optical depth near the horizon, near fade and interval boundaries before interpreting GPU medians.
+
+```powershell
+python -B tools/air_bench.py --baseline out/previous/preview17.zip --scene
+python -B tools/playtest.py 311 --climate-study --archive out/previous/preview17.zip
+python -B tools/playtest.py 312 --climate-study
+python -B tools/playtest.py 313 --climate-study
+python -B tools/playtest.py 314 --climate-study --archive out/previous/preview17.zip
+python -B tools/playtest.py 315 --climate-study --biome-air 0
+python -B tools/climate_review.py 311 312 --repeat 314 313 --name Inlet
+python -B tools/climate_review.py 315 313 --air-control
+```
+
+The [build comparison](../out/Inlet.html) pairs two archives with matched settings. The [option comparison](../out/AirControl.html) requires one archive with only `HN_BIOME_AIR` changed from 0 to 1. Both climate routes accept `--biome-air 0` and `--biome-air 1`. The setting also controls local water absorption and ripples. Treat the switch as a whole-feature control. The isolated benchmark measures fog alone. Capture a repeat of each control before deciding whether a small timing change is real.
+
 ### Altitude comparison
 
 ```powershell

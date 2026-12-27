@@ -19,11 +19,12 @@ void main() {
 }
 """
 
-def expand(path):
-    return re.sub(r'^\s*#include "/([^"]+)"', lambda m: expand(ROOT/"shaders"/m[1]),
-                  path.read_text(encoding="utf8"), flags=re.M)
+def expand(path, sources=None):
+    source = None if sources is None else sources.get(path.relative_to(ROOT).as_posix())
+    return re.sub(r'^\s*#include "/([^"]+)"', lambda m: expand(ROOT/"shaders"/m[1], sources),
+                  source if source is not None else path.read_text(encoding="utf8"), flags=re.M)
 
-def draw(ctx, size, scene, settings, timings=None):
+def draw(ctx, size, scene, settings, timings=None, *, air=None, sources=None):
     width, height = size
     end = scene == "orbit"
     forward = np.array([-1.0, 0.52, -0.25] if end else [0.,0.,-1.])
@@ -41,8 +42,10 @@ def draw(ctx, size, scene, settings, timings=None):
                   waterTint=(0.35,0.49,0.31) if scene=="marsh" else (0.21,0.58,0.76),
                   eyeBrightnessSmooth=(0,240), frameTimeCounter=37.125, rainStrength=float(scene=="storm"), far=far,
                   sunPosition=(0.21,0.105,-1.) if scene=="sunset" else (-0.64,0.87,-0.25))
+    if air is not None:
+        inputs["hn"+air+"Air"]=1.0
     def render(file, samplers, outputs, flags=""):
-        body=expand(ROOT/file)
+        body=expand(ROOT/file,sources)
         # Translate just the compatibility-profile output names for core GL.
         header="#version 330 core\n#define HN_"+("END" if end else "OVERWORLD")+" 1\n"+flags
         if "gl_FragData" in body or "gl_FragColor" in body:

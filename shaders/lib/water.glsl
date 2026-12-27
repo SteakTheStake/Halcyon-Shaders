@@ -437,22 +437,32 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
 
     // The sky provides the missing incident hemisphere. Confidence only
     // chooses the source. Fresnel alone sets the reflection fraction.
-    float access = sky*(0.045+top*0.955);
-    vec3 reflected = diffuse*vec3(0.055,0.078,0.098)*(1.0-access);
-    if (access>0.001) {
-        float skyView=mix(1.0,smoothstep(-0.055,0.11,ray.y),top);
-        reflected += mix(volume,hnSky(ray,sun,rain,time,cameraPosition.y+pos.y,true)
-                   * (0.62+0.38*shadow),skyView)*access;
-    }
-    if (fresnel>0.022 && top>0.0) {
-        vec4 trace = hnTrace(colortex4,surface,ray);
+    bool tracing=fresnel>0.022 && top>0.0;
+    vec4 trace=vec4(0.0);
+    if (tracing) trace=hnTrace(colortex4,surface,ray);
+    float traceWeight=trace.a*smoothstep(0.022,0.038,fresnel);
+    vec3 reflected=trace.rgb;
+    // A fully covered hit replaces the environment. Keep the full bank and
+    // cloud evaluation for partial hits, including the screen-edge fade.
+    if (traceWeight<1.0) {
+        float access=sky*(0.045+top*0.955);
+        vec3 fallback=diffuse*vec3(0.055,0.078,0.098)*(1.0-access);
+        if (access>0.001) {
+            float skyView=mix(1.0,smoothstep(-0.055,0.11,ray.y),top);
+            vec3 incoming=volume;
+            if (skyView>0.0) {
+                vec3 skyLight=hnSky(ray,sun,rain,time,cameraPosition.y+pos.y,true);
+                incoming=mix(volume,skyLight*(0.62+0.38*shadow),skyView);
+            }
+            fallback+=incoming*access;
+        }
         #if HN_LOCAL_REFLECTIONS == 1
-            if(trace.a<0.99) {
+            if(tracing && trace.a<0.99) {
                 vec4 probe=hnLocalReflection(pos+n*0.045,ray,0.075);
-                reflected=mix(reflected,probe.rgb,probe.a);
+                fallback=mix(fallback,probe.rgb,probe.a);
             }
         #endif
-        reflected = mix(reflected,trace.rgb,trace.a*smoothstep(0.022,0.038,fresnel));
+        reflected=mix(fallback,trace.rgb,traceWeight);
     }
     color = mix(color,reflected,fresnel);
     float width = 0.035+0.013*wind+0.043*rain+0.052*smoothstep(0.08,0.8,footprint);

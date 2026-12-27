@@ -44,18 +44,19 @@ vec3 hnWaterAttenuation(vec3 weights) {
 }
 
 // Integrate max(0,1-x*x) over a segment for the low and high layers.
-// The midpoint limit keeps level sightlines continuous above and below a bank.
+// Add the same epsilon to both lengths. The ratio stays exactly one for
+// level rays inside the layer. Outside, the clipped polynomial is zero.
 vec2 hnLayerMean(vec2 a,vec2 b) {
     vec2 u=clamp(a,-1.0,1.0), v=clamp(b,-1.0,1.0);
-    vec2 span=abs(b-a);
-    vec2 avg=(1.0-(u*u+u*v+v*v)/3.0)*abs(v-u)/max(span,vec2(0.0001));
-    vec2 mid=clamp((a+b)*0.5,-1.0,1.0);
-    return mix(1.0-mid*mid,avg,smoothstep(vec2(0.0001),vec2(0.002),span));
+    vec2 covered=(abs(v-u)+1e-7)/(abs(b-a)+1e-7);
+    // Subtract before scaling so a fully clipped interval evaluates to zero.
+    return max(vec2(0.0),3.0-(u*u+u*v+v*v))*(covered/3.0);
 }
 
 // Integrate successive fixed distance intervals. A new opaque hit shortens
 // the last interval without moving the noise samples in the previous ones.
 float hnBankDepth(vec3 ray,float dist,float altitude,float time,float rain,vec3 sun) {
+    if (dist<=4.0 || HN_AERIAL_DEPTH<=0.0) return 0.0;
     float lowSun=1.0-smoothstep(0.04,0.49,abs(sun.y));
     float damp=0.56+0.60*lowSun+0.42*rain;
     float dust=hnDustAir*(1.0-0.69*rain);
@@ -63,23 +64,30 @@ float hnBankDepth(vec3 ray,float dist,float altitude,float time,float rain,vec3 
                     0.0055*hnAlpineAir)+0.0069*dust;
     float high=(0.013*hnAlpineAir+0.0046*hnPineAir+0.0037*hnSeaAir)
                *(0.64+0.85*rain+0.33*lowSun);
-    if (dist<=3.0 || low+high<0.00001 || HN_AERIAL_DEPTH<=0.0) return 0.0;
+    if (low+high<0.00001) return 0.0;
     vec2 origin=hnBankOrigin(cameraPosition.xz,time);
     vec2 center=vec2(68.0+11.0*dust+9.0*hnAlpineAir,109.0+19.0*hnAlpineAir-9.0*rain);
     vec2 radius=vec2(10.0+5.0*hnSeaAir+21.0*dust+8.0*hnPineAir+10.0*hnAlpineAir,
                      16.0+10.0*hnAlpineAir+7.0*rain);
+    // Noise can shift each layer by at most 0.87 * 0.5 radii. Once a ray
+    // leaves the two expanded layers it can never encounter either again.
+    vec2 reach=1.436*radius;
+    float ceiling=max(center.x+reach.x,center.y+reach.y);
+    float bottom=min(center.x-reach.x,center.y-reach.y);
+    float remaining=ray.y>=0.0 ? ceiling-altitude : altitude-bottom;
+    vec2 offset=(altitude-center)/radius;
+    vec2 slope=ray.y/radius;
     vec2 lengthInBank=vec2(0.0);
     float start=3.0;
     for(int i=0;i<3;i++) {
-        if (dist<=start) break;
+        if (dist<=start || abs(ray.y)*start>remaining) break;
         float end=i==0 ? 36.0 : (i==1 ? 101.0 : 230.0);
         float stop=min(end,dist);
         vec2 p=origin+ray.xz*((start+end)*0.002825);
         float broad=hnNoise(p*2.68);
         float strand=hnNoise(hnCloudTurn*p*3.35+vec2(0.0,2.7*broad));
         vec2 drift=vec2(broad-0.5,strand-0.5);
-        vec2 off=(altitude-center)/radius-0.87*drift;
-        vec2 slope=ray.y/radius;
+        vec2 off=offset-0.87*drift;
         vec2 mass=hnLayerMean(off+slope*start,off+slope*stop);
         vec2 gaps=smoothstep(vec2(0.20),vec2(0.82),vec2(0.68*broad+0.32*strand,0.73*strand+0.27*broad));
         lengthInBank+=mass*(stop-start)*(vec2(0.46,0.13)+gaps*vec2(1.04,1.77));

@@ -1,6 +1,6 @@
 # Halcyon Native
 
-**Development Preview 17** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 18** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
@@ -13,6 +13,10 @@ The sky, land and water share an atmospheric sun, moon and skylight model. Watch
 Scattered rain rings disturb exposed water and glossy patches on wet ground. Each reflection sample checks depth at its color source to keep foreground objects out of the reflected background. Ordinary and frosted ice bend light through a thin slab. Clear patches, cloudy seams and trapped air scatter light differently as you move past them. Packed ice and blue ice retain their solid cores.
 
 The material model combines diffuse color, rough reflections, leaf transmission, metal and ice highlights and local emission. The game supplies block light levels. Lamp range is estimated from those levels. Water uses a dielectric interface with angle-dependent reflection, total internal reflection and a depth-checked estimate of the refracted view. These are real-time approximations.
+
+## New in Preview 18
+
+Fog calculations stop once a view ray clears both layers. Water skips the reflected sky where a screen-space hit already fills the reflection. Clouds, waves and mist reuse the coordinates shared by adjacent noise samples. These changes keep the same quality settings and sample counts.
 
 ## New in Preview 17
 

@@ -61,12 +61,18 @@ def repeat_timing(number, original, settings, chunks):
         raise ValueError(f"Repeat does not match the captured trial in {root}")
     return median
 
-def build(before,after,repeat=None):
+def build(before,after,repeat=None,page_name="Climate",air_control=False):
     a, left, (ca,ma), base, x=inspect(before)
     b, right, (cb,mb), current, y=inspect(after)
     if left["driver_sha256"]!=right["driver_sha256"] or ca!=cb:
         raise ValueError("Camera driver or chunk count differs")
-    if left["pack_sha256"]==right["pack_sha256"] or any(x[k]!=y[k] for k in x.keys() & y.keys()):
+    same_pack = left["pack_sha256"] == right["pack_sha256"]
+    if air_control:
+        if (not same_pack or x.get("HN_BIOME_AIR") != "0" or y.get("HN_BIOME_AIR") != "1"
+                or dict(x,HN_BIOME_AIR="1") != y):
+            raise ValueError("Use the same archive and change only Biome Atmosphere from off to on")
+        base,current="Air off","Air on"
+    elif same_pack or any(x[k]!=y[k] for k in x.keys() & y.keys()):
         raise ValueError("Expected different builds and identical shared settings")
     if base==current:
         base,current=f"Run {before}",f"Run {after}"
@@ -89,7 +95,7 @@ def build(before,after,repeat=None):
             f"{base} · {ma:.3f} ms median &nbsp; / &nbsp; {current} · {mb:.3f} ms median<br>{extra}"
             "Each timing covers 96 stationary GPU draws. This is a constructed shoreline in a disposable test world. "
             "Fixed exposure and camera, film off. Wind, water, rain and cloud phases vary between runs.")
-    write_page("Climate","Biome atmosphere",base,current,pairs,footer)
+    write_page(page_name,"Biome atmosphere",base,current,pairs,footer)
 
 def climb_review(chart, beauty):
     from PIL import Image, ImageStat
@@ -133,15 +139,20 @@ if __name__=="__main__":
     parser.add_argument("before",type=int)
     parser.add_argument("after",type=int)
     parser.add_argument("--chart",type=int)
+    parser.add_argument("--name",help="Shoreline viewer filename in out, without extension")
+    parser.add_argument("--air-control",action="store_true",help="Compare the same archive with Biome Atmosphere off and on")
     parser.add_argument("--climb",action="store_true",help="Compare Air Extinction (20) and normal climb frames")
     parser.add_argument("--repeat",nargs=2,type=int,metavar=("BEFORE","AFTER"),
                         help="Match a second pair of runs to the same archives, driver and settings")
     args=parser.parse_args()
     if args.climb:
-        if args.chart is not None or args.repeat:
-            parser.error("--chart and --repeat are shoreline options")
+        if args.chart is not None or args.repeat or args.name is not None or args.air_control:
+            parser.error("--chart, --repeat, --name and --air-control are shoreline options")
         climb_review(args.before,args.after)
     else:
+        if args.name is not None and not re.fullmatch(r"[A-Za-z0-9_-]+",args.name):
+            parser.error("--name accepts letters, digits, underscores and hyphens")
         if args.chart is not None:
             check_chart(args.chart)
-        build(args.before,args.after,args.repeat)
+        page_name=args.name or ("AirControl" if args.air_control else "Climate")
+        build(args.before,args.after,args.repeat,page_name,args.air_control)

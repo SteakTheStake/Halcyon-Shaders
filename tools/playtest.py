@@ -109,6 +109,7 @@ if __name__=='__main__':
     route.add_argument('--water-study',action='store_true',help='Fixed exposure pond, spray, slopes and removable post comparison')
     route.add_argument('--climate-study',action='store_true',help='Fixed shore, biome transitions, shallow beds and rainy inlet')
     route.add_argument('--climate-climb',action='store_true',help='Same sightline through five heights in plains, old-growth pine and jagged peaks')
+    parser.add_argument('--biome-air',type=int,choices=(0,1),help='Override Biome Atmosphere in an isolated climate run')
     parser.add_argument('--grid',type=int,choices=(0,8,16,32,64,128,256),help='Water effect grid per block, 0 for smooth')
     parser.add_argument('--debug-light',type=int,choices=range(5,21))
     parser.add_argument('--dh',action='store_true',help='Include the pinned Distant Horizons client')
@@ -138,6 +139,8 @@ if __name__=='__main__':
     if args.ocean_reel and not args.ocean_study:
         parser.error('--ocean-reel requires --ocean-study')
     climate=args.climate_study or args.climate_climb
+    if args.biome_air is not None and not climate:
+        parser.error('--biome-air requires --climate-study or --climate-climb')
     if climate and (args.vanilla or args.cave_study or args.camera_lab or args.cinema
                                or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Climate study requires enabled shaders, a neutral camera and a dedicated route')
@@ -156,6 +159,10 @@ if __name__=='__main__':
         parser.error('Lighting controls require enabled shaders')
     if not args.archive.is_file() or not zipfile.is_zipfile(args.archive):
         parser.error('Expected a local Halcyon Native ZIP')
+    if args.biome_air is not None:
+        with zipfile.ZipFile(args.archive) as pack:
+            if b'#define HN_BIOME_AIR ' not in pack.read('shaders/lib/settings.glsl'):
+                parser.error('Selected archive has no Biome Atmosphere control')
     if args.vanilla and (args.grid is not None or args.indirect is not None or args.current is not None or args.lamplight is not None or args.camera_lab or args.systems_lab or args.water_mesh is not None or args.lens_lab or args.reflection_lab or args.roadmap_lab):
         parser.error('Shader options require enabled shaders')
     work=ROOT/'out'/f'play-{args.run}'
@@ -167,6 +174,8 @@ if __name__=='__main__':
     options={}
     if args.cave_study or args.ocean_study or climate:
         options.update(HN_FILM=0,HN_METER=2,HN_GLARE='0.0',HN_GRAIN='0.0',HN_STOCK=0)
+    if args.biome_air is not None:
+        options['HN_BIOME_AIR']=args.biome_air
     if args.ocean_strong:
         options.update(HN_WAVE_STRENGTH='2.0',HN_WATER_CLARITY='0.75',HN_WAVE_LAYERS=6,
                        HN_REFLECT_STEPS=24,HN_CLOUD_STEPS=12,HN_SHADOW_SAMPLES=9)

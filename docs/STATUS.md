@@ -1,3 +1,55 @@
+# Halcyon Native Preview 18
+
+[Rebuild the pack](../README.md) · [Compare the builds](../out/Inlet.html) · [Biome Atmosphere off and on](../out/AirControl.html) · [Reproduce the test](PLAYTEST.md#atmosphere-performance)
+
+The links into `out/` point to local artifacts. The [207-file archive](../out/previous/preview18.zip) has SHA-256 `0ebfade998d52cdd5156a91b163ab5824570dbd4dd352848c31568d295b672c4`. A clean export of the Git index rebuilt the same bytes.
+
+## What changed at the inlet
+
+Fog evaluation ends once a ray has cleared both layers, allowing for the full wind displacement. Water skips sky shading where a reflection is completely covered. A partial hit still blends in the sky at the edge of the screen. Clouds, waves and mist now share four coordinate calculations per noise cell. High, the 16×16 water grid, rounded cubes and the existing sample budgets are unchanged.
+
+An early version gave a small negative optical depth above the alpine belt. Subtracting the clipped polynomial terms before scaling fixes that case. New tests cover nearly level rays at the layer edge, entry and exit from above and below, and interpolation across signed grid coordinates.
+
+In the [cold coast comparison](../out/AirControl.html), the distant ridge gains a cool veil while the near stone stays legible. Enabling the feature in runs 90–91 changed the far patch from 91/108/137 to 123/139/159 and the near patch from 81/74/77 to 80/74/77. These are rounded display RGB means using the Preview 17 patches below. Cloud and wave phase also change between launches.
+
+## What the GPU measured
+
+[The first isolated run](../out/bench18.log) used 24 warm-ups and 96 measured draws per version on an RTX 3070 at 2560 × 1440. Each cell gives milliseconds for Preview 17 → 18 with the same rays. The table measures just the contribution of the two fog layers.
+
+| Ray | Cold coast in rain, Y 65 | Pine, Y 110 | Peaks, Y 128 |
+| --- | ---: | ---: | ---: |
+| Terrain | 0.2683 → 0.2273 | 0.2509 → 0.2140 | 0.2509 → 0.2161 |
+| Sky | 0.3451 → 0.3000 | 0.3451 → 0.2509 | 0.3451 → 0.2816 |
+| Reflection | 0.3615 → 0.3113 | 0.3615 → 0.2662 | 0.3615 → 0.2980 |
+
+Maximum absolute optical depth difference was 0.0000298 across all nine views and the additional edge probes. In the fixed offscreen storm, 4 of 11,059,200 RGB channel values changed by one 8-bit level. [The repeat](../out/bench18-repeat.log) reproduced those differences. Across both runs the isolated fog calculation took 13–27% less GPU time in all nine views. The direction of the full resolve and water timing changes varied between runs.
+
+## Rain at dusk in Minecraft
+
+[The shoreline fixture](PLAYTEST.md#climate-comparison) uses a stationary camera in a disposable world, eight chunks, fixed exposure, film off and 96 timed 1440p draws after 24 warm-ups. Every run used the same camera script. The game captures are 1600 × 900. Animation phases vary. The on/off switch also controls the local water response.
+
+| Run | Preview | Biome Atmosphere | Median | p95 | p99 |
+| ---: | ---: | --- | ---: | ---: | ---: |
+| [85](../out/play-85/results.json) | 17 | Off | 10.211 ms | 14.779 ms | 16.823 ms |
+| [86](../out/play-86/results.json) | 17 | On | 12.392 ms | 15.764 ms | 17.300 ms |
+| [87](../out/play-87/results.json) | 18 | On | 11.999 ms | 16.285 ms | 16.758 ms |
+| [88](../out/play-88/results.json) | 18 | On | 10.806 ms | 16.248 ms | 19.219 ms |
+| [89](../out/play-89/results.json) | 17 | On | 9.736 ms | 12.144 ms | 13.018 ms |
+| [90](../out/play-90/results.json) | 18 | Off | 6.690 ms | 9.272 ms | 10.563 ms |
+| [91](../out/play-91/results.json) | 18 | On | 7.218 ms | 9.224 ms | 9.959 ms |
+| [92](../out/play-92/results.json) | 17 | On | 9.980 ms | 13.867 ms | 14.949 ms |
+
+In runs 86–89 the two medians averaged 11.064 ms for Preview 17 and 11.403 ms for Preview 18 (+3.1%). Mean p95 rose 16.6%. Preview 18 was faster in the first pair and slower in the second. Launches varied substantially, including a drop from 12.392 to 9.736 ms between identical Preview 17 runs. Adding runs 91–92 changes the average of the three medians to 10.703 ms for Preview 17 and 10.008 ms for Preview 18 (−6.5%), with nearly identical mean p95. [One-second GPU samples](../out/gpu18-trials.csv) reached 100% utilization at 1,905 MHz during both final draws. They cannot resolve individual frames or separate background work.
+
+In the consecutive Preview 18 control runs 90–91, turning on Biome Atmosphere added 0.528 ms (+7.9%) at the median and reduced p95 by 0.048 ms (−0.5%). One pair met the provisional 8% median and 10% p95 limits. Repeated confirmation is still open. These timings do not establish an FPS improvement.
+
+## Verification and next checks
+
+- Seven pack checks and [113 regression tests](../out/full20.log) passed, including the installed Voxy interface check. The [Iris and driver matrix](../out/matrix20.log) passed 41 configurations covering 2,141 program instances and 814 unique links. The [Distant Horizons check](../out/matrix20-basic.log) linked 51 programs. Live far terrain remains unverified.
+- The focused lighting, optics, ice, reflection, transport, sky, shadow, lamp, contact and air checks passed. [Five studies](../out/study20.log) and the [cascade benchmark](../out/cascade20.log) completed separately. The [build comparison](../out/Inlet.html) and the [Preview 17](../out/AirControl17.html) and [Preview 18](../out/AirControl.html) option comparisons contain 54 PNGs checked byte for byte against the source frames.
+- Only the Native ZIP in MintRay-Lab was replaced. The [backup](../out/previous/2026-12-26_23-31-00_0704afc9f40f.zip) matches Preview 17. Iris selection and saved pack options retained their original hashes.
+- Repeat under stable GPU load with alternating settings before increasing the sample budget. Check a natural pine-to-mountain boundary in motion, then the covered shore and a waterline crossing. The moving-door lighting test remains separate.
+
 # Halcyon Native Preview 17
 
 Links into `out/` refer to local test artifacts. To generate a shader ZIP from this branch, run `python -B build.py` in the repository root. See [the playtest guide](PLAYTEST.md) to reproduce the comparisons.
