@@ -1,8 +1,12 @@
 # Halcyon Native
 
-**Development Preview 26** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 27** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Preview 27
+
+Inspect a log beside a patch of flowers and a brick wall. Mesh Displacement is now the default. With Natural Borders on, nearby native logs have rounded corners, raised bark and a spreading root collar on soil. Use **Materials → Surface Depth** for a lower-cost normal or parallax treatment. Natural Borders controls the soil and fine edge shading. Fourteen flower profiles use curved petal and leaf intersections on the existing plant geometry. The [land guide](docs/LAND.md) explains limits and test scenes.
 
 ## Preview 26
 
@@ -12,7 +16,7 @@ The weathering pass now follows the same material boundaries as the texture samp
 
 Look closely at a tree where it meets grass, then move along the ground toward sand or exposed stone. Bark has deeper vertical fissures, stripped logs keep their pale fibres and flower shapes follow the source sprite. Shadows broaden as the gap between blocker and surface grows. Indirect lighting better respects the color of both surfaces.
 
-In **Materials → Surface Depth**, try the three modes at a grazing angle. Parallax is the default. Mesh displacement subdivides nearby Overworld terrain on supported Iris hardware, with the boundary of each face held in place. The normal-only option costs less. Use Procedural Terrain Relief and Terrain Microstructure for generated surfaces. **Natural Borders** uses nearby blocks recorded by the shadow pass. The trunk flare and root traces switch off when LabPBR is enabled.
+In **Materials → Surface Depth**, try the three modes at a grazing angle. Parallax was the default in Preview 25. Mesh displacement subdivides nearby Overworld terrain on supported Iris hardware, with the boundary of each face held in place. The normal-only option costs less. Use Procedural Terrain Relief and Terrain Microstructure for generated surfaces. **Natural Borders** uses nearby blocks recorded by the shadow pass. The trunk flare and root traces switch off when LabPBR is enabled.
 
 ## Preview 24
 

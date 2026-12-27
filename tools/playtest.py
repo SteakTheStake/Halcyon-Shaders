@@ -15,7 +15,7 @@ PRISM = Path(os.environ['APPDATA'])/'PrismLauncher'
 LAB = PRISM/'instances/MintRay-Lab/minecraft'
 JAVA = PRISM/'java/eclipse_temurin_jre21.0.10+7/bin/java.exe'
 
-LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','glasshouse','sunpatch',
+LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','collar','petals','tulips','clusters','masonry','glasshouse','sunpatch',
              'vault','embers','caldera','crust','archipelago','eclipse')
 LAND_TIMINGS=('wildflowers','vault','caldera')
 LAND_EVENTS=('sunlit','ingress','totality','egress','dunes','dawnFrost','emptyHand','firelight','soulLight','bothHands')

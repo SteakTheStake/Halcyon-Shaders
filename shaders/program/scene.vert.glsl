@@ -42,7 +42,8 @@ uniform mat4 gbufferModelViewInverse;
     in vec2 mc_Entity;
 #endif
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
-    out float meshOffset;
+    out vec3 meshOffset;
+    out vec3 meshNormal;
 #endif
 out vec2 atlas;
 out vec2 illumination;
@@ -52,7 +53,8 @@ out vec3 faceNormal;
 flat out int material;
 void main() {
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
-        meshOffset=0.0;
+        meshOffset=vec3(0.0);
+        meshNormal=vec3(0.0);
     #endif
     vec4 eye=gl_ModelViewMatrix*gl_Vertex;
     gl_Position=gl_ProjectionMatrix*eye;
@@ -87,7 +89,7 @@ void main() {
     #else
         material=0;
     #endif
-    #ifdef HN_GROUND_VERTEX
+    #if defined HN_GROUND_VERTEX && HN_DEPTH_MODE != 2
         if(hnUprightBark(material) && at_midBlock.y>31.0) {
             vec3 flare=hnRootFlare(relativePos,at_midBlock.xyz/64.0);
             relativePos+=flare;

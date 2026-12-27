@@ -55,6 +55,19 @@ void hnBarkRelief(int id,vec2 uv,vec3 u,vec3 v,float pixel,inout vec3 base,inout
     base*=mix(vec3(1),vec3(weather)*(1.0-0.71*fissure)*(1.0-0.49*split),broad);
     vec2 slope=plate.yz*vec2(0.48,0.095)*clamp(18.0*seam,-1.0,1.0)*(0.48+fissure);
     slope+=flake.yz*vec2(0.26,0.057)*fine*(0.8+split);
+    // Torn fibres catch light along one edge and darken the trough
+    // beside it. Vary their length and interrupt them at transverse checks.
+    float closeUp=1.0-smoothstep(0.0028,0.009,pixel);
+    if(closeUp>0.0) {
+        vec2 strip=q*vec2(76.0,13.0)+vec2(5.0*warp+1.8*flake.x,plate.x);
+        vec3 fibre=hnHeightSlope(strip);
+        vec3 scale=hnHeightSlope(q*vec2(18.0,35.0)+vec2(plate.x,2.1*flake.x));
+        float tear=1.0-smoothstep(0.02,0.21,abs(fibre.x-0.34));
+        float scute=smoothstep(0.29,0.75,scale.x+0.22*(fibre.x-0.5));
+        float chip=tear*scute;
+        base*=1.0+closeUp*(0.44*(fibre.x-0.47)+0.26*(scute-0.5)-0.43*chip);
+        slope+=closeUp*(vec2(0.34,0.088)*fibre.yz*(0.56+chip)+vec2(0.055,0.10)*scale.yz);
+    }
     if(swap) slope=slope.yx;
     n=normalize(n-broad*(u*slope.x+v*slope.y));
 }

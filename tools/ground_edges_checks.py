@@ -22,7 +22,7 @@ class GroundEdgeChecks(unittest.TestCase):
     def cell(self,x,y,z,material):
         self.voxels[z+32,y+16,x+32]=(material<<24)|(0xB47C48 if material==135 else 0)
 
-    def draw(self,src,size):
+    def draw(self,src,size,camera=(-7.75,0.375,-6.25)):
         ctx=self.ctx
         pg=ctx.program(vertex_shader=TRIANGLE,fragment_shader=src)
         grid=ctx.texture3d((64,32,64),1,self.voxels.tobytes(),dtype="u4")
@@ -31,7 +31,7 @@ class GroundEdgeChecks(unittest.TestCase):
         if "hnSoilMap" in pg:
             pg["hnSoilMap"].value=0
         if "cameraPosition" in pg:
-            pg["cameraPosition"].value=(-7.75,0.375,-6.25)
+            pg["cameraPosition"].value=camera
         fb=ctx.simple_framebuffer(size,components=4,dtype="f4")
         fb.use()
         vao=ctx.vertex_array(pg,[])
@@ -102,6 +102,71 @@ void main() {
         np.testing.assert_allclose(self.edge(136,110)[:,:,:3],0.25)
         np.testing.assert_allclose(self.edge(135,136,lab=1)[:,:,:3],0.25)
 
+    def test_buttress_coverage(self):
+        # Sweep the entire side, including both corners and the fixed top.
+        src=CAMERA+"#define HN_GROUND_VERTEX\n"+GROUND+"""
+void main() {
+    vec3 local=vec3(floor(gl_FragCoord.x)/256.0,floor(gl_FragCoord.y)/32.0,1.0);
+    vec3 delta=hnRootOffset(local-fract(cameraPosition),vec3(0.5)-local);
+    result=vec4(delta,length(delta.xz));
+}
+"""
+        self.cell(0,0,0,115)
+        self.cell(0,-1,0,136)
+        samples=self.draw(src,(257,33))
+        np.testing.assert_allclose(samples[-1],0.0,atol=1e-6)
+        self.assertTrue(np.all(samples[0,:,1]<0.0))
+        self.assertGreater(np.ptp(samples[0,:,3]),0.075)
+        self.assertLess(np.abs(np.diff(samples[0,:,3])).max(),0.035)
+        self.assertLess(np.max(np.diff(samples[:,:,3],axis=0)),1e-5)
+        self.assertGreater(samples[0,:,3].mean(),3*samples[20,:,3].mean())
+        # Even between ribs a recessed corner must still cover the
+        # unmeshed top face of the support block at the soil level.
+        u=np.linspace(-0.5,0.5,257)
+        square=np.hypot(u,0.5)
+        projection=0.20*(np.abs(u)+0.5)/square
+        radius=np.where(np.abs(u)<=0.2,square,projection+np.sqrt(projection**2+0.01))
+        self.assertTrue(np.all(radius+samples[0,:,3]>square+0.02))
+        # Walk one cell farther into negative coordinates. Move the voxel
+        # address one cell to compensate. The same trunk keeps its lobes.
+        self.cell(1,0,0,115)
+        self.cell(1,-1,0,136)
+        self.cell(0,0,0,0)
+        shifted=src.replace("local-fract(cameraPosition)","local+vec3(1,0,0)-fract(cameraPosition)")
+        np.testing.assert_allclose(self.draw(shifted,(257,33),camera=(-8.125,0.375,-6.25)),samples,atol=1e-6)
+        self.cell(0,0,0,115)
+        self.cell(1,0,0,140)
+        adjacent=self.draw(src,(257,33))
+        np.testing.assert_allclose(adjacent[:,-1],0.0,atol=1e-6)
+        np.testing.assert_allclose(adjacent[:,0],samples[:,0],atol=1e-6)
+        self.cell(0,-1,0,110)
+        np.testing.assert_allclose(self.draw(src,(257,33)),0.0,atol=1e-6)
+
+    def test_bark_fringe(self):
+        src=CAMERA+expand(LIB/"math.glsl")+GROUND+"""
+void main() {
+    vec3 local=vec3(texcoord.x,0.40*texcoord.y,1.0);
+    vec3 point=local+vec3(0.0,-0.026,0.18);
+    vec3 color=vec3(0.30,0.18,0.08),n=vec3(0,0,1);
+    hnRootFringe(LOG_ID,point-fract(cameraPosition),local,n,0.002,color,n);
+    result=vec4(color,abs(n.x));
+}
+"""
+        self.cell(0,0,0,115)
+        self.cell(0,-1,0,136)
+        self.cell(0,-1,1,135)
+        def draw(material):
+            return self.draw(src.replace("LOG_ID",str(material)),(512,128))
+        grass=draw(115)
+        clean=draw(144)
+        np.testing.assert_allclose(grass[87:],clean[87:])
+        self.assertLess(grass[14,:,0].mean(),0.19)
+        self.assertGreater(np.mean(grass[18:35,:,3]>0.001),0.012)
+        self.cell(0,-1,1,136)
+        np.testing.assert_allclose(draw(115)[:,:,3],0.0)
+        self.cell(0,-1,0,110)
+        np.testing.assert_allclose(draw(115),clean)
+
     def test_corner_flare(self):
         src=CAMERA+"#define HN_GROUND_VERTEX\n"+GROUND+"""
 void main() {
@@ -116,8 +181,11 @@ void main() {
         self.cell(0,-1,0,135)
         out=flare()
         np.testing.assert_allclose(out[1],0.0)
-        np.testing.assert_allclose(out[0,:,0],[-0.15,0.15,-0.15,0.15],atol=1e-6)
-        np.testing.assert_allclose(out[0,:,2],[-0.15,-0.15,0.15,0.15],atol=1e-6)
+        np.testing.assert_array_equal(np.sign(out[0,:,0]),[-1,1,-1,1])
+        np.testing.assert_array_equal(np.sign(out[0,:,2]),[-1,-1,1,1])
+        extent=np.abs(out[0,:,0])
+        self.assertGreater(np.ptp(extent),0.025)
+        self.assertTrue(np.all((extent>=0.089)&(extent<=0.168)))
         self.assertTrue(np.all(out[0,:,1]<0.0))
         self.cell(0,-1,0,110)
         np.testing.assert_allclose(flare(),0.0)

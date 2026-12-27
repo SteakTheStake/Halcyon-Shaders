@@ -9,7 +9,8 @@ out vec3 relativePos, faceNormal;
 out vec4 tint;
 flat out int material;
 #if HN_DEPTH_MODE == 2
-    out float meshOffset;
+    out vec3 meshOffset;
+    out vec3 meshNormal;
 #endif
 #if HN_LABPBR == 1 || (HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0)
     flat in vec2 tcMid[], tcHalf[];
@@ -23,6 +24,12 @@ flat out int material;
     uniform vec3 cameraPosition;
     #include "/lib/math.glsl"
     #include "/lib/height.glsl"
+    #if HN_LABPBR == 0 && HN_GROUND_EDGES == 1
+        #define HN_LOG_NEIGHBORS
+        #define HN_GROUND_VERTEX
+        #include "/lib/ground_edges.glsl"
+        #include "/lib/log_geometry.glsl"
+    #endif
     uniform mat4 gbufferModelView, gbufferProjection;
     uniform sampler2D gtexture;
     #if HN_LABPBR == 1
@@ -39,7 +46,8 @@ void main() {
     atlas=HN_BARY(tcAtlas);
     material=tcMaterial[0];
     #if HN_DEPTH_MODE == 2
-        meshOffset=0.0;
+        meshOffset=vec3(0);
+        meshNormal=vec3(0);
     #endif
     #if HN_LABPBR == 1 || (HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0)
         atlasMidpoint=tcMid[0];
@@ -49,10 +57,23 @@ void main() {
         plantLocal=HN_BARY(tcPlant);
     #endif
     #if HN_DEPTH_MODE == 2 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        #ifdef HN_LOG_NEIGHBORS
+            if(hnTimberBlock(material) && gl_TessLevelInner[0]>1.0) {
+                // Recover the block from its triangle interior. The end cap
+                // and each side must share precisely the same 3D deformation.
+                vec3 center=floor((tcPoint[0]+tcPoint[1]+tcPoint[2])/3.0+fract(cameraPosition)
+                                  -0.15*faceNormal)+0.5;
+                vec3 local=relativePos+fract(cameraPosition)-center;
+                meshOffset=hnLogShift(material,relativePos,local,faceNormal,meshNormal);
+                relativePos+=meshOffset;
+                gl_Position+=gbufferProjection*gbufferModelView*vec4(meshOffset,0.0);
+                return;
+            }
+        #endif
         float amount=hnDepthFade(relativePos,atlas,atlasMidpoint,atlasHalfTile);
         if(gl_TessLevelInner[0]>1.0 && amount>0.0) {
             vec3 p=hnDepthWorld(relativePos);
-            float h=hnDepthHeight(hnDepthPlane(material,p,faceNormal))-0.5;
+            float h=hnSurfaceHeight(material,hnDepthPlane(material,p,faceNormal))-0.5;
             #if HN_LABPBR == 1
                 vec4 mapped=textureLod(normals,atlas,0.0);
                 vec4 spec=textureLod(specular,atlas,0.0);
@@ -63,10 +84,9 @@ void main() {
                 else if(coated || 2.0*atlasHalfTile.x*float(textureSize(gtexture,0).x)>16.55)
                     h=0.0;
             #endif
-            meshOffset=h*amount*hnDepthScale(material);
-            vec3 shift=faceNormal*meshOffset;
-            relativePos+=shift;
-            gl_Position+=gbufferProjection*gbufferModelView*vec4(shift,0.0);
+            meshOffset=faceNormal*(h*amount*hnDepthScale(material));
+            relativePos+=meshOffset;
+            gl_Position+=gbufferProjection*gbufferModelView*vec4(meshOffset,0.0);
         }
     #endif
 }

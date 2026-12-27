@@ -1,6 +1,8 @@
-# Light on land · Preview 26
+# Light on land · Preview 27
 
-Use the [matched comparison](../out/Grounded.html) first. Choose Bark and roots to see ordinary oak beside stripped oak. Use At the sand line to follow changes in one continuous border. The [depth comparison](../out/GroundedDetail.html) keeps the build and scene fixed and changes Surface Depth alone.
+Open the [matched comparison](../out/Grain.html) and drag the split across the oak beside the poppy. Both builds use Mesh Displacement. Select **Root collar** to follow the buttresses into the turf, **Wildflower bed** for the individual flower heads and **Masonry** for the five wall finishes. The viewer links to the local capture folders.
+
+For this treatment, enable **Procedural Terrain Relief**, **Terrain Microstructure**, **Natural Borders** and **Living Vegetation**. Use the stock textures and turn **LabPBR** off. Choose **Mesh Displacement** under **Materials → Surface Depth**. Existing saved overrides can keep an older depth mode.
 
 [Compare Preview 22 and 23](../out/Realism.html) in the quarry, below the canopy, underground, in the basalt delta and in the End. Use the split control on the post beside the lantern, then on the cut end of the horizontal log.
 
@@ -12,21 +14,21 @@ Use the [matched comparison](../out/Grounded.html) first. Choose Bark and roots 
 
 - **Rock and sand** share broad local color with different relief. Follow one fracture across nearby faces. Its two walls should catch light differently. Sand should have individual dark grains up close, with no sharp grain at the horizon.
 - **Logs and boards** follow different grain directions. Cut rings belong on the ends of logs. A wood block with bark on all faces keeps bark on the ends too. Inspect a fallen trunk beside an upright post.
-- **Grass and flowers** keep their biome tint. Short crossing strokes break up the ground. Near the camera, the terrain and shadow passes reconstruct the same 16-pixel cutout contour. This step fades out at 12 blocks, skips crops and seagrass and is disabled with LabPBR. A custom 16-pixel sprite on an eligible plant still goes through it. Flowers remain intersecting game meshes.
+- **Grass and flowers** keep their biome tint. Short crossing strokes break up the ground. Near the camera, the terrain and shadow passes reconstruct the same 16-pixel cutout contour. This step fades out at 12 blocks, skips crops and seagrass and is disabled with LabPBR. A custom 16-pixel sprite on an eligible plant still goes through it. The [flower profiles](#flower-profiles) replace selected heads inside the original mesh.
 - **Nether** channels break through darker crust and harden into stationary seams on magma. With Procedural Terrain Relief and Terrain Microstructure enabled, the lava pattern varies inside the block grid. The grid control still applies to water.
 - **End** light falls off toward the dark side of the giant. Compare the rings as they cross the disk, open sky and the shadow. The rounded cube remains the default. The spherical option uses the same illumination model.
 
 ### Surface Depth
 
-The normal, parallax and displacement options share the [coarse height field](../shaders/lib/height.glsl). The [material shader](../shaders/lib/generated.glsl) derives a matching slope and cavity term. Finer detail comes from the selected Foundry path. Colored inclusions change roughness independently of the matrix. Exposed bark has deeper shaded fissures and larger slopes across the grain than stripped wood. Snow retains its separate optical treatment.
+The normal, parallax and displacement options share the [coarse height field](../shaders/lib/height.glsl) for ordinary materials. Mesh logs have a separate deformation around the entire trunk. The [material shader](../shaders/lib/generated.glsl) derives a matching slope and cavity term. Finer detail comes from the selected Foundry path. Colored inclusions change roughness independently of the matrix. Exposed bark has deeper shaded fissures and larger slopes across the grain than stripped wood. Snow retains its separate optical treatment.
 
 | Mode | Geometry | What to look for |
 | --- | --- | --- |
 | Normals | Original faces | Grain responds to light without a view-dependent offset. |
 | Parallax Occlusion | Original faces | A seven-layer intersection with linear refinement moves procedural pigment and slopes together. LabPBR retains its own texture-height march. |
-| Mesh Displacement | Overworld solid faces | The nearby mesh uses up to eight edge divisions, four and then two with distance. The height tapers out between four and ten blocks. Flowers and grass keep the original cutout geometry. |
+| Mesh Displacement (default) | Overworld solid faces | Up to 20 divisions per edge for logs, 16 for bricks and 8 elsewhere. General relief fades from 4 to 10 blocks. The rounded log section and its roots fade from 7.5 to 15 blocks. |
 
-Select **Procedural Terrain Relief** and **Terrain Microstructure** for native surfaces. A measured 16-pixel extent gates generated materials. A larger square authored normal atlas can supply mesh height from alpha. The shader pins the outside edges of the sprite and uses the original face for directional shadow lookup. Mesh displacement does not change collision, shadow caster geometry or distant terrain. A partial face with unusual UVs can be misclassified. On hardware without optional tessellation the solid pass uses the original geometry.
+Select **Procedural Terrain Relief** and **Terrain Microstructure** for native surfaces. A measured 16-pixel extent gates generated materials. A larger square authored normal atlas can supply mesh height from alpha. The shader pins ordinary sprite boundaries and uses the original face for directional shadow lookup. Exposed log sides and ends share their displaced rim. Mesh displacement does not change collision, shadow caster geometry or distant terrain. A partial face with unusual UVs can be misclassified. On hardware without optional tessellation the solid pass uses the original geometry.
 
 The generated values feed the same shading inputs as the LabPBR decoder. These include dielectric reflectance, perceptual roughness, occlusion, porosity and scattering. They are estimates for material families. They do not write resource pack files. A resource pack with authored channels takes priority. Test a custom atlas with LabPBR turned on before comparing the two paths.
 
@@ -34,7 +36,21 @@ The generated values feed the same shading inputs as the LabPBR decoder. These i
 
 A 64 × 32 × 64 camera-relative volume stores nearby material tags and grass tints from the shadow pass. The allocation costs 512 KiB. Only level top faces blend into sand or neighboring stone. Two groups of leaning grass blades cast short approximate shadows over the stone. Their shadows use a fixed offset. These are shaded details on the surface.
 
-Upright unstripped trunks over dirt or turf flare at the bottom, up to 0.15 blocks per axis. The bottom sinks up to 0.034 blocks. An unmeshed support can qualify when a second log stands above and two neighboring soil blocks are visible. A player-built post in this arrangement can also qualify. The soil collar and branching roots are surface shading. Roots and flare switch off in LabPBR mode. Missing or culled surfaces can interrupt the transition. The effect fades before the edge of the material volume.
+The [log mesh](../shaders/lib/log_geometry.glsl) retains broad flat faces and rounds each corner with a 0.30-block radius. It adds a second signed displacement along the bark. Stripped posts retain the rounding and exposed fibres. The shadow pass records which timber ends have faces in two free bits of the soil map. A missing support can mean that every face of the foundation was culled. Where no cap was submitted, the mesh meets the original footprint unless the roots already cover it. Two aligned logs share clearance at the join. Turning Natural Borders off removes this occupancy information and selects ordinary height displacement for wood.
+
+Upright bark over dirt or turf develops seven uneven root lobes. Their profiles widen as they approach the ground and sink up to 0.038 blocks. The same seed places forked root traces on the soil. Living Vegetation adds two layers of blades against the bark. The distant root tips and the grass fringe use surface shading. In the two lighter depth modes only the four bottom corners flare. A buried support qualifies under a second upright log with soil on at least two sides. This can include player-built posts. LabPBR disables the native trunk shaping.
+
+### Masonry and exposed edges
+
+[Brick courses](../shaders/lib/masonry.glsl) follow the wall across block boundaries. Clay uses twice as many courses as stone. The height field, mortar shading and edge normals follow the same chipped outline. Moss collects in patches, fractured bricks carry branching checks and deepslate keeps a cooler face. Compare narrow joints at a grazing angle. Coarse triangles and pinned block borders can flatten a narrow groove, even when the material shading resolves it.
+
+[Edge shading](../shaders/lib/edge_finish.glsl) rolls the normal near an exposed edge of eligible full blocks. The width varies by material. Touching solids keep a continuous plane when the occupancy map sees the neighbor. Culled neighbors can give a false edge. This treatment leaves the silhouette and collision unchanged.
+
+### Flower profiles
+
+[Analytic petals](../shaders/lib/flowers.glsl) use the original sprite for stem height and pigment. Poppies have wide overlapping petals, cornflowers have pointed rays, dandelions have narrow florets and daisies have a golden disc. Red, orange, white and pink tulips form cups. Alliums have a rounded cluster and azure bluets have four lobes. The camera and shadow rays intersect the same forms on the existing crossed plant planes. A central stalk and tapered leaves share a common root on both planes. A bare stem stays bare. Separate [cluster shapes](../shaders/lib/bloom_clusters.glsl) give the blue orchid lateral petals, the lily of the valley hanging bells, the torchflower a spike and the wither rose a dark layered bloom. Those four use procedural pigments.
+
+At a distance between 10.8 and 12 blocks each plant switches back to its source sprite. The transition can pop. The planes constrain coverage at steep angles and still supply depth. Tall flowers, ground-cover sprites and other unmapped plants keep their sprite contours. A custom 16-pixel texture may qualify even when its painted flower differs from the stock species. LabPBR disables this reconstruction.
 
 ## Specialist review
 
@@ -72,7 +88,7 @@ These are effects in the renderer. A passing image cannot establish that a proce
 
 | # | Visible behavior | How it works |
 | --- | --- | --- |
-| 01 | Bark catches narrow bands of sunlight | Long grain runs along the vertical face with a warped cross section. Horizontally placed logs do not carry a full axis tag. |
+| 01 | Bark catches narrow bands of sunlight | The block axis selects the long grain, displaced bark and exposed cut surfaces on standing and laid logs. |
 | 02 | Planks read differently from living trunks | A shallower, transverse fiber normal leaves the original atlas visible. |
 | 03 | Exposed wood pales | Skylight weights broad, position-dependent bleaching. The apparent age stays fixed. |
 | 04 | Metal reflects along a brushed axis | The half-vector highlight has different widths along the two tangents. |

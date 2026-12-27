@@ -20,6 +20,11 @@ flat out int tcMaterial[];
 // Use the same edge metric on both triangles, including the shared diagonal.
 float hnDivisions(vec3 a,vec3 b) {
     float dist=length((a+b)*0.5);
+    #if HN_LABPBR == 0 && HN_GROUND_EDGES == 1
+        if(hnTimberBlock(material[0]))
+            return dist<3.5 ? 20.0 : (dist<6.5 ? 12.0 : (dist<11.0 ? 8.0 : (dist<16.5 ? 4.0 : 1.0)));
+    #endif
+    if(material[0]>=165 && material[0]<=169 && dist<6.5) return dist<3.5 ? 16.0 : 10.0;
     return dist<3.5 ? 8.0 : (dist<6.5 ? 4.0 : (dist<10.5 ? 2.0 : 1.0));
 }
 void main() {

@@ -1,0 +1,74 @@
+// Work on the original unit cube. The position of a shared point determines
+// the entire deformation, independent of which triangle or face submitted it.
+#ifdef HN_LOG_NEIGHBORS
+float hnLogClearance(ivec3 cell,vec3 side) {
+    vec3 weight=smoothstep(vec3(0.22),vec3(0.496),abs(side));
+    float free=1.0;
+    if(weight.x>0.0 && hnSoilID(cell+ivec3(int(sign(side.x)),0,0))!=0) free*=1.0-weight.x;
+    if(weight.y>0.0 && hnSoilID(cell+ivec3(0,int(sign(side.y)),0))!=0) free*=1.0-weight.y;
+    if(weight.z>0.0 && hnSoilID(cell+ivec3(0,0,int(sign(side.z))))!=0) free*=1.0-weight.z;
+    return free;
+}
+#endif
+
+vec3 hnLogShift(int id,vec3 point,vec3 local,vec3 face,out vec3 normal) {
+    vec3 axis=hnTrunkAxis(id);
+    float along=dot(local,axis);
+    vec3 side=local-axis*along;
+    float span=max(max(abs(side.x),abs(side.y)),abs(side.z));
+    normal=face;
+    if(span<0.20) return vec3(0);
+    float reach=1.0-smoothstep(7.5,15.0,length(point));
+    if(reach<=0.0) return vec3(0.0);
+    float amount=reach;
+    float barkWeight=1.0;
+    vec3 flare=vec3(0.0);
+    #ifdef HN_LOG_NEIGHBORS
+        ivec3 cell=ivec3(floor(point+fract(cameraPosition)-local))+hnSoilOrigin;
+        float coverage=hnSoilFade(cell,point);
+        if(coverage<=0.0) return vec3(0);
+        amount*=coverage*hnLogClearance(cell,side);
+        if(hnUprightBark(id)) flare=reach*hnRootOffset(point,-local);
+        if(abs(along)>0.29) {
+            // Share the clearance of both blocks at a joint. A buried end
+            // must cover the missing support face at the soil surface.
+            ivec3 next=cell+ivec3(axis*sign(along));
+            int neighbor=hnSoilID(next);
+            float join=smoothstep(0.29,0.495,abs(along));
+            if(hnTimberBlock(neighbor) && dot(hnTrunkAxis(neighbor),axis)>0.99) {
+                float other=hnLogClearance(next,side);
+                amount*=mix(1.0,other,join);
+                if(!hnBark(neighbor)) barkWeight=1.0-join;
+            } else if(along>0.0 || dot(flare,flare)==0.0) {
+                uint cap=along<0.0 ? 1u : 2u;
+                uint owner=texelFetch(hnSoilMap,cell,0).r;
+                if(neighbor!=0 || (owner&cap)==0u) amount*=1.0-join;
+            }
+        }
+    #endif
+    // Cut a circular fillet around each corner while retaining broad flats.
+    vec3 d=side/max(span,0.001);
+    vec3 flatPart=clamp(0.5*d,vec3(-0.20),vec3(0.20));
+    vec3 outward=normalize(0.5*d-flatPart);
+    vec3 curve=flatPart+0.30*outward;
+    float rim=smoothstep(0.22,0.5,span);
+    vec3 delta=(curve-0.5*d)*rim;
+    if(hnBark(id)) {
+        // The two coordinates wrap around the post in world space. Ridges
+        // survive across end-to-end joins and meet the cap at the same depth.
+        vec3 p=hnDepthWorld(point);
+        vec2 section=axis.y>0.5 ? p.xz : (axis.x>0.5 ? p.zy : p.xy);
+        float y=dot(p,axis);
+        float run=dot(section,vec2(1.0,1.13));
+        float warp=hnNoise(vec2(run*2.69,y*0.86));
+        float plate=hnNoise(vec2(run*6.47+1.06*warp,y*1.52));
+        float split=smoothstep(0.0,0.115,abs(plate-0.48));
+        float ridge=0.026*(plate-0.34)+0.024*split-0.014;
+        delta+=outward*barkWeight*ridge*smoothstep(0.385,0.50,span);
+    }
+    if(abs(dot(axis,face))<0.5) {
+        vec3 rise=vec3(0.0,1.0,0.0)*min(0.82,length(flare.xz)*3.8);
+        normal=normalize(mix(face,outward,amount)+rise);
+    }
+    return amount*delta+flare;
+}

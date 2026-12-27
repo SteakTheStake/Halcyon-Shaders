@@ -1,3 +1,38 @@
+# Halcyon Native Preview 27
+
+[Compare all 23 views](../out/Grain.html) · [Root collar](../out/play-144/frames/collar.png) · [Brick wall](../out/play-144/frames/masonry.png) · [Wildflowers](../out/play-144/frames/petals.png) · [Flower shapes](../out/play-144/frames/clusters.png) · [Materials guide](LAND.md) · [Tested ZIP](../out/previous/preview27.zip)
+
+The oak and poppy view exposed three problems. A square skirt joined the tree to the ground, flower silhouettes followed the texel grid and the brick wall lost its joints at close range. Mesh Displacement now defaults on. Nearby native logs have curved cross sections, actual bark displacement and a widening foot over dirt and grass. The roots on the ground and fringe on the bark are shading. Bricks share a staggered joint pattern across blocks with separate clay, stone, cracked, mossy and deepslate finishes. Eligible exposed edges on other full blocks use material-specific normal bevels. Fourteen flower variants use curved surfaces intersected on the original plant planes.
+
+## What changed during review
+
+In [the first trial](../out/play-140/frames/roots.png), rounding exposed an opening beneath stripped oak. The volume could not distinguish a buried support from air. The caster now records which end faces exist and leaves a covered joint square unless the root mesh spans it. In the 1,600 × 900 capture, count pixels with B ≥ R + 16 and B ≥ G + 7 in columns 1060–1449 and rows 550–689 of **Bark and roots**. The count fell from 1,428 in trial 140 to zero in [the final capture](../out/play-144/frames/roots.png). The upper stripped join retained a 0.90% local brightness excess using the Preview 26 five-row method restricted to columns 1254–1509, against 1.36% in run 142.
+
+The first flower trial had a hollow allium and square foliage. The inner umbel now fills the center. Two crossed planes share the stem and leaf shapes. The [tulips](../out/play-144/frames/tulips.png) show the spread of the basal leaves from above. Look for the lily's hanging bells, the orchid's side sprays, the torchflower spike and the dark rose in Flower shapes. The nearby square smoke particles are the game's wither rose effect.
+
+## In-game measurements
+
+[Preview 26](../out/play-142/results.json) and [Preview 27](../out/play-144/results.json) used the same isolated 1.21.11 driver, fixed meter, Daylight film, 16 × 16 grid and eight chunks. Both used mesh displacement, enabled explicitly in the baseline. The meadow counter recorded 280,353 and 296,837 tessellation evaluations respectively. Each timing covers 96 stationary frames at 2,560 × 1,440 on the RTX 3070. Captures are 1,600 × 900. The linked viewer passed all 23 navigation, image, zoom and split checks.
+
+| Scene | Preview 26 median | Preview 27 median | Preview 27 p95 | Preview 27 p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Wildflowers | 8.576 ms | 10.971 ms | 12.802 ms | 13.882 ms |
+| Vault | 6.979 ms | 7.439 ms | 9.712 ms | 10.675 ms |
+| Caldera | 5.336 ms | 5.096 ms | 6.981 ms | 7.295 ms |
+
+The [earlier run](../out/play-143/results.json) recorded medians of 11.182, 8.438 and 5.583 ms respectively. This pair measures the overall change in these scenes. It does not isolate the cost of one material, compare against the old parallax default or predict performance in a dense forest. The camera study does not test movement through the distance transition.
+
+## Validation and limits
+
+The 237-file ZIP has SHA-256 `628858cbf388eea163a3f54b735352c550c32c18dcdaa602aed93ed6899f6750`. A clean build from the Git index reproduced the exact bytes. Its only difference from the archive in run 143 is one removed blank line at the end of `flowers.glsl`. The [archive checks](../out/pack27c.log) passed all 12 cases. All [236 regression tests](../out/full27final.log) and the individual GPU checks passed. They include mixed stripped and unstripped joints, end caps, hidden supports, the root fade, oblique views across all five masonry materials, flower coverage and matching shadow silhouettes. The [paired atmosphere study](../out/bench27final.log) found no display RGB differences in its isolated scene.
+
+The [Iris matrix](../out/matrix27c.log) parsed 60 configurations of the run 143 archive. The NVIDIA driver linked all default programs, the enabled tessellated solid pass throughout the matrix and the selected terrain and shadow variants across five tiers and feature controls. This covered 183 program instances and 153 unique links. A [separate default Distant Horizons case](../out/matrix27c-basic.log) linked 52 programs. These are offscreen checks. The in-game route used the native renderer. Local captures and logs under `out/` stay outside Git.
+
+Native log shaping and the flower profiles require LabPBR Materials off. Existing overrides take priority. Mesh displacement requires optional Iris tessellation and does not alter collision or the log shadow caster. Narrow joints can lose geometric depth at mesh boundaries. The flower planes still supply depth, so extreme angles can clip parts of a blossom. Each plant returns to its sprite at 10.8–12 blocks. Tall and unmapped flowers keep their original shapes.
+
+**Next experiment.** Walk around a double trunk and a flower bed at sub-block height, then rise to an overhead view. Compare a bare post, a hidden support, a hanging log and the same scene with LabPBR enabled. Repeat through a 15-block approach with fixed light and measure transient gaps, contact shadows and the flower transition.
+
+---
 # Halcyon Native Preview 26
 
 [Inspect the join](../out/Woodgrain.html) · [Fixed frame](../out/play-138/frames/roots.png) · [Preview 25 frame](../out/play-136/frames/roots.png) · [Tested ZIP](../out/previous/preview26.zip)

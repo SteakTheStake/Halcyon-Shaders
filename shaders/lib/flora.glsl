@@ -51,7 +51,7 @@ vec3 hnPlantOffset(int kind,vec3 relative,vec3 local,vec3 camera,float time,floa
         // Higher leaves trail the stem. Weight toward the free end and
         // shorten the vertical projection as the stem leans.
         float lengthScale=tall ? 2.0 : 1.0;
-        float reach=tall ? 0.206 : (kind==120 ? 0.083 : 0.131);
+        float reach=tall ? 0.206 : ((kind==120 || hnFlower(kind)) ? 0.083 : 0.131);
         float bend=sin(flex+1.8*gust-0.85*h);
         vec2 drift=wind*(0.64+0.44*bend+0.14*flutter*h)
                   +side*(0.27*cos(flex-0.85*h)+0.18*flutter*h);
@@ -148,7 +148,7 @@ void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,flo
                 // first. A flower's non-green tissue keeps its own markings
                 // and a shallow cup, independent of the stem's parallel ribs.
                 float fiber=sin(19.0*u+blade*6.28+h*3.1)*fine*width;
-                float tissue=(kind==120 || tall) ? green : 1.0;
+                float tissue=(kind==120 || hnFlower(kind) || tall) ? green : 1.0;
                 float groove=smoothstep(0.34,0.5,abs(u))*detail;
                 float filament=sin(35.0*u+1.2*fiber+7.8*blade);
                 float silk=smoothstep(0.58,1.0,filament)*fine*width;
@@ -183,7 +183,7 @@ void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,flo
             ao*=mix(0.79,1.0,smoothstep(0.0,0.64,h));
             base*=mix(0.89,1.0,tip);
             n=normalize(n+vec3(0.0,0.16+0.21*tip,0.0));
-            transmission+=mix(0.052,kind==120 ? 0.22 : 0.165,tip)*(1.0-0.5*rib*green);
+            transmission+=mix(0.052,(kind==120 || hnFlower(kind)) ? 0.22 : 0.165,tip)*(1.0-0.5*rib*green);
         }
 
         // Redistribute a fraction of excess green into the red and blue

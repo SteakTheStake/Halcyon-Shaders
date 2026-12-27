@@ -1016,6 +1016,22 @@ public final class NativeScene implements FabricClientGameTest {
             server.runCommand("setblock "+x+" "+y+" 6 "+panel[i]);
         }
         landFrame(ctx,server,"samples",50,31.65,64.99,9.55,-180,2);
+        landFrame(ctx,server,"collar",30,31.47,63.78,0.08,-149,5);
+        server.runCommand("fill 34 64 3 42 64 9 grass_block");
+        String[] flowers={"poppy","oxeye_daisy","cornflower","dandelion","allium",
+                          "red_tulip","orange_tulip","pink_tulip","white_tulip","azure_bluet"};
+        for(int i=0;i<flowers.length;i++)
+            server.runCommand("setblock "+(35+i%5)+" 65 "+(7-i/5*2)+" "+flowers[i]);
+        landFrame(ctx,server,"petals",36,37.3,64.53,9.55,179,15);
+        landFrame(ctx,server,"tulips",28,37.35,65.52,6.93,179,47);
+        String[] clusters={"blue_orchid","lily_of_the_valley","torchflower","wither_rose"};
+        for(int i=0;i<clusters.length;i++)
+            server.runCommand("setblock "+(36+i)+" 65 7 "+clusters[i]);
+        landFrame(ctx,server,"clusters",32,37.96,64.56,9.53,179,14);
+        String[] masonry={"stone_bricks","mossy_stone_bricks","cracked_stone_bricks","bricks","deepslate_bricks"};
+        for(int i=0;i<masonry.length;i++)
+            server.runCommand("fill "+(35+i)+" 65 6 "+(35+i)+" 68 6 "+masonry[i]);
+        landFrame(ctx,server,"masonry",32,38.52,65.21,9.26,155,3);
 
         // Side-lit gallery. Narrow stone piers separate three panes from one
         // another. The unbroken west wall below them provides a shadow control.

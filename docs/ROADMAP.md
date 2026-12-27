@@ -4,6 +4,17 @@
 
 ## Material realism
 
+### Preview 27
+
+Use the [matched camera views](../out/Grain.html) and [material guide](LAND.md) together. Both sides of the comparison use mesh displacement.
+
+- [x] Match rounded rims across log faces, caps, stack joints and all three axes. Preserve the square contact at hidden foundations. Displace bark independently of stripped fibres.
+- [x] Fan the base into separate buttresses, match their tips to root traces on dirt and turf, and break up the grass contact with individual blades.
+- [x] Build five brick profiles with recessed joints and use material-dependent normal bevels at other exposed full-block edges.
+- [x] Give 14 single-block flowers separate shapes on the visible and shadow passes, including four tulip colors and four clustered or layered blooms.
+- [ ] Move from a low side view to directly overhead. Compare the depth and clipping of flower heads against the crossed planes. Check scale, stems and leaf attachment in wind. Extend the botanical treatment to peonies, lilacs, rose bushes, sunflowers and ground cover after testing paired upper and lower blocks.
+- [ ] Test a double-width trunk, mixed wood and slab neighbors, buried posts, fences and stairs at sunset. Compare the displaced silhouette against the original shadow caster and check the transition across 7.5–15 blocks. Verify material relief and light leaks with modded and mixed-resolution atlases.
+
 ### Preview 26
 
 - [x] Remove the bright horizontal weathering stripe across stacked logs. Use [Bark and roots](../out/Woodgrain.html) and select **Stripped join**. Test the width of the bright band as well as the sharp discontinuities measured in Preview 25.

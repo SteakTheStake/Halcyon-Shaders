@@ -1,6 +1,7 @@
 // Terrain and shadow use the same contour in the moving sprite's UV space.
 // Exclude crops, seagrass and material IDs without a known cutout layout.
 vec4 hnBotanical(int id,vec2 uv,vec2 center,vec2 halfTile,vec3 relative,vec4 original) {
+    if(id>=170 && id<=183) id=120;
     if(!(id==105 || (id>=117 && id<=120) || (id>=130 && id<=132))) return original;
     float d2=dot(relative,relative);
     if(d2>=144.0) return original;

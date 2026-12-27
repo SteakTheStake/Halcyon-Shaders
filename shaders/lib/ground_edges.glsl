@@ -33,18 +33,84 @@ bool hnGroundedLog(ivec3 logCell,int bed) {
     return count>=2;
 }
 
+// Seed each trunk once in world cells. Integer arithmetic keeps the mesh
+// and its growth on the ground in phase across shader stages and chunks.
+float hnRootSeed(ivec3 cell) {
+    uvec2 q=uvec2(ivec2(floor(cameraPosition.xz))+cell.xz-hnSoilOrigin.xz);
+    uint bits=q.x*1597334677u+q.y*3812015801u;
+    bits=(bits^(bits>>16u))*2246822519u;
+    return float(bits&65535u)/65536.0;
+}
+
+// Each of seven sectors can grow one reinforced rib. Shift the phase before
+// partitioning so that the lobes are never lined up with the block axes.
+// x is distance from the rib, y its vigor, z its strength at this angle.
+vec3 hnRootLobe(vec2 dir,float seed) {
+    float angle=atan(dir.y,dir.x);
+    float turn=angle*1.11408460+seed*7.0+0.20*sin(2.0*angle+seed*15.0);
+    float sector=mod(floor(turn),7.0);
+    float vigor=fract(seed*13.31+sector*(0.406+seed*0.147));
+    float offset=fract(turn)-0.5+0.21*(vigor-0.5);
+    float ridge=1.0-smoothstep(0.0,0.26+0.094*vigor,abs(offset));
+    return vec3(offset,vigor,ridge*ridge);
+}
+
+// Radius of the rounded section at the foot of the tree. The underlying
+// soil top may be culled by the game, so cover the full square at grade.
+float hnRootRadius(vec2 dir,vec3 lobe,float seed) {
+    float major=max(abs(dir.x),abs(dir.y));
+    float variation=0.024*dot(dir,vec2(cos(6.283*seed),sin(6.283*seed)));
+    float rib=(0.103+0.131*lobe.y)*lobe.z;
+    return max(0.5/major+0.042,0.627+variation+rib);
+}
+
 #ifdef HN_GROUND_VERTEX
+float hnRootFreedom(ivec3 cell,vec2 p) {
+    // Constrain the whole rim of a shared face. Independent seeds on
+    // neighboring logs must never pull a common vertex apart.
+    ivec3 dx=ivec3(int(sign(p.x)),0,0),dz=ivec3(0,0,int(sign(p.y)));
+    vec2 pin=smoothstep(vec2(0.29),vec2(0.495),abs(p));
+    float freedom=1.0;
+    if(pin.x>0.0 && hnUprightBark(hnSoilID(cell+dx))) freedom*=1.0-pin.x;
+    if(pin.y>0.0 && hnUprightBark(hnSoilID(cell+dz))) freedom*=1.0-pin.y;
+    if(pin.x*pin.y>0.0 && hnUprightBark(hnSoilID(cell+dx+dz))) freedom*=1.0-pin.x*pin.y;
+    return freedom;
+}
+
+// Add after the tessellated rounded box. toCenter is measured on the
+// original square face, identical at duplicate triangle and block vertices.
+vec3 hnRootOffset(vec3 relative,vec3 toCenter) {
+    float h=clamp(0.5-toCenter.y,0.0,1.0);
+    if(h>=0.997 || dot(toCenter.xz,toCenter.xz)<0.00001) return vec3(0.0);
+    ivec3 cell=ivec3(floor(relative+fract(cameraPosition)+toCenter))+hnSoilOrigin;
+    float fade=hnSoilFade(cell,relative);
+    if(fade<=0.0 || !hnGroundedLog(cell,hnSoilID(cell-hnSoilUp))) return vec3(0.0);
+    float freedom=hnRootFreedom(cell,-toCenter.xz);
+    if(freedom<=0.0) return vec3(0.0);
+    vec2 dir=normalize(-toCenter.xz);
+    float seed=hnRootSeed(cell);
+    vec3 lobe=hnRootLobe(dir,seed);
+    float major=max(abs(dir.x),abs(dir.y));
+    float projection=0.20*(abs(dir.x)+abs(dir.y));
+    float section=major>0.928477 ? 0.5/major : projection+sqrt(projection*projection+0.01);
+    float extent=hnRootRadius(dir,lobe,seed)-section;
+    // Hold the flared rim nearly vertical through the ground intersection.
+    // The roots die out with zero slope at the first unmodified log.
+    float taper=(1.0-smoothstep(0.035,0.997,h))/(1.0+max(h-0.025,0.0)*(3.9-1.7*lobe.z));
+    vec2 outwards=dir*extent*taper;
+    return vec3(outwards.x,-0.038*(1.0-smoothstep(0.0,0.27,h)),outwards.y)*freedom*fade;
+}
+
+// Four-corner fallback when the terrain mesh is not subdivided.
 vec3 hnRootFlare(vec3 relative,vec3 toCenter) {
     if(toCenter.y<0.48) return vec3(0.0);
     ivec3 cell=ivec3(floor(relative+fract(cameraPosition)+toCenter))+hnSoilOrigin;
     float fade=hnSoilFade(cell,relative);
     if(fade<=0.0 || !hnGroundedLog(cell,hnSoilID(cell-hnSoilUp))) return vec3(0.0);
-    // Every copy of a bottom corner moves identically, including end grain.
-    // Pin shared edges within multi-block trunks so adjacent quads stay joined.
     vec2 dir=-sign(toCenter.xz);
-    if(hnUprightBark(hnSoilID(cell+ivec3(int(dir.x),0,0)))) dir.x=0.0;
-    if(hnUprightBark(hnSoilID(cell+ivec3(0,0,int(dir.y))))) dir.y=0.0;
-    return vec3(0.15*dir.x,-0.034,0.15*dir.y)*fade;
+    float seed=hnRootSeed(cell);
+    float amount=0.09+0.077*hnRootLobe(normalize(dir),seed).y;
+    return vec3(amount*dir.x,-0.034,amount*dir.y)*hnRootFreedom(cell,-toCenter.xz)*fade;
 }
 #else
 vec3 hnTurfColor(uint bits) {
@@ -53,6 +119,107 @@ vec3 hnTurfColor(uint bits) {
     // Match the grey tile and the olive bias applied by hnSurfaceDetail.
     vec3 turf=max(hnLinear(rgb)*vec3(0.43,0.255,0.31),vec3(0.025,0.032,0.016));
     return mix(turf,vec3(hnLuma(turf)),0.11);
+}
+
+// Project little groups of standing grass onto the low bark. Derive the
+// trunk cell from undeformed local coordinates, even for overhanging ribs.
+void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout vec3 base,inout vec3 n) {
+#if HN_LABPBR == 0
+    if(!hnUprightBark(id) || abs(face.y)>0.7 || localPos.y>0.28 || pixel>0.035) return;
+    vec3 point=relative+fract(cameraPosition);
+    ivec3 cell=ivec3(floor(point-localPos+0.5))+hnSoilOrigin;
+    float fade=hnSoilFade(cell,relative)*(1.0-smoothstep(0.010,0.035,pixel));
+    if(fade<=0.0 || !hnGroundedLog(cell,hnSoilID(cell-hnSoilUp))) return;
+    vec2 p=point.xz-vec2(cell.xz-hnSoilOrigin.xz)-0.5;
+    float h=point.y-float(cell.y-hnSoilOrigin.y);
+    if(h>0.25 || dot(p,p)<0.05) return;
+    vec2 dir=normalize(p);
+    vec2 axis=abs(dir.x)>abs(dir.y) ? vec2(sign(dir.x),0.0) : vec2(0.0,sign(dir.y));
+    ivec3 nearCell=cell+ivec3(int(axis.x),-1,int(axis.y));
+    uint bits=texelFetch(hnSoilMap,nearCell,0).r;
+    float seed=hnRootSeed(cell);
+    vec3 lobe=hnRootLobe(dir,seed);
+    float turn=atan(dir.y,dir.x)*0.159154943+seed;
+    float moss=hnNoise(dir*10.0+vec2(13.0*h,seed*17.0));
+    float grit=hnNoise(dir*57.0+vec2(43.0*h,seed*33.0));
+    float damp=1.0-smoothstep(0.006,0.083+0.14*moss,h);
+    base*=1.0-fade*damp*(0.59-0.13*lobe.z);
+    if(int(bits>>24u)!=135) return;
+    vec3 turf=hnTurfColor(bits);
+    float skirt=0.012+0.063*moss*moss+0.025*(grit-0.5);
+    float aa=max(0.001,0.87*pixel);
+    base=mix(base,turf*(0.32+0.66*grit),fade*(1.0-smoothstep(skirt-aa,skirt+aa,h)));
+    for(int j=0;j<2;++j) {
+        float count=j==0 ? 107.0 : 163.0;
+        float s=count*(turn+h*(0.15*(moss-0.5)+(j==0 ? -0.056 : 0.084)));
+        float slot=mod(floor(s),count);
+        float luck=hnHash(vec2(slot,19.7*seed+count));
+        float lengthBlade=0.033+moss*(0.034+0.15*luck);
+        float t=clamp(h/lengthBlade,0.0,1.0);
+        float side=(fract(s)-0.5+0.34*(luck-0.5))*4.15/count;
+        float wide=(0.0037+0.0038*luck)*(1.0-t*t);
+        float blade=fade*(1.0-smoothstep(0.77,1.0,t))*smoothstep(0.18,0.72,moss+0.25*luck);
+        base*=1.0-0.54*blade*(1.0-smoothstep(0.0,wide+0.007+aa,abs(side-0.005)));
+        blade*=1.0-smoothstep(wide-aa,wide+aa,abs(side));
+        base=mix(base,turf*(0.40+0.54*t+0.43*luck),blade);
+        n.xz+=blade*vec2(-dir.y,dir.x)*clamp(27.0*side,-0.18,0.18);
+    }
+    n=normalize(n);
+#endif
+}
+
+// Search the nine cells above the soil including diagonals. Shade the
+// closest trunk once, using its actual center across soil block boundaries.
+void hnRootSoil(ivec3 cell,vec2 p,vec2 world,float aa,float fade,inout vec3 base,inout vec3 n) {
+    vec2 fromLog=vec2(0.0);
+    ivec3 tree=cell;
+    float closest=1.47*1.47;
+    for(int i=0;i<9;++i) {
+        ivec3 offset=ivec3(i%3-1,1,i/3-1);
+        vec2 q=p-vec2(offset.xz);
+        float d2=dot(q,q);
+        if(d2>=closest || d2<0.16) continue;
+        ivec3 testCell=cell+offset;
+        if(!hnUprightBark(hnSoilID(testCell))) continue;
+        if(!hnGroundedLog(testCell,hnSoilID(testCell-hnSoilUp))) continue;
+        closest=d2;
+        tree=testCell;
+        fromLog=q;
+    }
+    if(tree.y==cell.y) return;
+    float radius=sqrt(closest);
+    vec2 dir=fromLog/radius;
+    vec2 tangent=vec2(-dir.y,dir.x);
+    float seed=hnRootSeed(tree);
+    vec3 lobe=hnRootLobe(dir,seed);
+    float foot=hnRootRadius(dir,lobe,seed);
+    float chip=hnNoise(world*11.5);
+    float thatch=hnNoise(mat2(0.6,0.8,-0.8,0.6)*world*48.5);
+    float reach=radius-foot+0.092*(chip-0.5)+0.057*(thatch-0.5);
+    float collar=fade*(1.0-smoothstep(-0.046,0.23,reach));
+    vec3 loam=mix(base*0.50,vec3(0.074,0.039,0.019)*(0.25+1.31*thatch),0.73);
+    base=mix(base,loam,collar);
+    float t=clamp((radius-0.645)/(0.48+0.33*lobe.y),0.0,1.0);
+    float twist=hnNoise(vec2(radius*6.7,seed*57.4+lobe.y*5.0))-0.5;
+    float q=lobe.x*radius*0.91+(0.07+0.13*t)*twist+0.040*(chip-0.5)+0.012*(thatch-0.5);
+    float width=(0.077+0.073*lobe.y)*(1.0-t)*(1.0-t)+0.008;
+    float fork=q+(lobe.y<0.53 ? -1.0 : 1.0)*(0.27+0.22*seed)*max(0.0,t-0.29-0.19*lobe.y);
+    float edge=min(abs(q)-width,abs(fork)-width*0.41);
+    float bank=fade*(1.0-smoothstep(0.71,1.0,t))*(1.0-smoothstep(0.275,0.39,abs(lobe.x)));
+    float root=bank*(1.0-smoothstep(-aa,aa,edge))*
+               (1.0-smoothstep(0.61,0.94,thatch+0.32*t-0.25*chip));
+    base*=1.0-0.50*bank*(1.0-smoothstep(-aa,0.025+aa,edge));
+    if(root>0.0) {
+        float lateral=abs(fork)<abs(q) ? fork : q;
+        float flute=hnNoise(vec2(lateral*143.0,radius*13.0+seed));
+        float grain=hnNoise(vec2(lateral*95.0+2.1*flute,radius*71.0));
+        float crown=1.0-smoothstep(0.0,width,abs(lateral));
+        float rib=0.41+0.49*crown+0.73*(flute-0.5)+0.24*thatch+0.53*(grain-0.5);
+        base=mix(base,vec3(0.093,0.052,0.027)*max(0.09,rib),root);
+        n.xz+=root*tangent*(0.46*clamp(lateral/width,-1.0,1.0)+0.23*(flute-0.5));
+    }
+    base*=1.0-0.58*fade*(1.0-smoothstep(-0.056,0.12,reach));
+    n.xz+=0.11*dir*collar;
 }
 
 void hnGroundEdges(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,inout vec3 n) {
@@ -70,63 +237,22 @@ void hnGroundEdges(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,in
     vec2 world=mod(mod(floor(cameraPosition.xz),1024.0)+floor(local.xz)+256.0,1024.0);
     world=256.0-abs(world+fract(local.xz)-512.0);
     float aa=clamp(pixel*0.65,0.001,0.026);
-    // The far two sides only matter for long roots. Don't pay for the extra
-    // neighbor lookup on stone, sand or terrain beyond the root footprint.
-    for(int k=0;k<4;++k) {
-        if(k>=2 && !hnRootBed(id)) break;
-        vec2 axis=k%2==0 ? vec2(1,0) : vec2(0,1);
+    #if HN_LABPBR == 0
+        if(hnRootBed(id)) hnRootSoil(cell,p,world,aa,fade,base,n);
+    #endif
+    if(id==136) { n=normalize(n); return; }
+    for(int k=0;k<2;++k) {
+        vec2 axis=k==0 ? vec2(1,0) : vec2(0,1);
         vec2 tangent=axis.yx;
         float across=dot(axis,p);
-        axis*=(across<0.0 ? -1.0 : 1.0)*(k<2 ? 1.0 : -1.0);
-        float d=0.5-dot(axis,p);
-        if(d>=0.73 || (!hnRootBed(id) && d>=0.31)) continue;
+        axis*=across<0.0 ? -1.0 : 1.0;
+        float d=0.5-abs(across);
+        if(d>=0.31) continue;
         ivec3 next=cell+ivec3(int(axis.x),0,int(axis.y));
-        int above=hnSoilID(next+hnSoilUp);
-        if(d>=0.31 && !hnUprightBark(above)) continue;
         uint bits=texelFetch(hnSoilMap,next,0).r;
         int neighbor=int(bits>>24u);
         if(!hnRootBed(id) && neighbor!=135) continue;
-        float along=dot(tangent,p);
-        #if HN_LABPBR == 0
-        if(hnRootBed(id) && hnUprightBark(above) && hnGroundedLog(next+hnSoilUp,neighbor)) {
-            // Two irregular buttresses per face. Bend in the direction of
-            // growth, then occasionally split a thin strand off the flank.
-            vec2 trunk=mod(mod(floor(cameraPosition.xz),1024.0)+vec2(next.xz-hnSoilOrigin.xz),1024.0);
-            float seed=hnHash(trunk+13.6*axis);
-            float furrow=hnNoise(world*9.7);
-            float thatch=hnNoise(mat2(0.6,0.8,-0.8,0.6)*world*48.5);
-            float reach=d+0.116*(furrow-0.5)+0.065*(thatch-0.5);
-            float collar=1.0-smoothstep(0.11,0.39,reach);
-            float mask=fade*(1.0-smoothstep(0.38,0.50,abs(along)));
-            vec3 loam=mix(base*0.53,vec3(0.058,0.032,0.015)*(0.40+1.16*thatch),0.63);
-            base=mix(base,loam,mask*collar);
-            for(int r=0;r<2;++r) {
-                float side=r==0 ? -1.0 : 1.0;
-                float luck=hnHash(trunk+axis*7.5+side*2.4);
-                float span=0.42+0.28*luck;
-                float t=clamp((d-0.09)/(span-0.09),0.0,1.0);
-                float twist=hnNoise(vec2(5.8*d+luck,seed*63.0+side*2.8))-0.5;
-                float q=along-side*(0.064+0.156*luck+d*(0.34*seed-0.06));
-                q+=0.135*twist+0.032*(furrow-0.5)+0.009*(thatch-0.5);
-                float width=(0.054+0.045*seed)*(1.0-t)*(1.0-t)+0.009;
-                float fork=q+side*0.39*max(0.0,d-0.30-0.09*seed);
-                float edge=min(abs(q)-width,abs(fork)-width*0.38);
-                float bank=mask*(1.0-smoothstep(0.72,1.0,t));
-                float root=bank*(1.0-smoothstep(-aa,aa,edge));
-                root*=1.0-smoothstep(0.55,0.92,thatch+0.31*t-0.24*furrow);
-                float flute=hnNoise(vec2(q*183.0,d*16.0+seed));
-                float grain=hnNoise(vec2(q*95.0+2.1*flute,d*71.0));
-                float crown=1.0-smoothstep(0.0,width,abs(q));
-                float rib=0.41+0.49*crown+0.73*(flute-0.5)+0.24*thatch+0.53*(grain-0.5);
-                base*=1.0-0.49*bank*(1.0-smoothstep(-aa,0.026+aa,edge));
-                base=mix(base,vec3(0.093,0.052,0.027)*max(0.09,rib),root);
-                n.xz+=root*tangent*(0.46*clamp(q/width,-1.0,1.0)+0.23*(flute-0.5));
-            }
-            base*=1.0-0.66*mask*(1.0-smoothstep(0.12,0.245,reach));
-            n.xz+=0.11*axis*mask*collar;
-            continue;
-        }
-        #endif
+        int above=hnSoilID(next+hnSoilUp);
         if(above==0 && ((id==135 && hnBeach(neighbor)) || (hnBeach(id) && neighbor==135))) {
             // Both sides share a signed distance and pigments. Restore the
             // original grain outside the narrow strip where they overlap.

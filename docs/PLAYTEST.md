@@ -258,6 +258,17 @@ python -B tools/ocean_reel.py 76
 ```
 ## Land and light
 
+The Preview 27 route includes 23 poses. Rerun the baseline with the current driver. For a comparison against Preview 26, explicitly enable Mesh Displacement there to match the new default. Use fresh run numbers and leave both frame directories beside the linked HTML.
+
+```powershell
+python -B tools/playtest.py 421 --land-study --land-detail --land-option HN_DEPTH_MODE=2 --archive out/previous/preview26.zip
+python -B tools/playtest.py 422 --land-study --archive out/Halcyon-Native.zip
+python -B tools/land_review.py 421 422 --name Grain --linked
+```
+
+Compare both trunk feet for sky leaks and the shaded log join for bright stripes. Follow the grass fringe into the soil and check the wall at an oblique angle. Inspect each flower at the stem, leaf attachment and crown. In Flower shapes the four featured species replace the four rightmost plants in the front row. For an optional same-build parallax comparison, run the new ZIP again with `--land-detail --land-option HN_DEPTH_MODE=1` and provide that run number to `land_review.py` with `--detail`. Near-ground checks include `log_geometry_checks.py`, `masonry_checks.py`, `edge_finish_checks.py`, `flower_checks.py` and `cluster_checks.py`.
+
+
 For Preview 25, use four fresh run numbers. Use the same camera driver in all four. The first pair compares the same 18 views across releases. The controls change only depth mode or the local indirect sample count. The land route uses `--land-option HN_INDIRECT_SAMPLES=0` for the equivalent of the general route's `--indirect 0`. This turns off both local diffuse return and the occlusion estimated in that pass.
 
 ```powershell

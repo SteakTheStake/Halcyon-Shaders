@@ -64,7 +64,16 @@ class PackTests(unittest.TestCase):
             self.assertIn('shaders/world0/gbuffers_terrain_solid.'+suffix,self.files)
         for suffix in ('tes','tcs'):
             self.assertNotIn('shaders/world0/gbuffers_terrain.'+suffix,self.files)
-        self.assertIn('receiverPos-=meshOffset*geometryNormal',self.files['shaders/program/scene.frag.glsl'].decode())
+        self.assertIn('receiverPos-=meshOffset;',self.files['shaders/program/scene.frag.glsl'].decode())
+
+    def test_brick_and_flower_routes(self):
+        props = properties(self.files, "shaders/block.properties")
+        kinds = ("stone_bricks mossy_stone_bricks cracked_stone_bricks bricks deepslate_bricks "
+                 "poppy dandelion cornflower oxeye_daisy red_tulip orange_tulip white_tulip "
+                 "pink_tulip allium azure_bluet blue_orchid lily_of_the_valley torchflower wither_rose")
+        for code, kind in enumerate(kinds.split(), start=165):
+            owners = [key for key, blocks in props.items() if "minecraft:"+kind in blocks.split()]
+            self.assertEqual(owners, [f"block.{code}"], kind)
 
     def test_foundry_texture(self):
         name="shaders/textures/foundry.bin"

@@ -60,7 +60,7 @@ out vec3 casterTint;
             // sentinel distinguishes known foundations from unmeshed soil.
             if (!liquid) {
                 bool selected=id==110 || id==111 || id==156 || id==135 ||
-                              id==136 || id==115 || id==140;
+                              id==136 || hnTimberBlock(id);
                 if (selected || renderStage==MC_RENDER_STAGE_TERRAIN_SOLID) {
                     uint soil=uint(selected ? id : 1)<<24u;
                     if(id==135 && max(gl_Color.r,gl_Color.g)-gl_Color.b>0.045) {
@@ -68,6 +68,15 @@ out vec3 casterTint;
                         soil|=(rgb.g<<16u)|(rgb.r<<8u)|rgb.b;
                     }
                     imageAtomicMax(hnSoil,cell,soil);
+                    #if HN_DEPTH_MODE == 2 && HN_LABPBR == 0
+                        // A completely buried foundation emits no vertices.
+                        // Timber has no tint, so its low bits can mark which
+                        // end caps were actually submitted by the mesher.
+                        if(hnTimberBlock(id)) {
+                            float cap=dot(gl_Normal,hnTrunkAxis(id));
+                            if(abs(cap)>0.99) imageAtomicOr(hnSoil,cell,cap<0.0 ? 1u : 2u);
+                        }
+                    #endif
                 }
             }
         #endif

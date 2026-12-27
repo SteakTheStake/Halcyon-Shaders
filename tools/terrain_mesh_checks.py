@@ -54,7 +54,7 @@ void main() {
 
 FRAGMENT = HEADER + VARYINGS.replace("out ", "in ") + """
 #ifdef TEST_MESH
-in float meshOffset;
+in vec3 meshOffset;
 uniform float planeZ;
 #endif
 layout(location=0) out vec4 positionData;
@@ -68,7 +68,7 @@ void main() {
                          length(plantLocal-vec3(atlas,1.0)),
                          length(faceNormal-vec3(0,0,1)));
     #ifdef TEST_MESH
-        attributeErrors.w+=abs((relativePos-meshOffset*faceNormal).z-planeZ);
+        attributeErrors.w+=abs((relativePos-meshOffset).z-planeZ);
     #endif
 }
 """
@@ -103,6 +103,8 @@ class MeshChecks(unittest.TestCase):
         source[:, :, 3] = 255
         cls.sprite = ctx.texture((16, 16), 4, source.tobytes())
         cls.sprite.filter = gl.NEAREST, gl.NEAREST
+        cls.soil = ctx.texture3d((64, 32, 64), 1, bytes(64*32*64*4), dtype='u4')
+        cls.addClassCleanup(cls.soil.release)
         cls.foundry = foundry_texture(ctx)
         cls.addClassCleanup(cls.sprite.release)
         cls.addClassCleanup(cls.foundry.release)
@@ -125,11 +127,12 @@ class MeshChecks(unittest.TestCase):
         pg["gbufferModelView"].write(np.eye(4, dtype="f4").tobytes())
         pg["blockID"].value = kind
         pg["planeZ"].value = z
-        for key, value in {"cameraPosition": (0., 0., 0.), "gtexture": 0, "hnFoundry": 1}.items():
+        for key, value in {"cameraPosition": (0., 0., 0.), "gtexture": 0, "hnFoundry": 1, "hnSoilMap": 2}.items():
             if key in pg:
                 pg[key].value = value
         self.sprite.use(0)
         self.foundry.use(1)
+        self.soil.use(2)
         self.fb.use()
         self.fb.clear(0., 0., 0., 0.)
         vao.render(mode=gl.PATCHES, vertices=12)
@@ -154,6 +157,13 @@ class MeshChecks(unittest.TestCase):
         for half in np.split(pos, 2, axis=1):
             self.assertGreater(np.ptp(half[:, :, 2]), 1.e-4)
             self.assertGreater(np.ptp(half[:, :, 3]), 5.e-5)
+
+    def test_masonry_joints_in_oblique_views(self):
+        for material in range(165, 170):
+            for slope in (-1.75, 1.75):
+                with self.subTest(material=material, slope=slope):
+                    pos, _ = self.draw(kind=material, shear=slope)
+                    self.assertGreater(np.ptp(pos[:, 32:-32, 2]), 0.004)
 
     def test_displacement_fades_before_cutoff(self):
         # This face samples world XY at every distance. The same stone is

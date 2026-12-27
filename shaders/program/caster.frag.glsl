@@ -8,7 +8,10 @@ in vec2 atlas;
     #define HN_BOTANICAL_CASTER
     flat in vec4 plantTile;
     in vec3 plantRelative;
+    uniform vec3 cameraPosition;
+    uniform mat4 shadowModelViewInverse;
     #include "/lib/botanical.glsl"
+    #include "/lib/flowers.glsl"
 #endif
 #if HN_LIGHT_GLASS == 1 || defined HN_BOTANICAL_CASTER
     flat in int casterMaterial;
@@ -23,6 +26,11 @@ void main() {
     vec4 sampleColor=texture(gtexture,atlas);
     #ifdef HN_BOTANICAL_CASTER
         sampleColor=hnBotanical(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,sampleColor);
+        if(hnFlower(casterMaterial)) {
+            vec3 flowerNormal=vec3(0);
+            sampleColor=hnFlowerHead(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,
+                                     normalize(shadowModelViewInverse[2].xyz),sampleColor,flowerNormal);
+        }
     #endif
     #if HN_LIGHT_GLASS == 1
         bool pane=renderStage==MC_RENDER_STAGE_TERRAIN_TRANSLUCENT && casterMaterial==116;

@@ -10,6 +10,11 @@ from review import capture, load_run, preview_name, study_options
 
 
 SCENES = {
+    "collar": ("Root collar", "View the trunk at ground level and trace the roots through the grass."),
+    "petals": ("Wildflower bed", "Inspect petal spacing, overlapping heads and centers at a low angle."),
+    "tulips": ("Tulips from above", "Compare the four cups and the smaller bluet at the edge of the bed."),
+    "clusters": ("Flower shapes", "Compare the orchid, lily bells, torchflower and wither rose against the same background."),
+    "masonry": ("Masonry", "Follow the mortar joints from stone into mossy, cracked, fired clay and deepslate brick."),
     "samples": ("Material study", "Look across each row for the change from polished stone to ore, ribbed bark to wool, and gravel to concrete."),
     "quarry": ("Spruce and stone", "Trace the bark on the posts and the end grain of the fallen log. Compare sand in sun and shade."),
     "ledge": ("Snow shelf", "Look for the edge of each snow layer against the rock. Check the grain on the vertical and horizontal faces."),
@@ -33,6 +38,18 @@ SCENES = {
 
 # Centers are in original capture pixels, followed by the shared magnification.
 DETAILS = {
+    "collar": [("Buttress", 852, 498, 2.4), ("Grass blades", 705, 540, 4),
+               ("Side root", 464, 542, 3.6), ("Poppy", 1261, 368, 3.5)],
+    "petals": [("Poppy", 342, 456, 4), ("Daisy", 664, 482, 4),
+               ("Cornflower", 820, 452, 4), ("Dandelion", 1134, 528, 4),
+               ("Allium", 1440, 445, 4)],
+    "tulips": [("Red and orange", 362, 488, 2.8), ("Pink and white", 982, 468, 2.8),
+               ("Bluet", 1360, 460, 4)],
+    "clusters": [("Orchid", 474, 508, 3.8), ("Lily", 648, 509, 3.8),
+                 ("Torchflower", 962, 504, 3.0), ("Wither rose", 1260, 510, 3.5)],
+    "masonry": [("Stone", 494, 384, 3), ("Moss", 633, 212, 3),
+                ("Cracks", 787, 395, 3), ("Clay", 1097, 418, 3),
+                ("Deepslate", 1398, 390, 3)],
     "roots": [("Base", 550, 627, 2), ("Stacked bark", 553, 405, 3),
               ("Upper join", 553, 136, 3.5), ("Stripped", 1300, 479, 2.5),
               ("Stripped join", 1360, 116, 3.8)],
@@ -78,9 +95,11 @@ def event_page(number):
 
 
 def inspect(number):
-    original = tuple(k for k in LAND_FRAMES if k not in ("verge", "roots", "raking", "samples"))
+    garden = tuple(k for k in LAND_FRAMES if k != "clusters")
+    previous = tuple(k for k in garden if k not in ("collar", "petals", "tulips", "masonry"))
+    original = tuple(k for k in previous if k not in ("verge", "roots", "raking", "samples"))
     root, report, times = load_run(number, True, [(key,) for key in original])
-    if (not report.get("land_study") or tuple(report["poses"]) not in (original, LAND_FRAMES)
+    if (not report.get("land_study") or tuple(report["poses"]) not in (original, previous, garden, LAND_FRAMES)
             or not set(report["poses"]).issubset(report["frames"])
             or tuple(times) != LAND_TIMINGS or any(n != report["chunks"] for n, _ in times.values())):
         raise ValueError(f"Missing land study poses or timings in {root}")
@@ -117,10 +136,13 @@ def compare(before, current, name, scenes, control=False, linked=False):
         if not changed or left["land_detail"] or not right["land_detail"]:
             raise ValueError("Use the standard run first, then a control with different settings")
         base, label = "Standard", "Control"
-        if changed == ["HN_DEPTH_MODE"] and y["HN_DEPTH_MODE"] == "2":
-            if right.get("tess_evaluations") == 0 or left.get("tess_evaluations",0) != 0:
-                raise ValueError("The measured tessellation stages disagree with the requested modes")
-            base, label = ("Parallax" if x["HN_DEPTH_MODE"] == "1" else "Normals"), "Mesh"
+        if changed == ["HN_DEPTH_MODE"]:
+            modes = {"0": "Normals", "1": "Parallax", "2": "Mesh"}
+            for run, options in ((left, x), (right, y)):
+                count = run.get("tess_evaluations")
+                if count is not None and (count > 0) != (options["HN_DEPTH_MODE"] == "2"):
+                    raise ValueError("The measured tessellation stages disagree with the requested modes")
+            base, label = modes[x["HN_DEPTH_MODE"]], modes[y["HN_DEPTH_MODE"]]
         if changed == ["HN_INDIRECT_SAMPLES"] and y["HN_INDIRECT_SAMPLES"] == "0":
             base, label = "Local bounce and occlusion", "Both off"
         description = "Changed controls · " + " · ".join(
@@ -129,15 +151,22 @@ def compare(before, current, name, scenes, control=False, linked=False):
     else:
         if control:
             raise ValueError("Use the current build for the extra control")
-        if changed or left["overrides"] != right["overrides"]:
+        # One archive can use an explicit mesh override to match a newer default.
+        left_shared = {k: v for k, v in left["overrides"].items() if k != "HN_DEPTH_MODE"}
+        right_shared = {k: v for k, v in right["overrides"].items() if k != "HN_DEPTH_MODE"}
+        if changed or left_shared != right_shared:
             raise ValueError("Use identical shared settings and overrides for two builds")
+        if x.get("HN_DEPTH_MODE") == y.get("HN_DEPTH_MODE") == "2":
+            if any(r.get("tess_evaluations") == 0 for r in (left, right)):
+                raise ValueError("Mesh comparison needs active tessellation in both builds")
         if base == label:
             base, label = f"Run {before}", f"Run {current}"
         description = "Shared settings match. Each build uses its own defaults for newly introduced options."
         name = name or "Land"
     pairs = []
     if not scenes and "roots" in left["poses"]:
-        first = ("roots", "verge", "wildflowers", "quarry", "raking", "samples")
+        first = tuple(k for k in ("roots", "collar", "petals", "masonry", "tulips", "clusters", "verge", "wildflowers",
+                                  "quarry", "raking", "samples") if k in left["poses"])
         scenes = first + tuple(k for k in left["poses"] if k not in first)
     for key in scenes or left["poses"]:
         title, note = SCENES[key]

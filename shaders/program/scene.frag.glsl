@@ -39,9 +39,14 @@ uniform sampler2D gtexture;
         #include "/lib/generated.glsl"
         #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
             #include "/lib/ground_edges.glsl"
+            #if HN_LABPBR == 0
+                #include "/lib/edge_finish.glsl"
+            #endif
         #endif
         #if defined HN_OVERWORLD && HN_VEGETATION > 0 && HN_LABPBR == 0
             #include "/lib/botanical.glsl"
+            #include "/lib/flowers.glsl"
+            #define HN_FLOWER_HEADS
         #endif
     #endif
     #if defined HN_OVERWORLD && HN_PATINA > 0
@@ -79,7 +84,8 @@ in vec3 relativePos;
 in vec3 faceNormal;
 flat in int material;
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
-    in float meshOffset;
+    in vec3 meshOffset;
+    in vec3 meshNormal;
 #endif
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
     in vec3 plantLocal;
@@ -151,6 +157,8 @@ void main() {
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
         texel=hnBotanical(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,texel);
+        if(hnFlower(material))
+            texel=hnFlowerHead(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,normalize(-relativePos),texel,n);
     #endif
     float alpha=texel.a;
     float ao=1.0;
@@ -177,6 +185,9 @@ void main() {
         bool nativeSurface=!authored && alpha>0.99 && hnGroundMaterial(material)
                           && hnLowResolutionTile(atlasHalfTile);
         vec3 detailPos=relativePos;
+        #if defined HN_OVERWORLD && HN_DEPTH_MODE == 2
+            detailPos-=meshOffset;
+        #endif
         #if HN_DEPTH_MODE == 1
             if(nativeSurface && materialFootprint<0.022)
                 detailPos=hnParallax(material,relativePos,geometryNormal,materialFootprint,atlasMidpoint,atlasHalfTile,
@@ -217,15 +228,41 @@ void main() {
         #endif
     #endif
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
-        if(nativeSurface) {
+        if(nativeSurface && hnMasonry(material)) {
+            hnMasonryMaterial(material,hnDepthWorld(detailPos),geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
+        } else if(nativeSurface) {
             hnSurfaceDetail(material,detailPos,geometryNormal,materialFootprint,base,n);
             hnGeneratedMaterial(material,detailPos,geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
+            #if defined HN_OVERWORLD && HN_DEPTH_MODE == 2 && HN_LABPBR == 0
+                if(hnTimberBlock(material) && dot(meshNormal,meshNormal)>0.25) {
+                    vec3 macro=normalize(meshNormal);
+                    vec3 tangent=n-geometryNormal*dot(n,geometryNormal);
+                    n=normalize(macro+tangent-macro*dot(macro,tangent));
+                }
+            #endif
             #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
                 hnGroundEdges(material,relativePos,geometryNormal,materialFootprint,base,n);
+                #if HN_VEGETATION > 0
+                    hnRootFringe(material,relativePos,plantLocal,geometryNormal,materialFootprint,base,n);
+                #endif
             #endif
         }
+        #if defined HN_OVERWORLD && HN_GROUND_EDGES == 1 && HN_LABPBR == 0
+            if(nativeSurface) {
+                vec3 unshifted=relativePos;
+                #if HN_DEPTH_MODE == 2
+                    unshifted-=meshOffset;
+                #endif
+                hnDressEdges(material,unshifted,geometryNormal,materialFootprint,n);
+            }
+        #endif
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
+        #ifdef HN_FLOWER_HEADS
+        if(hnFlowerSurface) {
+            surfaceMaterial.z=0.42;
+        } else
+        #endif
         if(!authored && hnFoliage(material))
             hnPlantSurface(material,relativePos+cameraPosition,plantLocal,geometryNormal,materialFootprint,illumination.y,base,n,ao,surfaceMaterial.z);
     #endif
@@ -245,7 +282,7 @@ void main() {
             // a trough to that plane creates diagonal self-shadow bands.
             vec3 receiverPos=relativePos;
             #if defined HN_TERRAIN && HN_DEPTH_MODE == 2
-                receiverPos-=meshOffset*geometryNormal;
+                receiverPos-=meshOffset;
             #endif
             visibility=hnVisibilityRGB(receiverPos,geometryNormal,sun.y>=0.0 ? sun : -sun);
             #if HN_DIAGNOSTIC != 5

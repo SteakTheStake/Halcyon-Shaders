@@ -15,10 +15,10 @@ vec3 hnParallax(int id,vec3 relative,vec3 face,float pixel,vec2 mid,vec2 halfTil
     vec2 travel=hnDepthPlane(id,ray,face);
     // Center relief on the geometric plane, like the mesh path.
     float level=-0.5;
-    float before=1.0-hnDepthHeight(start+travel*level);
+    float before=1.0-hnSurfaceHeight(id,start+travel*level);
     for(int stepIndex=1;stepIndex<=7;stepIndex++) {
         level=float(stepIndex)/7.0-0.5;
-        float after=0.5-level-hnDepthHeight(start+travel*level);
+        float after=0.5-level-hnSurfaceHeight(id,start+travel*level);
         if(after<=0.0) {
             level+=after/(7.0*max(1e-6,before-after));
             break;
