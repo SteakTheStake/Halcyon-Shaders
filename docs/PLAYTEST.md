@@ -92,7 +92,7 @@ This is a controlled change under a stationary player. A walk across a natural b
 
 ### Atmosphere performance
 
-Use an archived baseline and a fresh build. All run numbers below are examples. Choose unused numbers and run these jobs serially. The offscreen comparison takes a Preview 17 or 18 archive. It keeps the archived sky, weather, noise, fog, water and resolve code together so each uses the right ray origin. The isolated bank test holds the origin fixed. `--scene` also draws a fixed 1440p storm, including the water reflections. Check optical depth near the horizon, near fade and interval boundaries before interpreting GPU medians.
+Use an archived baseline and a fresh build. All run numbers below are examples. Choose unused numbers and run these jobs serially. The offscreen comparison accepts Preview 17 through 19 archives. It keeps the archived sky, weather, noise, fog, lighting, surf, water and resolve code together so each uses the right ray origin. The isolated bank test holds the origin fixed. `--scene` also draws a fixed 1440p storm, including the water reflections. Check optical depth near the horizon, near fade and interval boundaries before interpreting GPU medians.
 
 ```powershell
 python -B tools/air_bench.py --baseline out/previous/preview17.zip --scene
@@ -210,6 +210,24 @@ The driver opens on seed 1 over deep water near the origin. Check the lip agains
 
 The open ocean test uses manual exposure without film or grain. The strong option also sets wave strength 2, clarity 0.75, six wave layers, 24 reflection steps, 12 cloud steps and nine shadow samples. The normal preset stays unchanged in the installed pack.
 
+
+### Landscape comparison
+
+Build once before starting. Use unused run numbers and keep the candidate archive fixed across all routes. These examples use Preview 19 as the baseline. Each side needs one archive and a common camera driver. Compare the near ice, low sun, stone under snow and storm crests with fixed exposure and film off.
+
+```powershell
+python -B tools/playtest.py 331 --ocean-study --archive out/previous/preview19.zip
+python -B tools/playtest.py 332 --ocean-study
+python -B tools/playtest.py 333 --climate-flight --archive out/previous/preview19.zip
+python -B tools/playtest.py 334 --climate-flight
+python -B tools/playtest.py 335 --climate-study --archive out/previous/preview19.zip
+python -B tools/playtest.py 336 --climate-study
+python -B tools/landscape_review.py --ocean 331 332 --flight 333 334 --inlet 335 336
+python -B tools/playtest.py 337 --ocean-study --grid 0
+python -B tools/ocean_compare.py 332 337 --surface
+```
+
+[Landscapes](../out/Landscapes.html) checks matching settings per route and exact flight poses and biomes. Omit the inlet pair to review just the flight and ocean. [Surface detail](../out/Surface.html) requires the same build with only the grid setting changed. Wind, wave and rain phases vary between launches. Use several views to judge persistent differences. Do not attribute an individual change in foam position to the grid.
 
 ### Motion preview
 

@@ -29,22 +29,31 @@ float hnAirMass(vec3 sun) {
     float h=max(0.0,sun.y);
     return inversesqrt(h*h+0.0025);
 }
+// The warm part of a day extends beyond the short twilight interval.
+// A smooth solar-height window keeps the moon and high noon neutral.
+float hnLateSun(vec3 sun) {
+    return smoothstep(-0.13,0.105,sun.y)*(1.0-smoothstep(0.16,0.72,sun.y));
+}
 vec3 hnSunTint(vec3 sun) {
     float air=max(0.0,hnAirMass(sun)-1.0);
-    return vec3(1.0,0.946,0.853)*exp(-air*vec3(0.0,0.072,0.153));
+    vec3 tint=vec3(1.0,0.946,0.853)*exp(-air*vec3(0.0,0.072,0.153));
+    return tint*mix(vec3(1.0),vec3(1.32,0.98,0.59),hnLateSun(sun));
 }
 vec3 hnDirectLight(vec3 sun,float rain) {
     float beam=1.75*exp(-0.048*max(0.0,hnAirMass(sun)-1.0));
-    vec3 solar=hnSunTint(sun)*(beam*smoothstep(0.0,0.15,sun.y));
+    // Ease the warmer direct beam over a wider elevation interval. At
+    // the horizon a small angle change must not flash on vertical faces.
+    vec3 solar=hnSunTint(sun)*(beam*smoothstep(0.0,0.195,sun.y));
     vec3 lunar=vec3(0.038,0.064,0.115)*smoothstep(0.0,0.32,-sun.y);
     return (solar+lunar)*exp(-rain*(1.25+2.4*rain));
 }
 vec3 hnSkyFill(vec3 sun,float rain) {
     float day=hnDay(sun);
     float dusk=smoothstep(-0.18,0.015,sun.y)*(1.0-smoothstep(0.04,0.44,sun.y));
-    vec3 radiance=mix(vec3(0.013,0.026,0.061),vec3(0.235,0.363,0.59),day);
+    vec3 radiance=mix(vec3(0.013,0.026,0.061),vec3(0.205,0.322,0.51),day);
+    radiance*=mix(vec3(1.0),vec3(1.04,0.79,0.78),hnLateSun(sun));
     radiance=mix(radiance,vec3(0.22,0.151,0.191),dusk*0.77);
-    vec3 cloud=mix(vec3(0.009,0.016,0.031),vec3(0.176,0.213,0.279),day);
+    vec3 cloud=mix(vec3(0.009,0.016,0.031),vec3(0.144,0.194,0.233),day);
     return mix(radiance,cloud,rain);
 }
 vec3 hnBlockLight(float level) {

@@ -44,7 +44,7 @@ def archived_air(archive):
     # Keep the archived atmosphere and its callers together. Previews 17 and
     # 18 passed only an altitude, including in the reflected sky.
     files = ("lib/climate", "lib/math", "lib/sky", "lib/storm", "lib/environment",
-             "lib/water", "program/resolve.frag")
+             "lib/water", "lib/surf", "lib/light", "program/resolve.frag")
     return {f"shaders/{p}.glsl": archive.read(f"shaders/{p}.glsl").decode("utf8") for p in files}
 
 

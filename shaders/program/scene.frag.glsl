@@ -153,8 +153,14 @@ void main() {
         if ((material==110 || material==111) && !authored)
             n=hnNaturalNormal(relativePos,geometryNormal,materialFootprint,material==111);
         #if defined HN_OVERWORLD && HN_DIAGNOSTIC != 1
-            if(material==106 && !authored)
-                hnGlacier(relativePos,geometryNormal,materialFootprint,base,n,optical,surfaceMaterial.z);
+            if (!authored) {
+                if(material==106)
+                    hnGlacier(relativePos,geometryNormal,materialFootprint,base,n,optical,surfaceMaterial.z);
+                else if(material==114)
+                    hnSnow(relativePos,geometryNormal,materialFootprint,base,n,optical);
+                else if(material==110 || material==111)
+                    base=hnStrata(relativePos,base,materialFootprint,material==111);
+            }
         #endif
     #endif
     vec3 sun=hnSunWorld();

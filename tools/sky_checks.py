@@ -1,4 +1,4 @@
-"""Evaluate the actual End sky in linear HDR, before camera effects."""
+"""Evaluate the Overworld cloud deck and End sky before camera effects."""
 from pathlib import Path
 import sys
 import unittest
@@ -17,6 +17,47 @@ class SkyChecks(unittest.TestCase):
         self.fb = self.ctx.simple_framebuffer((384, 216), components=4, dtype="f4")
         self.addCleanup(self.fb.release)
         self.fb.use()
+
+    def test_cloud_lighting_and_coverage(self):
+        # Sweep many bank cells with a fixed view. Turning the sun should
+        # move the highlights while leaving the density field untouched.
+        src = "#version 330 core\n#define HN_OVERWORLD 1\n"
+        for name in ("settings", "environment"):
+            src += expand(ROOT / f"shaders/lib/{name}.glsl") + "\n"
+        src += """
+in vec2 texcoord;
+out vec4 color;
+uniform vec3 lightDir;
+uniform bool reflected;
+void main() {
+    vec2 base = (texcoord - 0.5) * vec2(16.0, 9.0);
+    color = vec4(hnCloudLayer(base, vec2(0.21, -0.64), lightDir,
+                              0.0, 37.125, reflected), 1.0);
+}
+"""
+        pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=src)
+        self.addCleanup(pg.release)
+        vao = self.ctx.vertex_array(pg, [])
+        self.addCleanup(vao.release)
+
+        def deck(x):
+            pg["lightDir"].value = (x, 0.6, 0.0)
+            vao.render(vertices=3)
+            data = np.frombuffer(self.fb.read(components=3, dtype="f4"), np.float32)
+            self.assertTrue(np.isfinite(data).all())
+            self.assertGreaterEqual(data.min(), 0.0)
+            return data.reshape(-1, 3).T
+
+        for reflected in (False, True):
+            pg["reflected"].value = reflected
+            alpha, beam, fill = deck(-0.8)
+            other_alpha, other_beam, _ = deck(0.8)
+            np.testing.assert_allclose(alpha, other_alpha, atol=1e-5)
+            self.assertLessEqual(alpha.max(), 1.0)
+            self.assertGreater((alpha > 0.9).mean(), 0.05)
+            self.assertGreater((alpha < 0.1).mean(), 0.1)
+            self.assertGreater(np.abs(beam - other_beam).mean(), 0.005)
+            self.assertTrue((np.maximum(beam, fill) <= 1.5 * alpha + 1e-5).all())
 
     def render(self, t, cube=1, bevel=0.38, scale=1.0, companions=1, comet=1, lightning=0,
                lens=1, face_lens=False):

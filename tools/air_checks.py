@@ -294,6 +294,25 @@ void main() {
         self.assertGreater(mud[2],4.)
         self.assertGreater(mud[3],0.95)
 
+    def test_solar_color_across_horizon(self):
+        # Compare two level rays with the same air mass and opposite
+        # bearings. Use scene radiance, independent of exposure or film.
+        code = """
+        vec3 key=normalize(vec3(0.0,0.42,-1.0));
+        vec3 toward=vec3(0,0,-1);
+        vec3 bearing=p.x>0.0 ? toward : -toward;
+        color=vec4(hnAir(bearing,key,rainStrength),hnLateSun(key));
+        """
+        clear = self.render(code)[0]
+        storm = self.render(code, wet=1.0)[0]
+        opposite, solar = clear[0], clear[-1]
+        self.assertGreater(solar[0], 1.35*solar[2])
+        self.assertGreater(opposite[2], opposite[0])
+        self.assertGreater(storm[-1,2], storm[-1,0])
+        self.assertLess(abs(storm[-1,0]-storm[0,0]), 0.15*(solar[0]-opposite[0]))
+        endpoints = self.render(code.replace("hnLateSun(key)", "hnLateSun(vec3(0,sign(p.x),0))"))
+        np.testing.assert_array_equal(endpoints[...,3], 0.0)
+
     def test_alpine_belt(self):
         # A horizontal sightline through the upper bank should lose more
         # light than the clear gap below or the air well above the summit.

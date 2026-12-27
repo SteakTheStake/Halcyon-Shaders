@@ -170,6 +170,33 @@ void hnBend(vec3 face, vec3 surface, vec3 ray, vec2 uv, ivec2 size,
 #include "/lib/caustics.glsl"
 #include "/lib/impacts.glsl"
 
+// Negative divergence of the horizontal orbit measures how rapidly
+// neighboring water parcels bunch up. This distinguishes a curling ridge
+// from a high, broad shoulder where little foam should form.
+float hnSeaCompression(mat2 shear,float gain) {
+    float convergence=-(shear[0][0]+shear[1][1])/max(gain,0.001);
+    return smoothstep(0.004,0.068,convergence);
+}
+
+vec3 hnSwellScatter(float lift,float compression,float faceLight,float backLight,
+                    vec3 diffuse,vec3 beam) {
+    // Diffuse skylight still reaches the thin shoulders in heavy rain.
+    // Forward scattering through the lip needs a visible key light.
+    float lip=smoothstep(0.36,0.96,lift)*(0.66+0.34*compression);
+    vec3 body=mix(vec3(0.002,0.026,0.038),vec3(0.009,0.170,0.142),lift);
+    body=mix(body,vec3(0.033,0.407,0.243),lip);
+    vec3 scatter=body*(diffuse*(0.66+0.63*lift)+beam*(0.13+0.45*faceLight));
+    return scatter+beam*vec3(0.117,0.61,0.328)*(lip*backLight);
+}
+
+float hnGlitterWidth(float wind,float rain,float footprint,float resolvedSea) {
+    float width=0.035+0.013*wind+0.043*rain+0.052*smoothstep(0.08,0.8,footprint);
+    // A resolved ripple already spreads the reflected sun over the sea.
+    // Restore the broad lobe as the pixel or surface grid hides the ripple.
+    float detail=1.0-smoothstep(0.032,0.16,footprint);
+    return mix(width,0.030+0.024*rain,detail*resolvedSea);
+}
+
 // At grazing incidence, unresolved slopes can point the reflected ray
 // into the submerged bed. Compress only steep or back-facing facets.
 // For n=normalize(face+s) the outgoing cosine has the sign of
@@ -254,9 +281,12 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     // displaced mesh its analytic slope carries on across the open sea.
     float exposure=abs(face.y)*hnSwellExposure(restPos.y+cameraPosition.y)
                   *(1.0-smoothstep(0.03,0.40,length(current)));
-    vec3 swell=hnMeshWave(p,time,rain);
+    vec2 orbit;
+    mat2 swellShear;
+    vec3 swell=hnMeshWave(p,time,rain,orbit,swellShear);
     float gain=hnSwellGain(rain);
     float head=clamp(0.28+1.09*swell.z/max(gain,0.001),0.0,1.0);
+    float compression=hnSeaCompression(swellShear,gain);
     float offshore=(1.0-0.81*meshSlope.w)*(1.0-smoothstep(0.22,1.60,footprint));
     // Shading-only waves at the horizon cover many pixels in the
     // longitudinal direction. Dissolve their slopes into the sky.
@@ -391,7 +421,8 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     float sea=top*exposure*smoothstep(1.8,7.5,optical);
     float shelf=mix(0.12,1.0,smoothstep(0.6,3.8,depth));
     float coast=meshSlope.w*top*exposure*mix(0.38,1.0,shelf);
-    vec3 foamState=hnSeaFoam(p,time,waveFilter,tilt,head,crest,coast,sea*shelf,wind,rain);
+    float breakerHead=mix(head,compression,0.34);
+    vec3 foamState=hnSeaFoam(p,time,waveFilter,tilt,breakerHead,crest,coast,sea*shelf,wind,rain);
     spraySeed=foamState.z*meshSlope.z*(0.45+0.55*foamState.x);
     float floorLight = top*min(1.0,hnLuma(beam))*max(sun.y,0.0)
                      * (1.0-smoothstep(1.25,7.5,optical))
@@ -413,13 +444,10 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     float faceLight=clamp(dot(swellNormal,key),0.0,1.0);
     float backLight=pow(max(dot(-eye,key),0.0),4.0);
     float lift=head*min(gain,1.0)*offshore;
-    float lip=smoothstep(0.42,1.0,lift);
-    vec3 body=mix(vec3(0.003,0.030,0.046),vec3(0.015,0.142,0.156),lift);
-    body=mix(body,vec3(0.057,0.318,0.236),0.72*lip);
-    vec3 scatter=body*(diffuse*(0.79+lift*0.34)+beam*(0.18+0.40*faceLight));
-    scatter+=beam*vec3(0.17,0.53,0.32)*(lip*backLight);
-    volume=mix(volume,scatter,sea*wind*min(1.0,gain));
-    volume+=vec3(0.108,0.291,0.274)*illumination*foamState.y;
+    float openSea=sea*wind*min(1.0,gain);
+    vec3 scatter=hnSwellScatter(lift,compression,faceLight,backLight,diffuse,beam);
+    volume=mix(volume,scatter,openSea);
+    volume+=vec3(0.078,0.294,0.241)*illumination*foamState.y;
     vec3 color = mix(volume,scene,transmission);
 
     if (wall>0.0) {
@@ -465,7 +493,7 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
         reflected=mix(fallback,trace.rgb,traceWeight);
     }
     color = mix(color,reflected,fresnel);
-    float width = 0.035+0.013*wind+0.043*rain+0.052*smoothstep(0.08,0.8,footprint);
+    float width=hnGlitterWidth(wind,rain,waveFilter,openSea*min(1.0,HN_CAPILLARY));
     color += beam*(top*hnGlitter(eye,n,key,cosine,width));
 
     float edge = (1.0-smoothstep(0.046,0.52,contact))*top;

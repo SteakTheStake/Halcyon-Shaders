@@ -73,6 +73,8 @@ Useful API references are the Iris documentation for [gbuffers](https://shaders.
 
 **Lighting and spray.** Deep troughs receive less fill. Backlit peaks transmit green, with less saturated patches where bubbles collect. A narrow warped film and fine bubbles trace the breaking regions. In ordinary Overworld rendering, after opaque lighting finishes, the water draw reuses colortex5 for the spray strength and a marker. Only marked surfaces in front of their opaque bed seed the low-angle screen effect. Keep this path off during diagnostics. The effect depends on visible crests and has no particle history. The foam pattern responds to current conditions and has no stored wake.
 
+For open swell, `hnSeaCompression` measures how neighbouring horizontal displacements converge. The negative trace of the displacement gradient divided by swell gain gives a cue for a steepening lip. Blend it with height for foam and jade scattering, keeping the wave geometry unchanged. A wide, high shoulder should show less foam than a compressed front. `hnGlitterWidth` narrows the reflection of the sun only where the surface grid and pixel footprint still resolve capillary waves. Run `tools/crest_checks.py` and compare the default grid and Smooth from the same camera.
+
 ### Lighting, weather and materials
 
 **Biome atmosphere.** Keep `HN_BIOME_AIR` on by default and independent of quality. The six Iris inputs in `shaders.properties` follow the camera biome and ease independently. Use named IDs because several very different coasts share temperature and rainfall values. An unknown biome, missing inputs or a neutral profile adds no bank. A distant hill shares local air even when its ground belongs to another biome. Never use a camera transition to repaint every water surface.
@@ -111,7 +113,11 @@ Cloud coverage, color, edge light and water reflections should agree about storm
 
 Develop advanced ice in two stages. First establish depth-safe, softly blurred transmission on translucent ice. Then add world-anchored fracture layers, trapped bubbles, roughness, edge scattering and a thicker scattering response for packed and blue ice. Preserve the player's resource pack. Avoid reading a hidden surface that the GPU never rendered. For lava, separate freely flowing channels from slow crust. Tone-map hot regions without erasing their structure. Do not make ordinary stone emissive by color threshold alone.
 
+- Snow, snow blocks and powder snow (114) use `hnSnow` for a wind crust and fine roughness variation. Grains fade as their projected size shrinks. The light and eye directions determine which facets catch the sun. `hnStrata` projects a sloping bed across steps of rock (110) and sediment (111), reducing the contrast in sediment. These changes use the same Overworld, relief and material checks as the glacier. Look for pale seams that branch across the ice and stop short of turning the entire side white.
+
 ### The sky and the End
+
+`hnLateSun` in `math.glsl` warms the key and reflected sky at low sun angles. Keep the broader direct light ramp through sunrise and sunset. Compare the sunward horizon with the opposite view in clear weather and rain. The sky pass estimates how much of a cloud lobe faces the light by comparing its density field with a sample along the light direction. The thin upper veil moves with the same weather system, behind the lower deck. Direct views and water reflections share the broad structure. Keep finer erosion out of the cheaper reflected march. Recheck horizon continuity after changing either light source.
 
 Keep the sun and moon compact and visible behind thin cloud. Default to softened squares in the Overworld and a rounded cube with concentric rounded-square rings in the End. Preserve a round option. Use a continuous celestial frame across the day and test the horizon crossing. Future phases should follow the game cycle and soften the terminator. No baked rectangle around an object.
 

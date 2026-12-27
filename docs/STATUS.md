@@ -1,3 +1,48 @@
+# Halcyon Native Preview 20
+
+[31 landscape pairs](../out/Landscapes.html) · [12 water grid pairs](../out/Surface.html) · [Repeat the comparison](PLAYTEST.md#landscape-comparison) · [Build the pack](../README.md)
+
+Links into `out/` open local evidence. The [207-file archive](../out/previous/preview20.zip) has SHA-256 `ec8041feb368edeb5d1a2cee705ddeb0c794a1d951a49c4a521e7797e1b375ac`.
+
+## Evening light and the frozen coast
+
+At time 11100 [the previous ocean](../out/play-97/frames/oceanSunset.png) still had a blue sky and a white sun path. [The new view](../out/play-102/frames/oceanSunset.png) has an amber horizon under rose cloud and a warmer path across the swell. The low sky from (500, 295) to (950, 345) changed from mean display RGB 219/220/229 to 231/199/181. The change comes from the solar tint, sky scattering and cloud light in `math.glsl` and `sky.glsl` before the display curve.
+
+On [the ridge](../out/play-100/frames/ridge0.png) sunlight picks out snow above cooler, deeper shadows. In [the channel](../out/play-100/frames/coast180.png) pale seams branch through cyan walls. At coastal tick 240 the red channel standard deviation on the ice wall rose from 27.5 to 39.3 over (900, 200) to (1450, 600). Both measurements use the original 1600 × 900 frames with the bottom and right bounds excluded. `relief.glsl`, `block.properties` and the terrain pass add snow grain, wind crust, stone layers and glacier seams. `light.glsl` changes the clear direct beam, canopy fill and backlit leaves. Packed and blue ice remain opaque. Their diagonal texture still repeats up close.
+
+## Open water
+
+`water.glsl` uses the horizontal displacement gradient of the existing swell to locate compressed fronts. `surf.glsl` stretches broken foam along the wave. Look at the [Smooth sunset](../out/play-103/frames/oceanSunset.png) for the narrow reflection and the green face under the white lip. [The low storm view](../out/play-103/frames/stormLow.png) shows a remaining problem. Square splash particles sit above the smooth water and the cloud edges still look soft. Swell height, the default 16×16 grid and the High preset are unchanged.
+
+The landscape comparison pairs Preview 19 with 20 on the ocean (97 → 102), ridge and coast (95 → 100), and inlet (98 → 101). The two flights match at all 482 recorded poses and biomes. Runs 102 and 103 differ only in Surface Pixel Grid, with mesh displacement at 100%. All seven runs use the same camera driver, fixed exposure, film off and eight chunks. Animation phases differ between launches. All 86 embedded PNGs matched their source captures byte for byte. Both embedded scripts passed a syntax check. In a test DOM all 43 scene buttons loaded their corresponding image pair and the three comparison controls set the expected split. The landscape viewer rejected a changed grid and the surface viewer rejected a different archive.
+
+The [ocean clip](../out/play-104/Ocean.mp4) shows the Smooth setting with the standard displacement. Run 104 recorded the open sea, overhead view, storm and low storm. The [encoded clip](../out/reel22.log) contains 240 distinct frames at 1600 × 900 over 11.91 seconds. Within each shot, playback intervals differ from the recorded timing by less than 1 ms. Median capture spacing was 51 ms with a maximum of 68 ms. Capture runs on the simulation tick. Keep it separate from frame time comparisons.
+
+## Frame times
+
+Stationary GPU draw times in milliseconds on an RTX 3070 with driver 617.42 at 2560 × 1440. Each run measured 96 draws after 24 warm-ups.
+
+| Scene | Preview and run | Median | p95 | Maximum |
+| --- | --- | ---: | ---: | ---: |
+| Inlet | 19 · 98 | 14.258 | 15.688 | 20.567 |
+| Inlet | 20 · 101 | 15.222 | 17.162 | 18.408 |
+| Ocean | 19 · 97 | 16.866 | 20.038 | 20.537 |
+| Ocean | 20 · 102 | 17.808 | 20.313 | 32.328 |
+| Ocean, Smooth | 20 · 103 | 17.766 | 19.873 | 20.702 |
+
+On the default grid the inlet median rose 6.8% and p95 rose 9.4%. The ocean median rose 5.6% and p95 rose 1.4%. The GPU was already busy before testing. When background load dropped, [another run on the default grid](../out/play-105/results.json) measured 8.662 ms median, 10.290 ms p95 and 11.362 ms maximum. The 32.328 ms maximum did not recur. [GPU samples](../out/gpu22.csv) show variable load. Repeat both builds in both orders on an idle machine before drawing performance conclusions.
+
+## Verification and next checks
+
+The [first attempt](../out/lighting22pre.log) failed the horizon test. The largest step in linear luminance on a sun-facing wall was 0.002465 against a limit of 0.002452. Extending the direct beam ramp to a solar Y of 0.195 brought that step down to [0.001386](../out/lighting22b.log) at the original test settings. The change across the light direction switch was 0.000001. The solar color test checks the direction of the warm sky and its response to rain.
+
+The [offscreen comparison](../out/bench22.log) returned identical bank optical depths in all 12 cases. In the frozen storm the median display channel dropped from 0.396 to 0.355. Averaging the two launch orders gave +9.99% for resolve, −3.98% for water and −2.27% for the lens pass. Resolve changed from 9.05 to 14.94 ms in the first order and from 14.75 to 11.24 ms in the reverse comparison. The spread limits what can be inferred about the cost of the new cloud shading.
+
+- [Seven archive checks](../out/pack22.log) and [123 regression tests](../out/full22.log) passed, including the installed Voxy interface check. The [driver matrix](../out/matrix22.log) passed all 41 configurations with 2,141 program instances and 814 unique links. All [51 Distant Horizons programs](../out/matrix22-basic.log) linked. A live distant terrain comparison is still outstanding.
+- Lighting, optics, ice, reflection, transport, sky, shadow, lamp, contact, air and crest checks passed separately. In [the synthetic breaking crest](../out/crest22.log), strong foam covered 43.63% of the patch and open cells covered 37.77%. These are measurements of the fixture. Actual coverage changes with sea state. [Five scenes](../out/study22.log) and the [cascade study](../out/cascade22.log) also rendered.
+- A clean export of staged files reproduced the tested archive byte for byte. The installer replaced only the native pack in MintRay-Lab. The [backup](../out/previous/2026-12-27_00-36-26_b95a639aa55c.zip) matches Preview 19. The Iris selection and saved options kept their original hashes.
+- Next, isolate splash particles from the rain streaks and from other particles in the low storm shot. Compare sheltered water with open swell beside the ice, then traverse the upper cloud belt in both directions.
+
 # Halcyon Native Preview 19
 
 [Compare ten in-game views](../out/Flight.html) · [Repeat the flights](PLAYTEST.md#natural-biome-flight) · [Build the pack](../README.md)

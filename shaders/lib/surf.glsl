@@ -18,13 +18,15 @@ vec2 hnCapillaries(vec2 p,float t,float footprint,vec2 tilt,float wind) {
     vec2 streak=vec2(dot(q,vec2(0.87,0.49)),dot(q,vec2(-0.49,0.87)));
     vec2 field=streak*vec2(4.8,2.8)-vec2(1.92,0.36)*t;
     vec2 coarse=hnSurfaceGradient(field);
-    vec2 waves=coarse*(0.089/(1.0+95.0*footprint*footprint));
+    // Gradients are measured in lattice cells. Weight the shorter axis
+    // more strongly so glints break across the wind-facing slopes.
+    vec2 waves=coarse*vec2(0.113,0.066)/(1.0+95.0*footprint*footprint);
     #if HN_WAVE_LAYERS >= 3
         vec2 finer=hnSurfaceGradient(streak.yx*vec2(6.2,9.7)+0.42*coarse+vec2(1.08,-3.38)*t);
-        waves+=finer.yx*(0.076/(1.0+440.0*footprint*footprint));
+        waves+=finer.yx*vec2(0.094,0.060)/(1.0+440.0*footprint*footprint);
     #endif
     #if HN_WAVE_LAYERS >= 5
-        vec2 tiny=hnSurfaceGradient(q*18.6+0.37*finer+vec2(-4.28,2.11)*t);
+        vec2 tiny=hnSurfaceGradient(streak*18.6+0.37*finer.yx+vec2(-4.28,2.11)*t);
         waves+=tiny*(0.065/(1.0+1720.0*footprint*footprint));
     #endif
     #if HN_WAVE_LAYERS >= 6
@@ -84,13 +86,16 @@ vec3 hnSeaFoam(vec2 p,float time,float footprint,vec2 tilt,float head,
         sheets+=0.061*fine*(tendril-0.5);
         flecks=mix(0.5,dot(tendril,vec2(0.57,0.43)),fine);
     #endif
-    float film=hnFoamFilm(sheets*vec2(1.42,1.08));
-    float width=(0.018+0.085*churn+0.053*breaker)*(0.58+0.82*eddy);
-    float aa=clamp(0.90*footprint,0.017,0.21);
+    // Stretch the film along the breaking front. Keep irregular openings
+    // through the sunlit crest, even where the bubble cloud is dense.
+    vec2 front=mat2(0.87,-0.49,0.49,0.87)*sheets;
+    float film=hnFoamFilm(front*vec2(2.04,1.04));
+    float width=(0.016+0.072*churn+0.036*breaker)*(0.39+1.22*eddy);
+    float aa=clamp(1.16*footprint,0.017,0.21);
     float thread=1.0-smoothstep(width-aa,width+aa,film);
     float scatter=0.28*band+0.36*rough+0.36*grit+0.37*(flecks-0.5);
-    float fill=smoothstep(0.67,1.02,scatter+0.26*breaker+0.19*rim+0.10*churn);
-    float cover=mix(0.18,1.0,smoothstep(0.19,0.61,scatter))*thread;
+    float fill=smoothstep(0.73,0.98,scatter+0.22*breaker+0.18*rim+0.075*churn);
+    float cover=smoothstep(0.21,0.54,scatter+0.09*(eddy-0.5))*thread;
     float bubbles=smoothstep(0.64,0.88,0.73*flecks+0.27*grit+0.10*breaker);
     cover=max(cover,bubbles*(1.0-smoothstep(0.0,0.58,film)));
     #if HN_WAVE_LAYERS >= 4
@@ -107,7 +112,11 @@ vec3 hnSeaFoam(vec2 p,float time,float footprint,vec2 tilt,float head,
     #else
         cover=max(cover,fill);
     #endif
-    cover=mix(cover,0.29+0.40*fill,smoothstep(0.06,0.22,footprint));
-    return vec3(cover*churn,churn*(0.19+0.64*scatter),breaker*wind*min(1.0,amount))*resolve;
+    // Subpixel threads merge into torn banks. Retain the slower drift
+    // of the large patches without carrying the finest noise into the fog.
+    float bank=0.11+0.22*band+0.37*smoothstep(0.48,0.90,0.64*rough+0.36*band+0.17*breaker);
+    cover=mix(cover,bank,smoothstep(0.06,0.22,footprint));
+    float cloud=churn*(0.11+0.42*scatter+0.22*cover);
+    return vec3(cover*churn,cloud,breaker*wind*min(1.0,amount))*resolve;
 }
 #endif

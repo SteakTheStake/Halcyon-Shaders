@@ -4,6 +4,8 @@
 
 ## Biomes and dimensions
 
+Preview 20 brings the warm evening light, shadowed cloud folds, snow and stone, glacial seams and breaking wave colors together in [31 matched views](../out/Landscapes.html). Use [the surface comparison](../out/Surface.html) to separate the look of the default grid from the shape of the swell. [Capture instructions](PLAYTEST.md#landscape-comparison) include a repeatable comparison with film off. Prioritize the ice edge and the passage through low cloud on the next route.
+
 Use the [environment master plan](ENVIRONMENTS.md) for the proposed build order, [65 biome directions](BIOMES.md) for individual test scenes and the [reference atlas](REFERENCE_ATLAS.md) for the visual reasoning. Preview 17 begins the cold inlet and warm lagoon pair. Review [the nine views](../out/Climate.html) and the [climate probe](PLAYTEST.md#climate-comparison).
 
 Preview 19 adds [two natural flights](../out/Flight.html), one from snowy taiga to jagged peaks and one from a grove to the frozen ocean. Compare the smoother biome response with its target on each leg. Check the glacial ice at the last two coastal stops. Next, climb through the entire upper cloud belt and descend in one continuous pass. Compare a sheltered channel with open water, including the waves at the ice edge. Repeat the reflection check with live Distant Horizons terrain.
@@ -29,7 +31,7 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 
 **Immediate priority.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
 
-**Preview 19 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
+**Preview 20 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
 
 | ID | Current implementation | Next check or change |
 | --- | --- | --- |

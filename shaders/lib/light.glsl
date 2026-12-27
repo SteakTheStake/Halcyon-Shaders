@@ -90,7 +90,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         vec3 key=hnDirectLight(sun,rainStrength);
         // Separate the downward sky hemisphere from broad ground return.
         // The latter cools at night and reddens together with the incident light.
-        vec3 ground=vec3(0.25,0.205,0.166)*(skyLight+key*abs(sun.y)*0.53);
+        vec3 ground=vec3(0.215,0.188,0.142)*(skyLight+key*abs(sun.y)*0.43);
         float keyExposure=visibility*smoothstep(0.43,0.93,light.y);
         // When the key changes from moon to sun, its directional contribution
         // fades in with irradiance. Keep the ambient term continuous at dusk.
@@ -103,10 +103,13 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         float clear=keyWeight*(1.0-rainStrength);
         float shadeFill=mix(1.0,pow(HN_LIGHT_CONTRAST,-1.75),keyWeight);
         vec3 skyReturn=mix(ground,skyLight,up);
-        skyReturn+=skyLight*clear*horizon*(0.22*towards*towards-0.052);
+        skyReturn+=skyLight*clear*horizon*(0.36*towards*towards-0.097);
+        // Indirect illumination under a canopy loses more sky at low
+        // angles. Leave block light intact so lanterns still read in shade.
+        skyReturn*=1.0-clear*(1.0-sky)*0.28;
         vec3 skyAmbient=sky*skyReturn*shadeFill;
         fill+=skyAmbient;
-        vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure);
+        vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure*(1.0+0.16*clear));
         float wet=0.0;
         #ifdef HN_TERRAIN
             if(rainStrength>0.0 && !hnGlowing(kind) && !crystal && !metal) {
@@ -140,8 +143,10 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         direct=beam*(diffuse*max(nl,0.0)+spec);
         if(leaves) {
             float forward=pow(max(0.0,dot(-v,l)),4.0);
-            vec3 leaf=sqrt(base)*vec3(0.73,0.90,0.38);
-            direct+=beam*leaf*(0.11+max(-nl,0.0)*(0.29+0.61*forward));
+            vec3 leaf=sqrt(base)*vec3(0.84,0.94,0.34);
+            float through=max(-nl,0.0);
+            direct+=beam*leaf*(0.065+through*(0.31+0.71*forward)
+                    +0.19*forward*(1.0-nv));
         }
         if (surfaceMaterial.z > 0.0) {
             direct+=beam*sqrt(base)*max(0.0,-nl)*surfaceMaterial.z*0.33;

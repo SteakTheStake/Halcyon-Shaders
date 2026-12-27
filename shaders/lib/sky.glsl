@@ -25,8 +25,8 @@ vec3 hnAir(vec3 ray, vec3 sun, float rain) {
     // RGB optical depths. Short wavelengths scatter out of the beam first.
     vec3 scattered = 1.0 - exp(-column * hnMolecularDepth);
     float rayleigh = 0.75 * (1.0 + mu * mu);
-    vec3 blue = scattered * (1.22 * rayleigh + 0.42) * vec3(0.94, 1.02, 1.29);
-    blue = mix(blue, vec3(1.04, 1.22, 1.40), low * low);
+    vec3 blue = scattered * (1.22 * rayleigh + 0.42) * vec3(0.67, 0.91, 1.21);
+    blue = mix(blue, vec3(0.91, 1.12, 1.37), low * low);
     vec3 night = mix(vec3(0.004, 0.009, 0.028), vec3(0.025, 0.043, 0.082), low);
     vec3 sky = mix(night, blue, day);
 
@@ -35,11 +35,22 @@ vec3 hnAir(vec3 ray, vec3 sun, float rain) {
     vec3 twilight = mix(vec3(0.041, 0.092, 0.229), vec3(0.645, 0.247, 0.21), low);
     twilight += vec3(1.29, 0.405, 0.036) * low * forward * forward;
     sky = mix(sky, twilight, dusk);
+    // Long paths near the setting sun carry amber light. The opposite
+    // horizon keeps a cool shadow below a thin band of rose.
+    float late = hnLateSun(sun);
+    float altitude = max(0.0,ray.y);
+    float band = exp2(-4.9 * altitude);
+    float west = smoothstep(-0.29,0.93,mu);
+    float rose = max(0.0,4.0*band*(1.0-band));
+    vec3 evening = mix(vec3(0.26,0.344,0.513),vec3(1.31,0.44,0.104),west);
+    evening += rose * mix(vec3(0.32,0.078,0.06),vec3(0.38,0.12,0.033),west);
+    float warmth = late*(1.0-0.54*dusk);
+    sky = mix(sky,evening,min(1.0,warmth*(1.38*band+0.19*rose)));
     float haze = 0.027 + 0.039 * low;
     vec3 aureole = hnSunTint(sun) * (haze * hnPhase(mu, 0.768) * smoothstep(-0.104, 0.09, sun.y));
     aureole += vec3(0.004, 0.007, 0.011) * hnPhase(-mu, 0.741) * (1.0 - day);
-    vec3 overcast = mix(vec3(0.014, 0.024, 0.042), vec3(0.235, 0.312, 0.417), day);
-    overcast *= 1.0 + 1.02 * low;
+    vec3 overcast = mix(vec3(0.014, 0.024, 0.042), vec3(0.138, 0.195, 0.241), day);
+    overcast *= 1.0 + 1.36 * low;
     vec3 radiance=mix(sky, overcast, rain * 0.94) + aureole * hnAerosolTint * (1.0 - rain);
     return radiance*exp(-0.5*column*hnAbsorption);
 }
@@ -109,7 +120,7 @@ float hnCloudVisibility(vec3 relative, vec3 sun, float rain, float time) {
            + hnBankThickness(dir) * 0.34;
     // Coarse cloud density at the light ray's intersection with the deck.
     float field = 0.56 * hnNoise(p) + 0.255 * hnNoise(hnRollUV(p, 0.34, time)) + 0.0925;
-    return 1.0 - 0.45 * weight * smoothstep(-0.072, 0.153, field - hnCover(rain));
+    return 1.0 - 0.68 * weight * smoothstep(-0.042, 0.158, field - hnCover(rain));
 #else
     return 1.0;
 #endif
@@ -117,9 +128,15 @@ float hnCloudVisibility(vec3 relative, vec3 sun, float rain, float time) {
 
 #if HN_CLOUD_STEPS > 0
 float hnCloudThreshold(float h, float cover) {
-    float crown = h - 0.29;
+    float crown = h - 0.36;
     float h2 = h * h;
-    return cover + 0.28 * crown * crown + 0.13 * h2 * h2;
+    return cover + 0.45 * crown * crown + 0.084 * h2 * h2 * h2;
+}
+
+// Shear the smaller lobes back across the main roll. Use this same shape
+// along the light ray to distinguish exposed shoulders from shaded folds.
+vec2 hnCloudLobe(vec2 q, float h) {
+    return hnCloudTurn * q + vec2(1.72 - h * 0.6, 4.13 + h * 0.23);
 }
 
 // Integrate opacity, attenuated direct light and hemispheric fill. Optical
@@ -133,26 +150,32 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
     float transmit = 1.0;
     vec2 scatter = vec2(0.0);
     vec2 lightStep = hnBankThickness(lightDir);
+    float jitter=reflection ? 0.0 : 0.54*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))))-0.5);
+    float detail = 1.0 - 0.54 * smoothstep(0.53, 1.62, dot(span, span));
     for (int i = 0; i < HN_CLOUD_STEPS; ++i) {
         if (i >= count || transmit < 0.018) break;
         // Break up separated slices along oblique cloud edges.
-        float jitter=reflection ? 0.0 : 0.67*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))))-0.5);
         float h = (float(i) + 0.5 + jitter) * stride;
         vec2 p = base + span * h;
         vec2 q = hnRollUV(p, h, time);
-        float field = 0.56 * hnNoise(p) + 0.255 * hnNoise(q);
+        float roll = hnNoise(q);
+        float field = 0.56 * hnNoise(p) + 0.255 * roll + 0.0925;
         float threshold = hnCloudThreshold(h, cover);
-        if (field + 0.228 < threshold - 0.049) continue;
-        vec2 r = hnCloudTurn * q + vec2(1.72 - h * 0.6, 4.13 + h * 0.23);
-        field += 0.125 * hnNoise(r) + 0.03;
+        // Largest possible positive residual from the three finer bands.
+        if (field + 0.1515 < threshold - 0.049) continue;
+        vec2 r = hnCloudLobe(q, h);
+        float lobe = hnNoise(r);
+        field += 0.163 * (lobe - 0.5);
 #if HN_CLOUD_STEPS >= 5
         if (!reflection) {
-            vec2 fine = hnCloudTurn * r + h;
-            field += 0.082 * (hnNoise(fine) - 0.5);
+            // Bend the frayed edges around the parent lobe. Reduce fine
+            // contrast where the oblique march can skip a whole detail cell.
+            vec2 fine = hnCloudTurn * r + vec2(0.60 * h + 0.57 * lobe, -0.64 * h + 0.47 * roll);
+            float tuft = hnNoise(fine);
+            field += 0.095 * detail * (tuft - 0.5);
 #if HN_CLOUD_STEPS >= 9
-            vec2 erosion = hnCloudTurn * fine;
-            field += 0.035 * (hnNoise(erosion) - 0.5);
-            field += 0.014 * (hnNoise(hnCloudTurn * erosion) - 0.5);
+            vec2 erosion = hnCloudTurn * fine + 0.48 * tuft;
+            field += 0.045 * detail * (hnNoise(erosion) - 0.5);
 #endif
         }
 #endif
@@ -162,19 +185,40 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
         // Probe up the light ray at a coarser frequency than the visible
         // edge. Dense interiors absorb the beam while exposed wisps glow.
         float remaining = 1.0 - h;
-        float h1 = h + 0.25 * remaining;
-        vec2 p1 = p + lightStep * (0.25 * remaining);
+        float h1 = h + 0.213 * remaining;
+        vec2 p1 = p + lightStep * (0.213 * remaining);
         float field1 = 0.56 * hnNoise(p1) + 0.22;
 #if HN_CLOUD_STEPS >= 7
-        if (!reflection) field1 += 0.255 * (hnNoise(hnRollUV(p1, h1, time)) - 0.5);
+        if (!reflection) {
+            vec2 q1 = hnRollUV(p1, h1, time);
+            field1 += 0.255 * (hnNoise(q1) - 0.5);
+#if HN_CLOUD_STEPS >= 9
+            // Spend the finest density octave on directional shading instead.
+            field1 += 0.163 * (hnNoise(hnCloudLobe(q1, h1)) - 0.5);
 #endif
-        float depth = smoothstep(-0.065, 0.154, field1 - hnCloudThreshold(h1, cover));
+        }
+#endif
+        float blocker = field1 - hnCloudThreshold(h1, cover);
+        float depth = smoothstep(-0.058, 0.144, blocker);
+        float exposure = smoothstep(-0.03, 0.125, field - threshold - blocker);
         float path = remaining * (1.0 + dot(lightStep, lightStep));
-        float direct = exp(-path * (0.68 * density + 3.32 * depth));
-        float fill = 0.54 + 0.34 * h + 0.49 * (1.0 - density);
+        float direct = exp(-path * (0.31 * density + 3.5 * depth)) * (0.74 + 0.75 * exposure);
+        float fill = 0.355 + 0.53 * h + 0.32 * (1.0 - density) + 0.29 * (1.0 - depth);
         float intercept = 1.0 - exp(-opticalStep * density);
         scatter += transmit * intercept * vec2(direct, fill);
         transmit *= 1.0 - intercept;
+    }
+    // A thin, stretched veil above the deck. Advect it with the bank origin
+    // and composite behind the integrated cumulus, including on water.
+    if (transmit > 0.018 && rain < 1.0) {
+        vec2 high = base + 1.34 * span;
+        vec2 shear = vec2(0.95 * high.x - 0.27 * high.y, 1.13 * high.x + 3.99 * high.y);
+        float streak = hnNoise(shear);
+        float broken = hnNoise(2.75 * shear + 1.36 * streak);
+        float veil = 0.22 * (1.0 - rain) * smoothstep(cover + 0.061, cover + 0.331,
+                                                     0.61 * streak + 0.39 * broken);
+        scatter += transmit * veil * vec2(0.50, 0.95);
+        transmit *= 1.0 - veil;
     }
     return vec3(1.0 - transmit, scatter);
 }
@@ -212,6 +256,8 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigi
         // Late light persists aloft after the ground turns to shade.
         beam += vec3(0.94, 0.285, 0.077) * dusk * clear * (1.0 - smoothstep(0.0, 0.16, sun.y));
         vec3 fill = hnSkyFill(sun, rain) * vec3(1.55, 1.38, 1.21);
+        // Skylight on the underside receives some ground-bounced sunset.
+        fill += vec3(0.205,0.044,0.017)*hnLateSun(sun)*clear*(0.35+0.65*max(mu,0.0));
         beam *= smoothstep(0.0, 0.088, abs(sun.y + 0.118));
         vec3 lit = cloud.z * fill + cloud.y * beam * (0.95 + 0.24 * phase);
         float fade = smoothstep(0.022, 0.17, ray.y);

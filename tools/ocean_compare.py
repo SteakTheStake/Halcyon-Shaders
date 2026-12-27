@@ -53,15 +53,22 @@ def ocean_run(number):
     return root, report, name, options, mesh, chunks, median, peak
 
 
-def build(before, after):
+def build(before, after, surface=False):
     a, old, left, first, mesh_a, chunks_a, cost_a, peak_a = ocean_run(before)
     b, new, right, second, mesh_b, chunks_b, cost_b, peak_b = ocean_run(after)
     if old["driver_sha256"] != new["driver_sha256"] or chunks_a != chunks_b:
         raise ValueError("Camera driver or chunk count differs")
     changed = sorted(k for k in first.keys() & second.keys() if first[k] != second[k])
-    if changed:
+    if surface:
+        if (old["pack_sha256"] != new["pack_sha256"] or mesh_a != mesh_b
+                or changed != ["HN_GRID"]):
+            raise ValueError("A surface comparison requires one build and only a different pixel grid")
+        def label(grid):
+            return f"{grid}×{grid}" if grid != "0" else "Smooth"
+        left, right = label(first["HN_GRID"]), label(second["HN_GRID"])
+    elif changed:
         raise ValueError("Different effective options " + ", ".join(changed))
-    if old["pack_sha256"] == new["pack_sha256"] and mesh_a == mesh_b:
+    elif old["pack_sha256"] == new["pack_sha256"] and mesh_a == mesh_b:
         raise ValueError("Expected different archives or displacement settings")
     if left == right:
         left, right = f"Run {before}", f"Run {after}"
@@ -82,12 +89,13 @@ def build(before, after):
     )
     page = Path(__file__).with_name("review.html").read_text(encoding="utf8")
     page = re.sub(r"<footer>.*?</footer>", f"<footer>{footer}</footer>", page, flags=re.S)
-    for key, value in dict(TITLE="Ocean swells", MODE=mode, BASE=left, CURRENT=right,
+    title = "Surface detail" if surface else "Ocean swells"
+    for key, value in dict(TITLE=title, MODE="Fixed exposure" if surface else mode, BASE=left, CURRENT=right,
                            KEY="hidden", ROUTE="null", DATA=json.dumps(pairs)).items():
         page = page.replace("@@" + key + "@@", value)
     if "@@" in page:
         raise ValueError("Unfilled template field")
-    target = OUT/"Ocean.html"
+    target = OUT/("Surface.html" if surface else "Ocean.html")
     target.write_text(page, encoding="utf8")
     print(f"{left} vs {right}, {len(pairs)} pairs, {target}")
 
@@ -96,5 +104,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=int)
     parser.add_argument("after", type=int)
+    parser.add_argument("--surface", action="store_true", help="Compare two grid sizes in the same archive")
     args = parser.parse_args()
-    build(args.before, args.after)
+    build(args.before, args.after, args.surface)

@@ -27,7 +27,17 @@ uniform float pixelWidth;
 void main() {
     vec3 front=vec3(2.0*texcoord-1.0,-2.0);
     vec3 face=vec3(0,0,1);
-    if(glacier!=0) {
+    if(glacier>=4) {
+        vec3 pos=front*6.0-cameraPosition;
+        if(glacier<6) {
+            vec3 base=vec3(0.84), n;
+            vec4 optical;
+            hnSnow(pos,face,pixelWidth,base,n,optical);
+            result=glacier==4 ? vec4(base,optical.a) : vec4(n,optical.a);
+        } else {
+            result=vec4(hnStrata(pos,vec3(0.5),pixelWidth,glacier==7),1.0);
+        }
+    } else if(glacier!=0) {
         vec3 block=glacier==1 ? vec3(0,1,0) : face;
         vec3 base=vec3(0.33,0.47,0.79), n;
         vec4 optical;
@@ -74,6 +84,28 @@ void main() {
         frame = np.frombuffer(self.output.read(), "f4").reshape(self.size, self.size, 4)
         self.assertTrue(np.isfinite(frame).all())
         return frame
+
+    def test_snow_grains(self):
+        crust=self.draw(glacier=4)
+        slopes=self.draw(glacier=5)
+        moved=self.draw(glacier=4,camera=(-2.25,2.625,15.5))
+        far=self.draw(glacier=5,footprint=0.3)
+        np.testing.assert_allclose(crust,moved,atol=1e-5)
+        np.testing.assert_allclose(np.linalg.norm(slopes[...,:3],axis=-1),1.0,atol=2e-6)
+        self.assertGreater(crust[...,2].mean(),crust[...,0].mean())
+        self.assertGreater(crust[...,3].std(),0.025)
+        np.testing.assert_allclose(far[...,3],0.65,atol=1e-6)
+        self.assertLess(far[...,0].std(),slopes[...,0].std())
+
+    def test_layered_rock(self):
+        rock=self.draw(glacier=6)
+        sand=self.draw(glacier=7)
+        moved=self.draw(glacier=6,camera=(8.25,-31.875,-12.25))
+        np.testing.assert_allclose(rock,moved,atol=1e-5)
+        self.assertGreater(rock[...,0].std(),0.05)
+        self.assertLess(sand[...,0].std(),0.5*rock[...,0].std())
+        self.assertGreater(rock.min(),0.0)
+        self.assertLess(rock[...,:3].max(),1.0)
 
     def test_frozen_caps_and_faces(self):
         cap=self.draw(glacier=1)
