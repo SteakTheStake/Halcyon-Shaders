@@ -4,8 +4,16 @@ uniform int renderStage;
 #endif
 uniform sampler2D gtexture;
 in vec2 atlas;
-#if HN_LIGHT_GLASS == 1
+#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
+    #define HN_BOTANICAL_CASTER
+    flat in vec4 plantTile;
+    in vec3 plantRelative;
+    #include "/lib/botanical.glsl"
+#endif
+#if HN_LIGHT_GLASS == 1 || defined HN_BOTANICAL_CASTER
     flat in int casterMaterial;
+#endif
+#if HN_LIGHT_GLASS == 1
     in vec3 casterTint;
     #include "/lib/transmission.glsl"
     const vec4 shadowcolor0ClearColor=vec4(0.0,0.0,0.0,1.0);
@@ -13,6 +21,9 @@ in vec2 atlas;
 /* RENDERTARGETS: 0 */
 void main() {
     vec4 sampleColor=texture(gtexture,atlas);
+    #ifdef HN_BOTANICAL_CASTER
+        sampleColor=hnBotanical(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,sampleColor);
+    #endif
     #if HN_LIGHT_GLASS == 1
         bool pane=renderStage==MC_RENDER_STAGE_TERRAIN_TRANSLUCENT && casterMaterial==116;
         if (renderStage==MC_RENDER_STAGE_TERRAIN_TRANSLUCENT && !pane) discard;

@@ -121,8 +121,12 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         skyReturn+=skyLight*clear*horizon*(0.36*towards*towards-0.097);
         // Indirect illumination under a canopy loses more sky at low
         // angles. Leave block light intact so lanterns still read in shade.
-        skyReturn*=1.0-clear*(1.0-sky)*0.28;
+        skyReturn*=1.0-clear*(1.0-sky)*0.18;
+        // A small, warm diffuse return reaches the underside of foliage and
+        // shaded trunks. It vanishes underground as the sky channel closes.
+        skyReturn+=ground*(0.42+1.32*(1.0-sky))*(1.0-up*up)*keyWeight;
         vec3 skyAmbient=sky*skyReturn*shadeFill;
+        skyAmbient+=ground*(0.24*light.y*(1.0-sky)*keyWeight);
         fill+=skyAmbient;
         vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure*(1.0+0.16*clear));
         #ifdef HN_TERRAIN
@@ -152,8 +156,9 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         if(leaves) {
             float forward=pow(max(0.0,dot(-v,l)),4.0);
             vec3 leaf=sqrt(max(base,vec3(0.0)));
-            if(hnCanopy(kind)) leaf*=vec3(0.90,1.02,0.64);
-            else if(kind!=120) leaf*=vec3(0.84,0.94,0.50);
+            float chlorophyll=smoothstep(0.0,0.055,base.g-0.5*(base.r+base.b));
+            vec3 filterColor=hnCanopy(kind) ? vec3(1.00,0.93,0.61) : vec3(0.91,0.89,0.55);
+            leaf*=mix(vec3(1.0),filterColor,chlorophyll);
             float through=max(-nl,0.0);
             direct+=beam*leaf*(0.065+through*(0.31+0.71*forward)
                     +0.19*forward*(1.0-nv));
@@ -169,14 +174,14 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         #else
             vec3 l=normalize(vec3(-1,0.52,-0.25));
         #endif
-        vec3 islandSky=mix(vec3(0.123,0.086,0.218),vec3(0.453,0.414,0.746),up);
-        direct=vec3(0.83,0.54,0.30)*HN_LIGHT_CONTRAST*(diffuse*max(dot(n,l),0.0)+hnSpecular(n,v,l,rough,f0));
+        vec3 islandSky=mix(vec3(0.030,0.034,0.053),vec3(0.110,0.147,0.223),up);
+        direct=vec3(0.54,0.48,0.39)*HN_LIGHT_CONTRAST*(diffuse*max(dot(n,l),0.0)+hnSpecular(n,v,l,rough,f0));
         #if HN_ORBIT == 1
             hnOrbitLight(p,n,v,base,kind,frameTimeCounter,islandSky,direct);
         #endif
         fill+=islandSky;
     #else
-        fill+=mix(vec3(0.29,0.053,0.015),vec3(0.11,0.062,0.086),up)+hnLinear(fogColor)*0.45;
+        fill+=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),up)+hnLinear(fogColor)*0.29;
     #endif
     #if HN_DIAGNOSTIC == 6
         return keyOnly;

@@ -95,9 +95,17 @@ vec3 hnAirParticles(vec3 rgb,vec3 ray,float distanceToHit,vec3 sun) {
                 #ifdef HN_OVERWORLD
                     if(leaf) {
                         vec3 axis=vec3(cos(spin),0.36,sin(spin));
-                        float side=dot(delta,axis);
-                        float leafMask=1.0-smoothstep(0.00042,0.00080,r2-0.67*side*side);
-                        vec3 pigment=mix(vec3(0.11,0.073,0.012),vec3(0.64,0.25,0.027),random.z);
+                        vec3 minor=cross(ray,axis);
+                        minor*=inversesqrt(max(0.003,dot(minor,minor)));
+                        float alongLeaf=dot(delta,cross(minor,ray))/0.044;
+                        float curl=sin(2.0*spin+phase);
+                        float side=dot(delta,minor)/(0.013+0.007*curl)+0.23*alongLeaf*alongLeaf;
+                        float width=1.0-abs(alongLeaf)*(0.78+0.22*alongLeaf);
+                        width+=0.059*sin(27.0*alongLeaf+random.x);
+                        float edge=abs(side)-width;
+                        float leafMask=(1.0-smoothstep(-0.12,0.12,edge))*(1.0-smoothstep(0.84,1.0,abs(alongLeaf)));
+                        vec3 pigment=mix(vec3(0.082,0.075,0.025),vec3(0.38,0.153,0.035),random.z);
+                        pigment*=0.91+0.23*curl+0.18*clamp(5.0*side,-1.0,1.0)+0.24*exp(-abs(side)*15.0);
                         rgb=mix(rgb,pigment,fade*life*leafMask*forest);
                     } else if(insect) {
                         float pulse=smoothstep(0.22,0.96,sin(phase+rate*(1000.0+floor(random.z*970.0))));

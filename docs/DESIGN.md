@@ -4,6 +4,8 @@
 
 The [land and light guide](LAND.md) maps the material, vegetation, lighting, cave, climate, Nether, End and lens stages to their controls and tests. Preserve the same undeformed coordinates in the terrain and caster programs. Test the nearest colored pane in front of an opaque wall before changing the shadow buffers. Keep the held-light contribution independent of direct sun and before exposure. Test both hands and a thin intervening pillar. Preserve the shared phase between planetary motion and the island light.
 
+Keep texture reconstruction local to the surface that needs it. Reconstruct pigment within one sprite and use a separate signal for its fine relief. Filter each frequency by projected size. Test orientation with vertical and horizontal logs, full bark and cut ends. Preserve a mapped material's normals, alpha and pigment. Verify any change to foliage coverage against the shadow caster at the same distance. Check the [terrain guide](LAND.md#reading-the-surface) before changing grid behavior.
+
 This is a living design specification. [STATUS.md](STATUS.md) is the record of shipped code and tests. Everything described as a target, planned pass or future experiment is open work. [AGENTS.md](../AGENTS.md) is the short operating checklist.
 
 ## 1. What should survive every revision

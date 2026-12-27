@@ -1,4 +1,18 @@
-# Light on land · Preview 22
+# Light on land · Preview 23
+
+[Compare Preview 22 and 23](../out/Realism.html) in the quarry, below the canopy, underground, in the basalt delta and in the End. Use the split control on the post beside the lantern, then on the cut end of the horizontal log.
+
+## Reading the surface
+
+[Terrain Microstructure](../shaders/lib/surface.glsl) works with **Procedural Terrain Relief**. Off keeps the block texels. Natural blends adjacent opaque texels on eligible 16-pixel faces and supplies the missing fine scale with material-specific normals and color. Fine adds a smaller grain when the camera is close enough. Larger tiles keep their existing sampling. The reconstruction checks the apparent sprite extent, so a cropped model face can fall outside the supported set. The original LabPBR material takes priority wherever the pack reports an authored surface.
+
+- **Rock and sand** share broad local color with different relief. Follow one fracture across nearby faces. Its two walls should catch light differently. Sand should have individual dark grains up close, with no sharp grain at the horizon.
+- **Logs and boards** follow different grain directions. Cut rings belong on the ends of logs. A wood block with bark on all faces keeps bark on the ends too. Inspect a fallen trunk beside an upright post.
+- **Grass and flowers** keep their biome tint. Short crossing strokes break up the ground. Near the camera, the terrain and shadow passes reconstruct the same 16-pixel cutout contour. This step fades out at 12 blocks, skips crops and seagrass and is disabled with LabPBR. A custom 16-pixel sprite on an eligible plant still goes through it. Flowers remain intersecting game meshes.
+- **Nether** channels break through darker crust and harden into stationary seams on magma. With Natural Relief and Terrain Microstructure enabled, the lava pattern varies inside the block grid. The grid control still applies to water.
+- **End** light falls off toward the dark side of the giant. Compare the rings as they cross the disk, open sky and the shadow. The rounded cube remains the default. The spherical option uses the same illumination model.
+
+## Other scenes
 
 Follow a shadow from a moving branch across the ground. Walk under colored glass, then take two different lights underground. In the Nether look along the foot of a basalt column. In the End check that a moving light belongs to something in the sky.
 

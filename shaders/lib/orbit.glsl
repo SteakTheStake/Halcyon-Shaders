@@ -46,9 +46,13 @@ vec4 hnRings(float r, float w) {
     float fineGap = hnRingBand(r,1.982,1.994,w) + hnRingBand(r,1.732,1.744,w);
     float dust = hnRingBand(r,1.46,2.31,w)*(0.15+0.10*ripple);
     float depth = (0.35*inner + grain*(ice+gold) + dust)*(1.0-0.86*fineGap);
-    vec3 tint = mix(vec3(0.27,0.32,0.73),vec3(1.42,0.68,0.37),smoothstep(1.46,2.06,r));
-    tint = mix(tint,vec3(1.26,0.93,0.88),0.64*ice);
-    return vec4(tint*depth*(0.75+0.30*grain),min(0.96,depth));
+    // Optical depth and reflected light are separate. The least dense
+    // material still lets the background show through between ringlets.
+    float cover=1.0-exp2(-1.78*depth);
+    vec3 tint=mix(vec3(0.19,0.22,0.27),vec3(0.47,0.36,0.24),smoothstep(1.46,2.06,r));
+    tint=mix(tint,vec3(0.43,0.46,0.49),0.72*ice);
+    float sediment=0.82+0.13*ripple+0.19*grain;
+    return vec4(tint*cover*sediment,cover);
 }
 
 #if HN_ORBIT == 1
@@ -89,22 +93,23 @@ void hnOrbitLight(vec3 p,vec3 n,vec3 v,vec3 base,int kind,float time,
                   inout vec3 islandSky,inout vec3 direct) {
     float shadow=hnIslandShade(cameraPosition+p,time);
     direct*=1.0-0.91*shadow;
-    islandSky*=mix(vec3(1.0),vec3(0.39,0.48,0.79),shadow);
+    islandSky*=mix(vec3(1.0),vec3(0.47,0.54,0.68),shadow);
     if(kind!=127) return;
-    // Mother-of-pearl veins stay on the mineral. Only their thin-film hue
-    // depends on view angle. Use two projections so no face loses its grain.
+    // Thin strata catch light at grazing angles. Limit the reflection to
+    // light arriving from the sky so shaded stone cannot glow on its own.
     vec3 point=hnEffectPos(p);
     vec2 st=point.xz+vec2(0.61,-0.83)*point.y;
     float nearField=1.0-smoothstep(13.0,38.0,length(p));
-    float grain=hnNoise(st*0.96);
-    float strata=hnNoise(0.32*st+vec2(0.38*grain,0.0));
-    float vein=1.0-smoothstep(0.014,0.11,abs(strata-0.52));
+    if(nearField<=0.0) return;
+    float grain=hnNoise(st*3.76);
+    float strata=hnNoise(st*vec2(0.57,1.4)+vec2(0.16*grain,0.0));
+    float vein=1.0-smoothstep(0.012,0.085,abs(strata-0.52));
     float grazing=1.0-clamp(dot(n,v),0.0,1.0);
-    vec3 nacre=0.5+0.5*cos(vec3(1.1,3.7,4.9)+7.8*grazing+5.3*grain);
-    float crystal=nearField*(0.16+0.84*vein);
-    islandSky*=1.0+crystal*(nacre-0.64)*0.68;
-    direct+=crystal*(0.19+0.42*grazing)*sqrt(max(base,vec3(0.0)))
-           *(vec3(0.14,0.38,0.68)+nacre)*(0.64+0.36*shadow);
+    vec3 nacre=mix(vec3(0.81,0.89,1.0),vec3(1.0,0.92,0.79),strata);
+    float crystal=nearField*(0.19+0.59*vein+0.22*grain);
+    vec3 sheen=islandSky*nacre*(0.035+0.43*grazing*grazing)*crystal;
+    islandSky*=1.0+nearField*(0.18*(grain-0.50)-0.065*vein);
+    direct+=sheen*sqrt(max(base,vec3(0.0)));
 }
 #endif
 #endif

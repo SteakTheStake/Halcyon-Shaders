@@ -1,6 +1,13 @@
+vec3 hnLandPos(vec3 relative) {
+    #if HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        return cameraPosition+relative;
+    #else
+        return hnEffectPos(relative);
+    #endif
+}
 // Analytic derivative of a continuous lattice height. Sampling fades out
 // before a pore becomes smaller than a pixel.
-vec2 hnReliefSlope(vec2 p) {
+vec3 hnHeightSlope(vec2 p) {
     vec2 i=floor(p), f=fract(p);
     vec2 a=f*f*(3.0-2.0*f);
     vec2 d=6.0*f*(1.0-f);
@@ -8,14 +15,19 @@ vec2 hnReliefSlope(vec2 p) {
     float n10=hnHash(i+vec2(1,0));
     float n01=hnHash(i+vec2(0,1));
     float n11=hnHash(i+vec2(1,1));
-    return d*vec2(mix(n10-n00,n11-n01,a.y),mix(n01-n00,n11-n10,a.x));
+    float height=mix(mix(n00,n10,a.x),mix(n01,n11,a.x),a.y);
+    return vec3(height,d*vec2(mix(n10-n00,n11-n01,a.y),mix(n01-n00,n11-n10,a.x)));
+}
+
+vec2 hnReliefSlope(vec2 p) {
+    return hnHeightSlope(p).yz;
 }
 
 vec3 hnNaturalNormal(vec3 position,vec3 normal,float footprint,bool sediment) {
     vec3 alignment=abs(normal);
     vec3 u=alignment.x>max(alignment.y,alignment.z) ? vec3(0,0,1) : vec3(1,0,0);
     vec3 v=alignment.y>max(alignment.x,alignment.z) ? vec3(0,0,1) : vec3(0,1,0);
-    vec3 p=hnEffectPos(position);
+    vec3 p=hnLandPos(position);
     vec2 uv=vec2(dot(p,u),dot(p,v));
     float broad=1.0-smoothstep(0.065,0.36,footprint);
     float fine=1.0-smoothstep(0.019,0.11,footprint);
@@ -32,7 +44,7 @@ vec3 hnNaturalNormal(vec3 position,vec3 normal,float footprint,bool sediment) {
 // Fold a sloping bed of rock through the terrain. An oblique projection
 // keeps the mineral bands continuous around a step and across block faces.
 vec3 hnStrata(vec3 position,vec3 base,float footprint,bool sediment) {
-    vec3 p=hnEffectPos(position);
+    vec3 p=hnLandPos(position);
     vec2 bed=vec2(0.73*p.x+0.51*p.z+0.23*p.y,p.y+0.21*p.z-0.16*p.x);
     float field=hnNoise(bed*0.24);
     float layer=hnNoise(vec2(bed.x*0.67,bed.y*1.67+1.35*field));
@@ -47,7 +59,7 @@ vec3 hnStrata(vec3 position,vec3 base,float footprint,bool sediment) {
 // crystals return narrow flashes only where the half vector aligns.
 void hnSnow(vec3 position,vec3 face,float footprint,inout vec3 base,
             out vec3 normal,out vec4 optical) {
-    vec3 p=hnEffectPos(position);
+    vec3 p=hnLandPos(position);
     vec2 uv=vec2(p.x+0.47*p.z-0.29*p.y,p.z+0.82*p.y-0.34*p.x);
     float drift=hnNoise(uv*vec2(0.47,1.46));
     float fade=1.0-smoothstep(0.033,0.155,footprint);
@@ -66,7 +78,7 @@ void hnSnow(vec3 position,vec3 face,float footprint,inout vec3 base,
 // Use one world projection across adjoining blocks, including exposed edges.
 void hnGlacier(vec3 position,vec3 face,float footprint,inout vec3 base,
                out vec3 normal,out vec4 optical,out float transmission) {
-    vec3 p=hnEffectPos(position);
+    vec3 p=hnLandPos(position);
     vec2 sheet=vec2(p.x+0.63*p.z-0.14*p.y,p.y+0.17*p.x-0.24*p.z);
     float fold=hnNoise(sheet*vec2(0.173,0.253));
     float vein=hnNoise(sheet*vec2(0.61,1.23)+vec2(fold,1.85*fold));

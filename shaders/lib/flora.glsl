@@ -63,9 +63,16 @@ vec3 hnPlantOffset(int kind,vec3 relative,vec3 local,vec3 camera,float time,floa
     #endif
 }
 
-// Geometry carries the silhouette and the atlas supplies species color.
-// The existing direct-light path applies transmission under solar visibility.
-// Inputs here are linear, with footprint in world metres per fragment.
+// Integer plant and leaf coordinates keep the markings on the moving card.
+// Independent of the camera, elapsed time, texture atlas and wind phase.
+float hnPlantSeed(vec3 cell) {
+    vec3 q=fract(cell*vec3(0.31721,0.13787,0.23983));
+    q+=dot(q,q.zxy+13.41);
+    return fract((q.x+q.z)*q.y);
+}
+
+// Work in linear light and retain the atlas silhouette. Separate green
+// tissue from fruit, petals and pale foliage before altering its pigments.
 void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,float sky,
                     inout vec3 base,inout vec3 n,inout float ao,inout float transmission) {
     #if HN_VEGETATION > 0
@@ -73,51 +80,90 @@ void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,flo
         bool canopy=hnCanopy(kind) || kind==132;
         bool needle=kind==118;
         bool tall=kind==130 || kind==131;
-        float h=clamp((local.y+(kind==131 ? 1.0 : 0.0))*(tall ? 0.5 : 1.0),0.0,1.0);
-        float detail=1.0-smoothstep(0.009,0.047,footprint);
+        float upper=kind==131 ? 1.0 : 0.0;
+        float h=clamp((local.y+upper)*(tall ? 0.5 : 1.0),0.0,1.0);
+        float detail=1.0-smoothstep(0.008,0.043,footprint);
+        float fine=1.0-smoothstep(0.002,0.012,footprint);
         vec3 tangent=abs(face.y)>0.9 ? vec3(1,0,0) : normalize(vec3(face.z,0.0,-face.x));
-        vec3 axis=cross(face,tangent);
-        vec2 uv=vec2(dot(local,tangent),dot(local,axis));
+        vec3 origin=floor(world-local+0.5);
+        vec3 rest=origin+local;
+        origin.y-=upper;
+        float seed=hnPlantSeed(origin);
+        float excess=max(0.0,base.g-max(base.r,base.b));
+        float green=smoothstep(0.04,0.33,excess/max(base.g,0.005));
         float sunny=smoothstep(0.44,1.0,sky);
+        float exposure=sunny;
+        float dry=0.0;
+
         if(canopy) {
-            // Cool the shaded interior and warm exposed growth. Limit the
-            // shift on blossom and pale leaves by testing the incoming tint.
-            float green=smoothstep(0.0,0.085,base.g-0.5*(base.r+base.b));
-            float dapple=sin(dot(world,vec3(0.84,1.21,-0.69))
-                             +0.77*sin(dot(world,vec3(-1.34,0.63,0.88))));
-            float top=clamp(sunny*(0.64+0.28*face.y+0.12*dapple),0.0,1.0);
-            vec3 tip=needle ? vec3(1.06,1.04,0.99) : vec3(1.20,1.07,0.88);
-            base*=mix(vec3(1.0),mix(vec3(0.85,0.94,1.13),tip,top),green);
-            base*=1.0+0.054*dapple;
-            ao*=mix(0.91,1.0,top);
+            // Vary the balance of cool shade and warm new growth over
+            // several blocks. Local relief comes from folded tissue below.
+            float dapple=sin(dot(rest,vec3(0.84,1.21,-0.69))
+                            +0.77*sin(dot(rest,vec3(-1.34,0.63,0.88))));
+            exposure=clamp(sunny*(0.66+0.28*face.y+0.14*dapple),0.0,1.0);
+            base*=1.0+0.046*dapple;
+            ao*=mix(0.93,1.0,exposure);
             float vein=0.0;
             if(detail>0.0) {
-                // A gently bent midrib, paired secondary veins and a fold
-                // about the midrib. The fold has zero slope at cell borders.
-                vec2 tile=uv*(needle ? vec2(10.0,3.0) : vec2(4.0,3.0));
+                vec2 uv=vec2(dot(local,tangent),dot(local,cross(face,tangent)));
+                vec2 tile=uv*(needle ? vec2(13.0,3.8) : vec2(5.6,4.5));
+                tile+=vec2(0.67*tile.y,0.0)*(seed-0.5)+seed*vec2(7.37,5.14);
+                tile.x+=0.39*floor(tile.y);
+                float leaf=hnPlantSeed(vec3(floor(tile),seed));
                 float v=fract(tile.y);
-                float u=fract(tile.x+0.16*sin(6.2831853*v)+0.23*floor(tile.y))-0.5;
-                float ribs=abs(fract(3.0*v-1.65*abs(u)+0.5)-0.5);
-                float fine=1.0-smoothstep(0.003,0.019,footprint);
-                float limb=1.0-smoothstep(0.018,0.11,abs(u));
-                float fork=1.0-smoothstep(0.036,0.17,ribs);
-                float taper=4.0*v*(1.0-v);
-                vein=max(limb,fork*0.68*fine)*taper*detail;
-                float fold=sin(6.2831853*u)*taper*(needle ? fine : detail);
-                n=normalize(n+0.105*fold*tangent+axis*(0.048*fold*(1.0-2.0*v)));
-                base*=1.0+0.095*vein;
+                float span=4.0*v*(1.0-v);
+                float u=fract(tile.x)-0.5+0.26*(leaf-0.5)*span;
+                // Stop the ridge before the leaf edge. The same fold
+                // governs normal, pigment and backlit thickness.
+                float body=span*(1.0-smoothstep(0.21,0.49,abs(u)));
+                float ridge=1.0-smoothstep(0.016,0.12,abs(u));
+                float ribs=abs(fract(v*(2.7+1.8*leaf)-1.52*abs(u)+0.5)-0.5);
+                float branches=needle ? 0.0 : fine*(1.0-smoothstep(0.025,0.19,ribs));
+                float tissue=body*(needle ? fine : detail);
+                vein=max(ridge,0.68*branches)*tissue;
+                float fold=clamp(u*9.0,-1.0,1.0)*tissue;
+                vec3 axis=cross(face,tangent);
+                n=normalize(n+tangent*(0.158*fold+0.085*(leaf-0.5)*tissue)
+                              +axis*(0.12*(v-0.5)*tissue+0.038*vein));
+                base*=1.0+tissue*(0.24*(leaf-0.5)-0.067*fold)+0.11*vein;
+                dry=smoothstep(0.76,0.99,leaf)*tissue*(0.5+0.5*v);
             }
-            // Thicker ribs scatter less light through the underside.
-            transmission+=(needle ? 0.095 : (kind==119 ? 0.19 : 0.245))*(1.0-0.75*vein);
+            transmission+=(needle ? 0.09 : (kind==119 ? 0.17 : 0.21))*(1.0-0.82*vein);
         } else {
-            // Preserve petal hue and keep the base shaded where stems cross.
             float tip=smoothstep(0.04,0.93,h);
-            float blade=detail*sin(uv.x*46.0+2.0*h+0.64*sin(uv.x*13.0));
-            ao*=mix(0.80,1.0,smoothstep(0.0,0.64,h));
-            base*=mix(0.88,1.055,tip)+0.035*blade;
-            n=normalize(n+vec3(0.0,0.18+0.24*tip,0.0)+0.085*blade*tangent);
-            transmission+=mix(0.06,kind==120 ? 0.27 : 0.19,tip);
+            float rib=0.0;
+            if(detail>0.0) {
+                // Continuous stem coordinates through both halves of a
+                // tall plant. Vary the pitch and lean between clumps.
+                float x=dot(local-0.5,tangent);
+                float row=x*(12.3+3.7*seed)+6.18*seed;
+                row+=h*(1.42*seed-0.71+0.43*sin(x*9.0+3.9*seed));
+                float blade=hnPlantSeed(vec3(floor(row),seed,0.0));
+                float u=fract(row)-0.5;
+                float width=1.0-smoothstep(0.31,0.5,abs(u));
+                float fold=clamp(5.0*u,-1.0,1.0)*width;
+                rib=(1.0-smoothstep(0.025,0.18,abs(u)))*fine;
+                // Hairline striations also give pale petals a fine texture
+                // without shifting their hue toward the color of the stem.
+                float fiber=sin(19.0*u+blade*6.28+h*3.1)*fine*width;
+                float tissue=mix(0.47,1.0,green);
+                base*=1.0+tissue*(detail*width*(0.22*(blade-0.5)-0.078*fold)
+                               +0.094*rib+0.043*fiber);
+                n=normalize(n+tangent*(detail*tissue*(0.19*fold+0.046*fiber)));
+                dry=smoothstep(0.64,0.96,blade)*width*detail*(0.24+0.76*h*h);
+            }
+            ao*=mix(0.79,1.0,smoothstep(0.0,0.64,h));
+            base*=mix(0.89,1.0,tip);
+            n=normalize(n+vec3(0.0,0.16+0.21*tip,0.0));
+            transmission+=mix(0.052,kind==120 ? 0.22 : 0.165,tip)*(1.0-0.5*rib*green);
         }
+
+        // Redistribute a fraction of excess green into the red and blue
+        // channels. Keep shadowed foliage cooler and needle tips less gold.
+        vec3 shade=vec3(0.132,-0.091,0.197);
+        vec3 sunlit=needle ? vec3(0.176,-0.082,0.117) : vec3(0.292,-0.108,0.073);
+        base+=excess*green*mix(shade,sunlit,exposure);
+        base*=1.0+green*dry*vec3(0.36,-0.16,-0.17);
     #endif
 }
 #endif

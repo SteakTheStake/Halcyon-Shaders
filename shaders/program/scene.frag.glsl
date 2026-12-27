@@ -33,6 +33,12 @@
 uniform sampler2D gtexture;
 #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1
     #include "/lib/relief.glsl"
+    #if HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        #include "/lib/surface.glsl"
+        #if defined HN_OVERWORLD && HN_VEGETATION > 0 && HN_LABPBR == 0
+            #include "/lib/botanical.glsl"
+        #endif
+    #endif
     #if defined HN_OVERWORLD && HN_PATINA > 0
         #include "/lib/patina.glsl"
     #endif
@@ -41,7 +47,7 @@ uniform sampler2D gtexture;
     #define HN_LAB_READER
     #include "/lib/labpbr.glsl"
 #endif
-#if defined HN_TERRAIN && HN_LABPBR == 1
+#if defined HN_TERRAIN && (HN_LABPBR == 1 || (HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0))
     flat in vec2 atlasMidpoint;
     flat in vec2 atlasHalfTile;
 #endif
@@ -132,6 +138,9 @@ void main() {
             vec4 texel=texture(gtexture,atlas);
         #endif
     #endif
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
+        texel=hnBotanical(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,texel);
+    #endif
     float alpha=texel.a;
     float ao=1.0;
     #if defined HN_TERRAIN || defined HN_TRANSLUCENT
@@ -152,6 +161,12 @@ void main() {
         // can use a mapped normal without a terrain atlas midpoint.
         if(material!=101 && material!=103 && material!=109)
             authored=hnLabMaterial(materialUV,uvDX,uvDY,base,frame,n,ao,optical,surfaceMaterial);
+    #endif
+    #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        bool nativeSurface=!authored && alpha>0.99 && hnGroundMaterial(material)
+                          && hnLowResolutionTile(atlasHalfTile);
+        if((nativeSurface || (material==113 && !authored && hnLowResolutionTile(atlasHalfTile))) && materialFootprint<0.075)
+            base=hnGroundColor(materialUV,atlasMidpoint,atlasHalfTile,tint.rgb,base,materialFootprint);
     #endif
     #if defined HN_TERRAIN || defined HN_TRANSLUCENT
         if(hnMolten(material)) {
@@ -177,11 +192,15 @@ void main() {
                 else if(material==110 || material==111 || material==129)
                     base=hnStrata(relativePos,base,materialFootprint,material==111);
                 #if HN_PATINA > 0
-                    if(material==110 || material==111 || material==115 || material==128 || material==129 || hnMetal(material))
+                    if(material==110 || material==111 || hnTimberBlock(material) || material==128 || material==129 || hnMetal(material))
                         hnWeatherSurface(material,relativePos,geometryNormal,materialFootprint,illumination.y,ao,base,n);
                 #endif
             }
         #endif
+    #endif
+    #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        if(nativeSurface)
+            hnSurfaceDetail(material,relativePos,geometryNormal,materialFootprint,base,n);
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
         if(!authored && hnFoliage(material))
@@ -193,7 +212,7 @@ void main() {
     #endif
     vec3 sun=hnSunWorld();
     #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
-        if(!authored && (material==110 || material==115 || material==129))
+        if(!authored && (material==110 || hnTimberBlock(material) || material==129))
             hnFrost(cameraPosition+relativePos,geometryNormal,materialFootprint,sun,illumination.y,base,n);
     #endif
     vec3 visibility=vec3(1.0);
@@ -232,7 +251,7 @@ void main() {
             if(!authored) color=hnCaveMaterial(material,relativePos+cameraPosition,n,base,illumination,materialFootprint,color);
         #endif
         #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_NATURAL_RELIEF == 1 && HN_PATINA > 0 && HN_DIAGNOSTIC == 0
-            if(!authored && (material==115 || material==128 || hnMetal(material) || material==110 || material==111 || material==114)) {
+            if(!authored && (hnTimberBlock(material) || material==128 || hnMetal(material) || material==110 || material==111 || material==114)) {
                 vec3 sheen=hnGrainLight(material,relativePos,n,geometryNormal,base,sun.y>=0.0 ? sun : -sun,materialFootprint);
                 sheen*=hnDirectLight(sun,rainStrength)*visibility*smoothstep(0.43,0.93,illumination.y);
                 color+=sheen;

@@ -1,10 +1,16 @@
 # Halcyon Native
 
-**Development Preview 22** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 23** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
-## New in Preview 22
+## New in Preview 23
+
+Look closely at cut logs, sand, snow and rock in sunlight. **Terrain Microstructure** reconstructs full 16-pixel faces and gives them material-specific relief. Natural is the default. Fine adds smaller grains. Off restores the original texel edges. The effect requires Natural Relief and skips authored LabPBR materials.
+
+Daylight color now protects neutral highlights and controls very saturated foliage. The Nether has cooling lava rafts with thin incandescent breaks. In the End, look for the dark limb of the planet through translucent rings.
+
+## Preview 22
 
 Walk through a grove at sunset, enter a chapel through stained sunlight and take a soul torch underground. Living Vegetation moves plants and their shadows together. Surface Weathering adds wood fibers, mineral deposits and fine reflections to unmapped terrain. Cave Lighting picks up held items in either hand. Their shadows use visible depth, so offscreen walls can leak light.
 

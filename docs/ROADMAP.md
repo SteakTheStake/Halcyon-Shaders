@@ -2,6 +2,12 @@
 
 **Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
 
+## Material realism
+
+Preview 23 targets the difference between a flat block texture and a surface that catches the light. Use [the paired views](../out/Realism.html) and [surface controls](LAND.md#reading-the-surface). Start with the post and its end grain, then look across the meadow in rain, across the darker lava rafts and toward the shadow on the rings.
+
+The next visual review needs a walk past a tree at the 12-block transition, a grazing pass along grass and a real resource pack with 16-pixel plants and higher-resolution rock. Repeat that walk with Natural, Fine and Off. Check for boiling along shallow slopes, sliding markings, a floating contact shadow and ragged alpha coverage. Also inspect a large continuous cliff across the mirrored detail boundary. A synthetic distant-camera test cannot measure temporal shimmer in play.
+
 ## Land, light and photography
 
 Preview 22 covers the eight stages in the [land and light guide](LAND.md). Review [standard against detailed](../out/LandDetail.html) and [the transit and hand studies](../out/Transit.html). Start with the stained window, shaded floor and dark room. Check the shadow of a moving crown and a narrow pillar from both sides.

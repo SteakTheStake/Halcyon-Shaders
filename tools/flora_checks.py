@@ -14,8 +14,8 @@ import numpy as np
 PROBE = """
 uniform int kind;
 uniform float rain, height, footprint, skylight;
-uniform vec3 eye, block;
-uniform bool wrap;
+uniform vec3 eye, block, pigment;
+uniform bool wrap, displaced, seam;
 layout(location=0) out vec4 offsets;
 layout(location=1) out vec4 albedo;
 layout(location=2) out vec4 normal;
@@ -25,10 +25,13 @@ void main() {
     vec3 local=vec3(0.0,height,1.0);
     vec3 world=block+local;
     offsets=vec4(hnPlantOffset(kind,world-eye,local,eye,t,rain),1.0);
-    vec3 face=vec3(0,0,1), n=face, base=vec3(0.14,0.38,0.08);
+    vec3 face=vec3(0,0,1), n=face, base=pigment;
     float ao=1.0, through=0.0;
     local=vec3(uv,1.0);
-    hnPlantSurface(kind,block+local,local,face,footprint,skylight,base,n,ao,through);
+    if(seam) local.y=height;
+    world=block+local;
+    if(displaced) world+=hnPlantOffset(kind,world-eye,local,eye,t,rain);
+    hnPlantSurface(kind,world,local,face,footprint,skylight,base,n,ao,through);
     albedo=vec4(base,ao);
     normal=vec4(n,through);
 }
@@ -60,10 +63,12 @@ class FloraChecks(unittest.TestCase):
         target.use()
 
     def sample(self, kind=105, height=1.0, *, level=1, rain=0.0, footprint=0.002,
-               skylight=1.0, eye=(-0.25, 64.5, -2.25), block=(-5, 63, -6), wrap=False):
+               skylight=1.0, eye=(-0.25, 64.5, -2.25), block=(-5, 63, -6), wrap=False,
+               pigment=(0.14, 0.38, 0.08), displaced=False, seam=False):
         pg, vao = self.draws[level]
         for name, value in dict(kind=kind, height=height, rain=rain, footprint=footprint,
-                                skylight=skylight, eye=eye, block=block, wrap=wrap).items():
+                                skylight=skylight, eye=eye, block=block, wrap=wrap,
+                                pigment=pigment, displaced=displaced, seam=seam).items():
             if name in pg:
                 pg[name].value = value
         vao.render(vertices=3)
@@ -108,6 +113,32 @@ class FloraChecks(unittest.TestCase):
         self.assertGreater(motion[119], motion[118])
         fine = self.sample(117, level=2)[0]
         self.assertGreater(np.linalg.norm(fine-self.sample(117)[0]), 0.0001)
+
+    def test_petal_hue_and_green_tissue(self):
+        for kind, pigment in ((120, (0.05, 0.13, 0.67)), (120, (0.88, 0.85, 0.81)),
+                              (131, (0.82, 0.36, 0.04)), (117, (0.79, 0.25, 0.46))):
+            # Preserve red, yellow and blue flowers as well as pale petals.
+            rgb = self.sample(kind, pigment=pigment)[1][:, :, :3]
+            gains = rgb/np.array(pigment)
+            self.assertLess(np.ptp(gains, axis=2).max(), 2e-6)
+            self.assertGreater(rgb[:, :, 0].std(), 0.0005)
+        stem = self.sample(120)[1][:, :, :3].mean((0, 1))
+        self.assertGreater(stem[0], 0.17)
+        self.assertTrue(0.27 < stem[1] < 0.38)
+        self.assertGreater(stem[2], 0.08)
+
+    def test_surface_stays_on_the_moving_card(self):
+        for kind in (105, 117, 118, 119, 120, 130, 131, 132):
+            _, base, normal = self.sample(kind)
+            _, moved, tilted = self.sample(kind, level=2, rain=1, displaced=True)
+            np.testing.assert_allclose(moved, base, atol=1e-5)
+            np.testing.assert_allclose(tilted, normal, atol=1e-5)
+        _, lower, lower_n = self.sample(130, 1, seam=True)
+        _, upper, upper_n = self.sample(131, 0, seam=True, block=(-5, 64, -6))
+        np.testing.assert_allclose(lower, upper, atol=1e-6)
+        np.testing.assert_allclose(lower_n, upper_n, atol=1e-6)
+        adjacent = self.sample(105, block=(-4, 63, -6))[2]
+        self.assertGreater(np.mean(np.abs(adjacent[:, :, 0]-self.sample(105)[2][:, :, 0])), 0.02)
 
     def test_veins_and_root_shadow(self):
         _, lit, near = self.sample(117)

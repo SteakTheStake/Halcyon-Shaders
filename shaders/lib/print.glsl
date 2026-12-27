@@ -58,8 +58,14 @@ vec3 hnPrint(vec3 scene,vec2 uv,float tick,float meterEV) {
     vec3 c=clamp(scene*exp2(ev),0.0,512.0);
     float y=hnLuma(c);
     #if HN_FILM == 1 && HN_STOCK == 1
-        c=mix(vec3(y),c,1.028);
-        c*=mix(vec3(0.944,1.018,1.086),vec3(1.076,1.012,0.924),smoothstep(0.06,0.90,y));
+        // Keep neutral highlights neutral. Bring the most saturated
+        // midtones in first and spare intense self-luminous colors.
+        float peak=max(c.r,max(c.g,c.b));
+        float purity=(peak-min(c.r,min(c.g,c.b)))/max(0.001,peak);
+        float dye=0.062+0.104*smoothstep(0.33,0.94,purity);
+        c=mix(c,vec3(y),dye*(1.0-smoothstep(1.0,3.2,peak)));
+        vec3 balance=mix(vec3(0.961,1.006,1.048),vec3(1.044,1.006,0.951),smoothstep(0.04,0.72,y));
+        c*=mix(balance,vec3(1.0),smoothstep(0.88,2.7,y));
     #elif HN_FILM == 1 && HN_STOCK == 2
         c*=mix(vec3(0.76,0.94,1.19),vec3(1.12,0.96,0.83),smoothstep(0.14,1.18,y));
     #elif HN_FILM == 1 && HN_STOCK == 3

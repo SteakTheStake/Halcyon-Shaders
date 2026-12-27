@@ -1,3 +1,39 @@
+# Halcyon Native Preview 23
+
+[Compare the 14 scenes](../out/Realism.html) · [Surface controls](LAND.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Native ZIP](../out/previous/preview23final.zip)
+
+The 222-file archive has SHA-256 `554556838265a803d1fcfba9e2cc94ec02ebf989158bcdcad60d31e35064223a`. Evidence under `out/` is local. The shader uses the game's existing textures and meshes. High, the 16 × 16 water grid and rounded cube planet are unchanged. Terrain Microstructure starts on Natural. The water and cloud algorithms have not changed. The Daylight print affects the whole view.
+
+## Matched game scenes
+
+Runs [122](../out/play-122/results.json) and [124](../out/play-124/results.json) compare the exact Preview 22 and 23 archives. Both ran the same scene driver in isolated Iris clients at eight chunks, fixed Daylight exposure and identical poses and weather commands. Animation phases can differ. The comparison generator verified those settings. A local script exercised every navigation button and all three split presets, including the pairing of all 28 original frames.
+
+- **Quarry.** Look at the post and the cut end of the fallen log [before](../out/play-122/frames/quarry.png) and [after](../out/play-124/frames/quarry.png). Bark follows the tree's axis. End grain appears on cut logs, with all-bark wood excluded. The rock on the right changed from mean display RGB (131, 133, 131) to (133, 133, 130). The 95th percentile of absolute horizontal differences in display luma rose from 4.0 to 8.1 levels. This measures local contrast, including noise.
+- **Wildflowers.** [Before](../out/play-122/frames/wildflowers.png) and [after](../out/play-124/frames/wildflowers.png) show the new nearby leaf and flower coverage. The green-minus-red difference on the shaded ground dropped from 34.9 to 17.6 display levels. Fine strokes cross the underlying grass texture. The original crossed plant planes, block outlines and lantern texels are still visible.
+- **Caldera.** [Before](../out/play-122/frames/caldera.png) and [after](../out/play-124/frames/caldera.png) show smaller hot channels between cooler rafts. The fire sprite and square ash particles are still present.
+- **Archipelago.** [Before](../out/play-122/frames/archipelago.png) and [after](../out/play-124/frames/archipelago.png) show the darker side of the planet and more transparent rings. In the upper right, the average sky patch changed from (52, 35, 76) to (6, 8, 15). [Fixed regions and measurements](../out/regions23.log)
+
+Run 121 was a working version. Run 123 exposed a truncated axis filter. The corrected mappings passed the new state tests and run 124 logged no block-map or shader parsing errors. GPU checks also caught a very faint underside fissure and an interpolation difference in stationary magma. Both were corrected. The original grid-pair assertion runs with microstructure off and its companion checks sub-grid detail with it on.
+
+## Performance and verification
+
+Each cell shows median / 95th / 99th percentile in milliseconds over 96 stationary GPU draws after 24 warm-ups, at 2560 × 1440 on an RTX 3070.
+
+| Scene | Preview 22, run 122 | Preview 23, run 124 |
+| --- | --- | --- |
+| Wildflowers | 12.457 / 14.825 / 15.321 | 15.635 / 19.575 / 29.211 |
+| Vault | 10.070 / 12.067 / 14.350 | 12.318 / 15.704 / 17.445 |
+| Caldera | 7.536 / 9.225 / 11.068 | 10.026 / 11.928 / 15.378 |
+
+The GPU was already around 80% busy between runs. The integrated server also logged tick delays during the test. Preview 22 alone measured 6.003 ms in the earlier meadow run 119 and 12.457 ms in run 122. These sessions cannot isolate a whole-game cost or establish a steady frame rate. Repeat in both orders on an idle device and check the meadow's slowest frames before increasing the default.
+
+[The isolated material benchmark](../out/surface-bench25.log) alternates the order of Off, Natural and Fine, measuring 96 draws each with one close material occupying the full screen. Against Off, Natural added 0.246 ms for granite, 0.294 ms for timber or turf, and 0.079 ms for petals. Fine added 0.301, 0.338, 0.347 and 0.079 ms respectively. This omits shadows, geometry, overdraw and post-processing. Use `python -B tools/surface_bench.py` to repeat.
+
+All [182 tests](../out/full25.log) and [seven archive checks](../out/pack23.log) passed. The focused lighting, material, sky, terrain, thermal, motion and optical tests passed separately. [Study renders](../out/study25.log), [cascade measurements](../out/cascade25.log) and [paired atmospheric probes](../out/bench25.log) completed. The near and distant tests cover a synthetic camera shift and 131,072-block repeat. They cannot verify every resource pack, every view distance or temporal stability during a real walk.
+The [hardware matrix](../out/matrix25.log) passed all 51 cases including the five quality levels, mapped materials with Fine or Off, and the relief bypass. It covered 2,637 program instances and 1,028 distinct driver links. The [Distant Horizons default](../out/matrix25-basic.log) passed 51 more links. This tests compilation and linking. The comparison captures used ordinary terrain.
+
+The staged sources rebuilt the exact game archive. The installer verified the MintRay-Lab copy, [retained Preview 22](../out/previous/2026-12-27_11-50-28_0f14f785f66c.zip) and left Iris selection and saved options unchanged.
+
 # Halcyon Native Preview 22
 
 [Land and light guide](LAND.md) · [14 paired views](../out/Land.html) · [Detail comparison](../out/LandDetail.html) · [Eclipse and torches](../out/Transit.html) · [Repeat these tests](PLAYTEST.md#land-and-light)

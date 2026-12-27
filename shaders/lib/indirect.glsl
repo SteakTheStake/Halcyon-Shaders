@@ -27,7 +27,7 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
         vec2 stepUV=1.0/vec2(size);
         float focal=0.5*float(size.y)/gbufferProjectionInverse[1][1];
         float span=clamp(focal*1.35/max(-origin.z,0.1),4.0,0.104*float(size.y));
-        float blocked=0.0;
+        float blocked=0.0,contact=0.0;
         vec3 returned=vec3(0.0);
         // Fixed spiral, denser at contacts. Changing the sampling budget
         // changes resolution without temporal noise or a history buffer.
@@ -46,6 +46,7 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
             float w=facing*max(0.0,1.0-d2*0.30);
             if(w<=0.0) continue;
             blocked+=w;
+            contact+=w*(1.0-smoothstep(0.0025,0.076,d2));
             vec4 neighbor=texelFetch(colortex5,at,0);
             float send=1.0;
             if(neighbor.a>0.08) {
@@ -66,6 +67,9 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
         // Limit loss on brightly sunlit faces, where direct light dominates.
         float ambientFraction=1.0/(1.0+2.5*hnLuma(scene));
         occlusion=min(0.48,blocked*scale*1.48)*ambientFraction;
+        // Retain short-range contact at the foot of sunlit objects. Reuse
+        // the same visible hemisphere, including edge and reach rejection.
+        occlusion+=min(0.30,contact*scale*4.3)*(1.0-occlusion);
         #if defined HN_OVERWORLD && HN_TRACE_GI >= 1
             return scene*(1.0-occlusion);
         #else

@@ -18,8 +18,10 @@ out vec2 atlas,illumination;
 out vec4 tint;
 out vec3 relativePos,faceNormal;
 flat out int material;
+flat out vec2 atlasMidpoint,atlasHalfTile;
 void main()""").replace("gl_Position=", """
     atlas=texcoord;
+    atlasMidpoint=atlasHalfTile=vec2(0.5);
     tint=vec4(1.0);
     material=block;
     illumination=vec2(1.0,0.0);
@@ -35,10 +37,10 @@ class LavaChecks(unittest.TestCase):
         cls.ctx=gl.create_standalone_context(require=430)
         cls.addClassCleanup(cls.ctx.release)
 
-    def fixture(self, detail=2, grid=16, diagnostic=0, intensity=1.0):
+    def fixture(self, detail=2, grid=16, diagnostic=0, intensity=1.0, surface=1):
         src=expand(ROOT/"shaders/program/scene.frag.glsl")
         settings=dict(HN_LAVA_DETAIL=detail,HN_GRID=grid,HN_LAVA_INTENSITY=intensity,
-                      HN_DIAGNOSTIC=diagnostic,HN_LABPBR=0)
+                      HN_DIAGNOSTIC=diagnostic,HN_LABPBR=0,HN_SURFACE_DETAIL=surface)
         for key,value in settings.items():
             src=re.sub(r"^#define "+key+r" \S+",f"#define {key} {value}",src,flags=re.M)
         src=src.replace("gl_FragData[0]","lit").replace("gl_FragData[1]","receiverOut")
@@ -104,7 +106,10 @@ layout(location=1) out vec4 receiverOut;
         _,lake=render()
         _,panned=render(eye=(-2.125,1.5,-0.375))
         np.testing.assert_allclose(lake,panned,atol=1e-5)
-        np.testing.assert_allclose(lake[:,0::2],lake[:,1::2],atol=1e-5)
+        self.assertGreater(np.mean(abs(lake[:,0::2]-lake[:,1::2])),0.001)
+        # The original block grid is still available independently of lava complexity.
+        _,gridded=self.fixture(surface=0)()
+        np.testing.assert_allclose(gridded[:,0::2],gridded[:,1::2],atol=1e-5)
 
     def test_other_materials_and_atlas(self):
         render=self.fixture()

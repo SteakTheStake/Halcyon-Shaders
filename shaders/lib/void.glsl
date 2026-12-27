@@ -50,10 +50,11 @@ vec3 hnStarStream(vec2 plane,float time,float pixel) {
     float reach=(1.0-smoothstep(3.8,5.6,abs(x)))*(1.0-smoothstep(0.36,0.74,abs(y)));
     if(reach<=0.0) return vec3(0.0);
     float phase=mod(time,180.0)/180.0;
-    float wire=y+0.12*sin(1.74*x+0.7);
     float veil=hnNoise(vec2(1.1*x+0.47*sin(6.2831853*phase),4.2*y));
-    vec3 tint=mix(vec3(0.13,0.61,1.38),vec3(0.98,0.35,0.71),veil);
-    vec3 dust=tint*veil*(0.17*exp2(-12.0*y*y)+0.29*exp2(-43.0*abs(wire)));
+    float wire=y+0.12*sin(1.74*x+0.7)+0.21*(veil-0.5);
+    float knots=hnNoise(vec2(4.5*x,21.0*wire)+2.2*veil);
+    vec3 tint=mix(vec3(0.38,0.52,0.75),vec3(0.81,0.76,0.65),knots);
+    vec3 dust=tint*veil*knots*(0.017*exp2(-12.0*y*y)+0.040*exp2(-37.0*abs(wire)));
     for(int j=0;j<2;j++) {
         float k=float(j);
         vec2 uv=vec2(x,k==0.0 ? y : wire)*(5.0+3.0*k)+vec2(64.0*phase*(1.0+k),7.3*k);
@@ -61,13 +62,14 @@ vec3 hnStarStream(vec2 plane,float time,float pixel) {
         cell.x=mod(cell.x,64.0);
         float seed=hnHash(cell);
         vec2 delta=fract(uv)-vec2(0.34+0.30*seed,0.18+0.64*hnHash(cell+1.51));
-        float width=0.022+0.039*seed*seed;
+        float width=0.009+0.036*seed*seed;
         float variance=width*width+0.25*pixel*pixel*(25.0+39.0*k);
         float knot=exp2(-dot(delta,delta)/variance)*(width*width/variance);
         float tail=exp2(-abs(delta.x)*14.0-abs(delta.y)*57.0)
                   *(1.0-smoothstep(0.21,0.33,abs(delta.x)));
         float strength=exp2(-24.0*(k==0.0 ? y*y : wire*wire));
-        dust+=mix(tint,vec3(0.64,1.43,2.14),seed)*(knot+0.17*tail)*strength*(0.38+2.6*seed*seed);
+        float power=seed*seed*seed;
+        dust+=mix(tint,vec3(0.83,0.92,1.0),seed)*(knot+0.016*tail)*strength*(0.04+2.9*power*power);
     }
     return dust*reach;
 }
@@ -88,7 +90,7 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     vec3 normal = normalize(q - clamp(q, vec3(-hnCore), vec3(hnCore)));
     float facing = clamp(dot(normal, v), 0.0, 1.0);
     // The high cloud deck curves away from the sun even above a flat face.
-    vec3 deck = normalize(mix(normal,normalize(q),0.64));
+    vec3 deck = normalize(mix(normal,normalize(q),0.79));
     float direct = dot(deck, sun);
 
     // Advect only the cloud texture. The geometric silhouette stays fixed.
@@ -108,10 +110,10 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     float stripes = 0.51 + 0.24 * sin(lat * 18.0 + 1.6)
                    + 0.13 * sin(lat * 46.0) + 0.17 * (streak - 0.5)
                    + 0.07 * sin(lat * 113.0) * exp2(-3600.0 * w * w);
-    vec3 cloud = mix(vec3(0.056, 0.115, 0.25), vec3(0.44, 0.83, 0.97), stripes);
+    vec3 cloud = mix(vec3(0.095,0.145,0.174),vec3(0.74,0.79,0.77),clamp(stripes,0.0,1.0));
     float warm = (1.0 - smoothstep(0.055, 0.11, abs(lat - 0.25)))
                + 0.74 * (1.0 - smoothstep(0.014, 0.069, abs(lat + 0.38)));
-    cloud = mix(cloud, vec3(1.11, 0.53, 0.20) * (0.52 + stripes), warm);
+    cloud = mix(cloud,vec3(0.60,0.412,0.293)*(0.52+stripes),0.68*warm);
     // Shear wisps along the wind belts. The polar face needs its own
     // projection or every trace there collapses into a single stripe.
     vec2 sheet = mix(uv, q.xz * vec2(0.8,0.62), abs(normal.y));
@@ -129,24 +131,29 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     float wall = exp2(-18.0*(radius-0.48)*(radius-0.48));
     float high = hnNoise(sheet*vec2(14.0,36.0)+vec2(-2.3*lane,vapor*1.7));
     float tendrils = smoothstep(0.35,0.81,high*0.55+fluff*0.45);
-    vec3 lower = mix(vec3(0.114,0.032,0.074),vec3(0.91,0.32,0.138),clamp(stripes,0.0,1.0));
+    vec3 lower = mix(vec3(0.12,0.084,0.065),vec3(0.80,0.65,0.51),clamp(stripes,0.0,1.0));
     lower *= (0.56 + 0.88*fluff)*(0.79+0.48*storm);
-    cloud = mix(lower,cloud*vec3(1.32,0.71,0.56),0.23+0.31*tendrils);
-    cloud = mix(cloud,vec3(1.48,0.74,0.42),0.56*tendrils+0.33*wall*high);
-    cloud += vec3(1.27,0.78,0.51)*eye;
+    // Darker, ragged vortex core beneath a bright collar of high clouds.
+    float polar=smoothstep(0.34,0.93,abs(lat));
+    cloud=mix(lower,cloud,0.21+0.40*polar+0.24*tendrils);
+    cloud=mix(cloud,vec3(0.87,0.78,0.67),0.29*tendrils+0.55*wall*high);
+    float fold=1.0-smoothstep(0.012,0.088,abs(high+0.24*(vapor-0.5)-0.51));
+    cloud*=1.0-0.29*fold*detail;
+    cloud=mix(cloud,vec3(0.34,0.127,0.068)*(0.51+0.83*vapor),eye);
 
     // The ring shadow follows the same plane and radii as the visible rings.
     float shade = 1.0;
     if (q.y < 0.0 && direct > 0.0) {
         float r = hnOrbit(q.xz - sun.xz * (q.y / sun.y));
-        shade -= 0.51 * hnRings(r, max(0.018, w)).a;
+        shade -= 0.76 * hnRings(r, max(0.018, w)).a;
     }
-    float lit = smoothstep(-0.21,0.35,direct);
-    vec3 color = cloud * ((0.18 + 1.18*max(direct,0.0))*lit*shade
-                        + vec3(0.029,0.019,0.067));
-    color += vec3(0.007,0.005,0.028)*(1.0-lit);
-    float rim = 1.0-facing;
-    color += mix(vec3(0.058,0.079,0.24),vec3(1.32,0.59,0.26),lit)*rim*rim;
+    float lit=smoothstep(-0.09,0.15,direct);
+    float beam=max(direct,0.0);
+    // A shallow path into the cloud deck loses contrast near the limb.
+    float slant=1.0-facing;
+    vec3 irradiance=vec3(0.007,0.011,0.021)+lit*shade*(0.048+1.28*beam);
+    vec3 color=cloud*irradiance;
+    color=mix(color,vec3(0.25,0.31,0.40)*irradiance,0.52*slant*slant);
     #if HN_PLANET_LIGHTNING == 1
         // Slow, spatially confined sheet lightning beneath the upper deck.
         float event = time/12.0;
@@ -172,15 +179,15 @@ vec3 hnStars(vec2 uv, float size, float pixel) {
     vec2 d = fract(cell) - (0.21 + 0.58 * center);
     float power = (seed - 0.942) / 0.058;
     power *= power;
-    float sigma = 0.018 + 0.027 * power;
+    float sigma = 0.011 + 0.022 * power;
     float area = sigma * sigma;
     float footprint = size * pixel;
     float variance = area + 0.21 * footprint * footprint;
     float r2 = dot(d, d);
     float point = exp2(-r2 / variance) * (area / variance);
-    float halo = exp2(-r2 * 132.0) * power * 0.10;
-    vec3 tint = mix(vec3(0.47, 0.76, 1.0), vec3(1.0, 0.70, 0.44), center.y);
-    return tint * (point + halo) * (0.35 + 2.25 * power);
+    float halo=exp2(-r2*240.0)*power*power*0.034;
+    vec3 tint=mix(vec3(0.67,0.80,1.0),vec3(1.0,0.87,0.71),center.y);
+    return tint*(point+halo)*(0.23+3.75*power*power);
 }
 
 vec3 hnDeepSky(vec3 ray, float pixel) {
@@ -192,25 +199,26 @@ vec3 hnDeepSky(vec3 ray, float pixel) {
     float dust = hnNoise(a * 17.0 + haze * 2.3);
     float filament = hnNoise(b * 40.0 + dust * 1.1);
     float belt = dot(ray, vec3(0.31, 0.88, -0.36)) + 0.31 * (broad - 0.5);
-    float veil = exp2(-8.0 * belt * belt);
-    float glow = smoothstep(0.27, 0.84, 0.46 * broad + 0.28 * haze
-                                      + 0.17 * dust + 0.09 * filament);
-    vec3 tint = mix(vec3(0.132, 0.027, 0.154), vec3(0.015, 0.030, 0.128), haze);
-    vec3 sky = vec3(0.003, 0.002, 0.016) + tint * glow * (0.17 + 0.83 * veil);
-    sky += vec3(0.026, 0.016, 0.044) * veil * dust * filament;
-
-    float mist = exp2(-17.0*ray.y*ray.y);
-    sky += mist*mix(vec3(0.065,0.026,0.165),vec3(0.56,0.155,0.293),glow)
-         * (0.58+0.56*broad);
-    sky += vec3(0.22,0.046,0.099)*exp2(-52.0*ray.y*ray.y);
+    // A broken galactic band crosses the horizon obliquely. Dust hides
+    // both the distant stellar population and the diffuse light behind it.
+    float veil=exp2(-(11.0+29.0*broad)*belt*belt);
+    float ridge=belt+0.14*(haze-0.5)+0.082*(dust-0.5)+0.029*(filament-0.5);
+    float core=exp2(-185.0*ridge*ridge);
+    float extinction=1.0-0.91*core*smoothstep(0.29,0.68,dust+0.26*(filament-0.5));
+    float knots=hnNoise(a*85.0+vec2(dust,filament)*1.21);
+    float strands=exp2(-86.0*abs(abs(ridge)-0.064+0.038*(knots-0.5)));
+    float glow=veil*(0.15+0.85*haze)*(0.35+0.65*filament);
+    vec3 tint=mix(vec3(0.017,0.026,0.045),vec3(0.053,0.046,0.038),core*dust);
+    vec3 sky=vec3(0.00055,0.00105,0.0030)+tint*extinction
+            *(glow+strands*knots+0.032*broad);
     vec3 face = abs(ray);
     float divisor = max(face.x, max(face.y, face.z));
     vec2 st;
     if (face.x == divisor) st = ray.zy / divisor + vec2(3.0 * sign(ray.x), 0.0);
     else if (face.y == divisor) st = ray.xz / divisor + vec2(6.0 * sign(ray.y), 0.0);
     else st = ray.xy / divisor + vec2(9.0 * sign(ray.z), 0.0);
-    sky += hnStars(st, 41.0, pixel / divisor);
-    sky += 0.50 * hnStars(st + 8.0, 83.0, pixel / divisor);
+    sky+=hnStars(st,48.0,pixel/divisor);
+    sky+=extinction*(0.19+0.96*veil)*hnStars(st+8.0,126.0,pixel/divisor);
     return sky;
 }
 
@@ -227,28 +235,47 @@ vec3 hnCompanion(vec3 sky, vec2 xy, float width, bool moon, float time) {
     float w = clamp(width,0.002,0.3);
     float cover = 1.0-smoothstep(-w,w,d);
     float light = clamp(0.62-0.41*xy.x+0.3*xy.y,0.0,1.0);
-    if (!moon) sky += vec3(0.062,0.30,0.72)*light*exp2(-10.5*max(d,0.0))*(1.0-smoothstep(2.4,3.6,dot(xy,xy)));
+    if (!moon) sky+=vec3(0.037,0.106,0.225)*light*exp2(-21.0*max(d,0.0))
+                  *(1.0-smoothstep(2.4,3.6,dot(xy,xy)));
     if (cover<=0.0) return sky;
     vec3 q = hnSurface(p,view);
-    vec3 n = normalize(mix(q-clamp(q,vec3(-hnCore),vec3(hnCore)),q,0.35));
-    float day = max(0.0,dot(n,normalize(-east+0.54*north+0.25*view)));
+    vec3 n = normalize(mix(q-clamp(q,vec3(-hnCore),vec3(hnCore)),q,0.68));
     vec2 uv = vec2(q.x-0.71*q.z,q.y+0.24*q.z);
     float terrainDetail = hnNoise(uv*31.0);
     float ridges = hnNoise(uv*9.2+0.37*terrainDetail);
     float shelf = hnNoise(uv*2.45+0.37*ridges+0.09*terrainDetail);
-    vec3 surface = vec3(0.75,0.71,0.74)*(0.45+0.55*ridges);
-    if (!moon) {
+    vec3 surface=vec3(0.45,0.417,0.386)*(0.44+0.56*ridges);
+    if (moon) {
+        // Shallow bowls and raised rims are most legible across the terminator.
+        // Keep each complete profile within one cell and filter the tiny moon.
+        vec2 cell=uv*4.0;
+        vec2 id=floor(cell);
+        vec2 center=vec2(hnHash(id+3.7),hnHash(id-4.1));
+        vec2 delta=fract(cell)-(0.38+0.24*center);
+        float r=length(delta)/(0.12+0.13*center.x);
+        float detail=1.0-smoothstep(0.045,0.16,w);
+        float rim=exp2(-38.0*(r-0.91)*(r-0.91))*detail;
+        float bowl=(1.0-smoothstep(0.12,0.94,r))*detail;
+        n=normalize(n+(east*delta.x+north*delta.y)*(0.92*rim-1.64*bowl));
+        surface*=1.0+0.24*rim-0.31*bowl;
+    } else {
         float land = smoothstep(0.48-w,0.51+w,shelf+0.27*(ridges-0.5));
-        vec3 terrain = mix(vec3(0.040,0.195,0.062),vec3(0.57,0.36,0.18),smoothstep(0.4,0.75,ridges));
-        surface = mix(vec3(0.009,0.051,0.185),terrain,land);
+        vec3 terrain=mix(vec3(0.059,0.102,0.069),vec3(0.37,0.27,0.165),smoothstep(0.4,0.75,ridges));
+        surface=mix(vec3(0.013,0.049,0.093),terrain,land);
         float wind = 0.48*sin(time*0.015707963);
         vec2 deckUV = uv*vec2(5.5,12.0)+vec2(wind,2.6*shelf);
         float clouds = 0.63*hnNoise(deckUV)+0.37*hnNoise(3.6*deckUV+ridges);
         float ice = smoothstep(0.84,1.06,abs(q.y)+0.35*(ridges-0.62));
         surface = mix(surface,vec3(0.95,0.96,1.0),max(ice*0.72,smoothstep(0.52,0.86,clouds)));
     }
-    vec3 body = surface*(vec3(0.062,0.058,0.142)+1.44*day);
-    if (!moon) body += vec3(0.11,0.38,0.87)*light*exp2(-8.0*abs(d));
+    // Rotate the giant's sun vector from its tilted plane back to the sky.
+    float day=max(0.0,dot(n,normalize(-0.918*east+0.348*north+0.06*view)));
+    vec3 body=surface*(vec3(0.013,0.017,0.025)+1.16*day);
+    if (!moon) {
+        float slant=1.0-clamp(dot(n,view),0.0,1.0);
+        body=mix(body,vec3(0.055,0.129,0.22)*day,0.56*slant*slant);
+        body+=vec3(0.090,0.235,0.48)*light*light*exp2(-12.0*abs(d));
+    }
     return mix(sky,body,cover);
 }
 #endif
@@ -278,15 +305,15 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
         vec2 tail = tangent-vec2(-0.31-0.24*age,0.26-0.11*age);
         tail.y -= tail.x*(0.27+0.44*tail.x);
         float fade = smoothstep(0.0,0.11,age)*(1.0-smoothstep(0.79,1.0,age));
-        float spread = 0.003+0.056*max(0.0,tail.x)+0.38*pixel;
+        float spread = 0.0018+0.039*max(0.0,tail.x)+0.38*pixel;
         float plume = exp2(-abs(tail.y)/spread)*exp2(-max(tail.x*29.0,-tail.x*450.0));
-        float nucleus = exp2(-dot(tail,tail)/(0.000024+pixel*pixel));
-        sky += fade*(vec3(0.42,0.94,2.95)*plume+vec3(4.3,5.9,9.0)*nucleus);
+        float nucleus = exp2(-dot(tail,tail)/(0.000009+pixel*pixel));
+        sky+=fade*(vec3(0.113,0.175,0.238)*plume+vec3(2.6,3.1,3.65)*nucleus);
     #endif
     #if HN_END_COMPANIONS == 1
         vec2 solar = tangent-vec2(-0.71,0.22);
         float separation = length(solar);
-        sky += vec3(1.0,0.73,0.41)*(0.75*exp2(-66.0*separation)
+        sky += vec3(1.0,0.85,0.68)*(0.35*exp2(-81.0*separation)
             + 6.5*(1.0-smoothstep(0.004-pixel,0.004+pixel,separation)));
         sky = hnCompanion(sky,(tangent-vec2(-0.645,0.085))/0.012,pixel/0.012,true,time);
         sky = hnCompanion(sky,(tangent-vec2(-0.55,0.075))/0.055,pixel/0.055,false,time);
@@ -315,10 +342,10 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
 
     vec3 p = plane.x * side + plane.y * up;
     float limb = hnLimb(p, v);
-    float exposure = clamp(0.52 + 0.42 * dot(p, sun), 0.12, 1.0);
+    float exposure=smoothstep(-0.21,0.91,dot(p,sun));
     float outer = max(limb, 0.0);
-    vec3 scatter = mix(vec3(0.083,0.103,0.36),vec3(1.29,0.53,0.24),exposure);
-    sky += scatter*exposure*0.26*exp2(-9.0*outer);
+    vec3 scatter=mix(vec3(0.009,0.017,0.031),vec3(0.71,0.64,0.55),exposure);
+    sky+=scatter*exposure*0.092*exp2(-28.0*outer);
     float coverage = 1.0 - smoothstep(-w, w, limb);
     vec3 body = vec3(0.0);
     if (coverage > 0.0) {
@@ -331,8 +358,10 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
         #endif
     }
     vec3 color = mix(sky, body, coverage);
-    // A shallow shoulder spreads the sunlit limb, with a thinner night haze.
-    color += scatter*(0.22+0.74*exposure)*exp2(-abs(limb)*(22.0-10.0*exposure));
+    // The visible scattering layer is thin. Broaden it as the footprint
+    // grows while conserving its integrated brightness in a distant view.
+    float width=0.015+0.65*w;
+    color+=scatter*(0.035+0.43*exposure)*exp2(-abs(limb)/width)*(0.015/width);
 
     if (plane.y < 0.0 || coverage < 1.0) {
         vec3 ring = side * plane.x - front * (plane.y / slope);
@@ -343,7 +372,10 @@ vec3 hnVoid(vec3 ray, float time, float pixel) {
             vec3 lightPlane = (ring - sun * dot(ring, sun)) * sign(sun);
             float shadow = hnLimb(lightPlane, abs(sun));
             float light = mix(1.0, smoothstep(-0.09, 0.08, shadow), step(dot(ring, sun), 0.0));
-            bands.rgb *= mix(vec3(0.067, 0.10, 0.21), vec3(1.0), light);
+            // Grazing sunlight picks out the far edge. The opposite arc
+            // receives only dim planetshine inside the giant's shadow.
+            float incidence=clamp(0.5+0.5*dot(normalize(ring),sun),0.0,1.0);
+            bands.rgb*=mix(vec3(0.021,0.032,0.052),vec3(0.67+0.56*incidence),light);
             float visible = plane.y < 0.0 ? 1.0 : 1.0 - coverage;
             color += (bands.rgb - bands.a * color) * visible;
         }

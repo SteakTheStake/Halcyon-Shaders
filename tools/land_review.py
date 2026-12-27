@@ -81,7 +81,11 @@ def inspect(number):
     return root, report, times, label, effective
 
 
-def compare(before, current, name, scenes, control=False):
+def compare(before, current, name, scenes, control=False, linked=False):
+    def frame(root, key):
+        data = capture(root, key)  # Also validates the PNG format and resolution.
+        return f"{root.name}/frames/{key}.png" if linked else data
+
     a, left, ta, base, x = inspect(before)
     b, right, tb, label, y = inspect(current)
     if any(left.get(k) != right.get(k) for k in ("driver_sha256", "poses", "chunks", "dh")):
@@ -106,7 +110,7 @@ def compare(before, current, name, scenes, control=False):
     pairs = []
     for key in scenes or LAND_FRAMES:
         title, note = SCENES[key]
-        pair = dict(name=title, note=note, off=capture(a, key), on=capture(b, key))
+        pair = dict(name=title, note=note, off=frame(a, key), on=frame(b, key))
         if key in ta:
             pair["times"] = [left["chunks"], tb[key][1], ta[key][1]]
         pairs.append(pair)
@@ -117,12 +121,12 @@ def compare(before, current, name, scenes, control=False):
     write_page(name, "From meadow to void", base, label, pairs, footer)
 
 
-def build(before, current, detail=None, name=None, scenes=None, events=None):
+def build(before, current, detail=None, name=None, scenes=None, events=None, linked=False):
     if name and not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise ValueError("Use a simple filename without extension")
-    compare(before, current, name, scenes)
+    compare(before, current, name, scenes, linked=linked)
     if detail is not None:
-        compare(current, detail, (name or "Land") + "Detail", scenes, control=True)
+        compare(current, detail, (name or "Land") + "Detail", scenes, control=True, linked=linked)
     if events is not None:
         event_page(events)
 
@@ -135,4 +139,6 @@ if __name__ == "__main__":
     parser.add_argument("--detail", type=int, help="Additional run with the current ZIP and changed controls")
     parser.add_argument("--name", help="Output filename in out without extension")
     parser.add_argument("--scenes", choices=LAND_FRAMES, nargs="+", help="Include only these shots in the given order")
+    parser.add_argument("--linked", action="store_true",
+                        help="Link local frame folders in comparisons to avoid duplicating the PNG files")
     build(**vars(parser.parse_args()))

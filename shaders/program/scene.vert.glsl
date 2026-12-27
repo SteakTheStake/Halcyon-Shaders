@@ -24,7 +24,7 @@ uniform mat4 gbufferModelViewInverse;
     out vec4 waveSlope;
     out vec3 originalWaterPos;
 #endif
-#if defined HN_TERRAIN && HN_LABPBR == 1
+#if defined HN_TERRAIN && (HN_LABPBR == 1 || (HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0))
     in vec2 mc_midTexCoord;
     flat out vec2 atlasMidpoint;
     flat out vec2 atlasHalfTile;
@@ -62,7 +62,7 @@ void main() {
     atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
     illumination=clamp(((gl_TextureMatrix[1]*gl_MultiTexCoord1).xy*16.0-0.5)/15.0,0.0,1.0);
     tint=gl_Color;
-    #if defined HN_TERRAIN && HN_LABPBR == 1
+    #if defined HN_TERRAIN && (HN_LABPBR == 1 || (HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0))
         atlasMidpoint=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
         atlasHalfTile=abs(atlas-atlasMidpoint);
     #endif

@@ -6,6 +6,12 @@ in vec4 at_midBlock;
 in vec2 mc_Entity;
 flat out int casterMaterial;
 out vec3 casterTint;
+#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
+    #define HN_BOTANICAL_CASTER
+    in vec2 mc_midTexCoord;
+    flat out vec4 plantTile;
+    out vec3 plantRelative;
+#endif
 #if HN_VEGETATION > 0
     uniform mat4 shadowModelView;
     uniform float frameTimeCounter;
@@ -70,6 +76,11 @@ void main() {
     atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
     casterMaterial=int(mc_Entity.x+0.5);
     casterTint=gl_Color.rgb;
+    #ifdef HN_BOTANICAL_CASTER
+        vec2 center=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
+        plantTile=vec4(center,abs(atlas-center));
+        plantRelative=vec3(0.0);
+    #endif
     gl_Position=ftransform();
     #if HN_VEGETATION > 0
         if(hnFoliage(casterMaterial)) {
@@ -77,6 +88,9 @@ void main() {
             vec3 rel=(shadowModelViewInverse*eye).xyz;
             vec3 move=hnPlantOffset(casterMaterial,rel,vec3(0.5)-at_midBlock.xyz/64.0,cameraPosition,frameTimeCounter,rainStrength);
             gl_Position=gl_ProjectionMatrix*(eye+shadowModelView*vec4(move,0.0));
+            #ifdef HN_BOTANICAL_CASTER
+                plantRelative=rel+move;
+            #endif
         }
     #endif
 }

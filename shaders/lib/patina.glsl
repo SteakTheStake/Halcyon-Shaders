@@ -22,12 +22,14 @@ void hnWeatherSurface(int id,vec3 relative,vec3 face,float pixel,float sky,float
     float stain=hnNoise(projected*0.61+region*1.7);
     vec2 relief=vec2(0.0);
     vec3 tint=vec3(1.0);
-    if(id==115 || id==128) {
-        vec2 grain=id==128 ? uv.yx : uv;
+    if(hnTimberBlock(id) || id==128) {
+        bool horizontal=id==128 || abs(dot(hnTrunkAxis(id),u))>0.5;
+        vec2 grain=horizontal ? uv.yx : uv;
         float whorl=hnNoise(grain*vec2(1.8,0.81)+region);
         vec2 cut=grain*vec2(12.4,1.58)+vec2(1.53*whorl+0.46*stain,0.0);
         relief=hnReliefSlope(cut)*vec2(0.154,0.044);
-        if(id==128) relief=relief.yx*0.54;
+        if(horizontal) relief=relief.yx;
+        if(id==128) relief*=0.54;
         float fiber=hnNoise(cut);
         float bleach=sky*sky*(0.28+0.62*region)*smoothstep(0.28,0.94,stain);
         tint*=mix(vec3(0.69,0.59,0.50),vec3(1.18,1.15,1.14),mix(0.64,fiber,fine));
@@ -69,8 +71,9 @@ vec3 hnGrainLight(int id,vec3 relative,vec3 n,vec3 face,vec3 base,vec3 l,float p
     h*=inversesqrt(max(1e-6,dot(h,h)));
     float gate=max(0.0,dot(l,n))*(1.0-smoothstep(0.032,0.14,pixel));
     if(gate<=0.0) return vec3(0.0);
-    if(id==115 || id==128 || hnMetal(id)) {
-        vec3 t=id==115 && abs(face.y)<0.5 ? vec3(0,1,0) : hnWearAxis(face);
+    if(hnTimberBlock(id) || id==128 || hnMetal(id)) {
+        vec3 axis=hnTrunkAxis(id);
+        vec3 t=hnTimberBlock(id) && abs(dot(axis,face))<0.5 ? axis : hnWearAxis(face);
         vec2 a=vec2(dot(t,h),dot(cross(face,t),h));
         float shine=exp2(-dot(a*a,vec2(76.0,9.0)))*max(dot(n,h),0.0);
         return (hnMetal(id) ? base*0.33 : vec3(0.047,0.036,0.024))*shine*gate;
