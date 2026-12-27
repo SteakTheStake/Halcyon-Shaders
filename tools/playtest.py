@@ -146,6 +146,9 @@ if __name__=='__main__':
     parser.add_argument('--archive',type=Path,default=ROOT/'out/Halcyon-Native.zip',
                         help='Use a local Halcyon Native ZIP for a matched baseline')
     parser.add_argument('--cave-study',action='store_true',help='Four stationary cave captures at fixed exposure and a GPU timing')
+    parser.add_argument('--weather-study',action='store_true',help='Clearing shower, dusk, night sea and backlight at fixed exposure')
+    parser.add_argument('--without-film',action='store_true',help='Bypass the film stage on the weather study')
+    parser.add_argument('--weather-exposure',choices=['average','trails'],help='Weather study with a one-second tripod exposure')
     parser.add_argument('--ocean-study',action='store_true',help='Open ocean, storms, rocky shore, pool and dive at fixed exposure')
     parser.add_argument('--ocean-strong',action='store_true',help='Test strong waves and the saved lab quality settings on the ocean route')
     parser.add_argument('--ocean-reel',action='store_true',help='Save 240 frames over four shots in a dedicated ocean study')
@@ -167,6 +170,14 @@ if __name__=='__main__':
                              or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Ocean study requires enabled shaders, a neutral camera and a dedicated route')
     focused=focused or args.ocean_study
+    if args.without_film and not args.weather_study:
+        parser.error('--without-film requires --weather-study')
+    if args.weather_exposure and (not args.weather_study or args.without_film):
+        parser.error('--weather-exposure requires --weather-study with film enabled')
+    if args.weather_study and (focused or args.vanilla or args.debug_light or args.camera_lab or args.cinema
+                               or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod or args.motion):
+        parser.error('Weather study requires enabled shaders, fixed exposure and a dedicated route')
+    focused=focused or args.weather_study
     if args.cave_study and (args.vanilla or args.water_study or args.metal_only or args.light_study or args.camera_lab or args.cinema or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Cave study requires a neutral camera and a dedicated route')
     if args.water_study and (args.vanilla or args.debug_light or args.systems_lab or args.roadmap_lab or args.camera_lab or args.lens_lab):
@@ -177,6 +188,10 @@ if __name__=='__main__':
         parser.error('Lighting controls require enabled shaders')
     if not args.archive.is_file() or not zipfile.is_zipfile(args.archive):
         parser.error('Expected a local Halcyon Native ZIP')
+    if args.weather_exposure:
+        with zipfile.ZipFile(args.archive) as pack:
+            if b'#define HN_TRAILS ' not in pack.read('shaders/lib/settings.glsl'):
+                parser.error('Selected archive has no Light Trails control')
     if args.biome_air is not None:
         with zipfile.ZipFile(args.archive) as pack:
             if b'#define HN_BIOME_AIR ' not in pack.read('shaders/lib/settings.glsl'):
@@ -190,6 +205,10 @@ if __name__=='__main__':
         dh='DistantHorizons-3.4.1-1.21.11-fabric-neoforge.jar'
         shutil.copyfile(LAB/'mods'/dh,work/'mods'/dh)
     options={}
+    if args.weather_study:
+        options.update(HN_METER=2,HN_FILM=int(not args.without_film),HN_PLANKTON=1)
+        if args.weather_exposure:
+            options.update(HN_SHUTTER=1,HN_TRAILS=int(args.weather_exposure=='trails'))
     if args.cave_study or args.ocean_study or climate:
         options.update(HN_FILM=0,HN_METER=2,HN_GLARE='0.0',HN_GRAIN='0.0',HN_STOCK=0)
     if args.biome_air is not None:
@@ -251,6 +270,7 @@ if __name__=='__main__':
                            f'-Dhn.climateClimb={str(args.climate_climb).lower()}',
                            f'-Dhn.climateFlight={str(args.climate_flight).lower()}',
                            f'-Dhn.flightChart={str(args.debug_light==19).lower()}',
+                           f'-Dhn.weatherStudy={str(args.weather_study).lower()}',
                            f'-Dhn.oceanStudy={str(args.ocean_study).lower()}',
                            f'-Dhn.oceanReel={str(args.ocean_reel).lower()}',
                            f'-Dhn.waterStudy={str(args.water_study).lower()}',f'-Dhn.caveStudy={str(args.cave_study).lower()}',
@@ -295,8 +315,13 @@ if __name__=='__main__':
     if args.ocean_study:
         required={"ocean","oceanTop","oceanLow","oceanSunset","storm","stormNext","stormLow",
                   "stormTop","rocks","oceanDive","shallows","dive"}
+    if args.weather_study:
+        required={'cumulus','rim','firstRain','downpour','lastRain','afterRain','sunset','afterglow',
+                  'darkCoast','starField','moon','whitecaps','lanterns','backlight'}
     if required-frames: raise SystemExit(f'Missing screenshots: {sorted(required-frames)}')
     times=re.findall(r'NATIVE_TIMING (.*)',output)
+    if args.weather_study and [s.split()[0] for s in times]!=['clouds','rain','night']:
+        raise SystemExit('Incomplete weather timings')
     if args.cave_study and (len(times)!=1 or not times[0].startswith('cave ')):
         raise SystemExit('Incomplete cave timings')
     if args.ocean_study and (len(times)!=1 or not times[0].startswith('ocean 2560x1440 ')):
@@ -324,6 +349,7 @@ if __name__=='__main__':
     if args.metal_only: summary["metal_only"]=True
     if args.cave_study: summary['cave_study']=True
     if args.ocean_study: summary['ocean_study']=True
+    if args.weather_study: summary.update(weather_study=True,chunks=args.chunks)
     if args.climate_study: summary['climate_study']=True
     if args.climate_climb: summary['climate_climb']=True
     if args.climate_flight:

@@ -1,6 +1,6 @@
 # Halcyon Native
 
-**Development Preview 20** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 21** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
@@ -13,6 +13,16 @@ The sky, land and water share an atmospheric sun, moon and skylight model. Watch
 Scattered rain rings disturb exposed water and glossy patches on wet ground. Each reflection sample checks depth at its color source to keep foreground objects out of the reflected background. Ordinary and frosted ice bend light through a thin slab. Clear patches, cloudy seams and trapped air scatter light differently as you move past them. Packed ice and blue ice retain their solid cores.
 
 The material model combines diffuse color, rough reflections, leaf transmission, metal and ice highlights and local emission. The game supplies block light levels. Lamp range is estimated from those levels. Water uses a dielectric interface with angle-dependent reflection, total internal reflection and a depth-checked estimate of the refracted view. These are real-time approximations.
+
+## New in Preview 21
+
+At the edge of a shower, look away from a low sun. Bright strips of rain can carry a primary rainbow and a much fainter reversed band. Look back towards the sun for bright cloud fringes against shaded folds. **Rain Curtains** controls the shafts and bows.
+
+On a clear night the Milky Way turns with the sky. Dark rifts interrupt the distant stars, while moonlight reduces their contrast. Water reflects the broad band. For the luminous coast, enable **Bioluminescence** and try **Surface Pixel Grid → Smooth**. Blue light collects in disturbed water and individual flecks shine through the foam.
+
+**Daylight** and **Tungsten** film stocks warm the narrow edges of bright reflections and backlit silhouettes. Turn off **Film Camera** to see the scene without the lens treatment. Exposure remains independent.
+
+For a night seascape, turn on **Film Camera**, **Long Exposure → 2 seconds** and **Light Trails**. Frame the breaking waves and stop moving. Brief glints leave brighter paths while the shadows average normally. Move the camera to begin another exposure. Light Trails is off by default.
 
 ## New in Preview 20
 

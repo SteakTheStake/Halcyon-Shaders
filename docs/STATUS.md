@@ -1,3 +1,43 @@
+# Halcyon Native Preview 21
+
+[14 weather pairs](../out/Weather.html) · [6 film pairs](../out/Camera.html) · [4 shutter pairs](../out/Trails.html) · [Shot list](WEATHER_SKY_PHOTOGRAPHY.md) · [Repeat the route](PLAYTEST.md#weather-and-camera-comparison)
+
+The final [207-file archive](../out/previous/preview21final.zip) has SHA-256 `4b8617a97bde087373ebdb9de015c41f92712c157ee6ce86aac3266cf2f0e0e1`. Links into `out/` point to local evidence.
+
+## What to look for
+
+* **Clearing shower.** Face east with the sun low behind the camera. Compare [Preview 20](../out/play-106/frames/lastRain.png) with [Preview 21](../out/play-108/frames/lastRain.png). The primary bow breaks where the rain loses light. The outer bow is faint. A separate angular sweep checks that its colors reverse. Turn west to see [the cloud edges above the lanterns](../out/play-108/frames/backlight.png). Some thin edges still show a fine pattern at oblique angles.
+* **Moonless coast.** A dark channel runs through [the star field](../out/play-108/frames/darkCoast.png). Warm dust and cool light show through openings in the clouds. A full moon reduces the contrast. Compare [the old dots](../out/play-106/frames/whitecaps.png) with [light moving through broken foam](../out/play-108/frames/whitecaps.png). Bioluminescence follows the water displacement and crest activity. Calm water and distant fragments stay dark in the isolated test.
+* **Tripod.** Compare [the average](../out/play-110/frames/whitecaps.png) with [Light Trails](../out/play-111/frames/whitecaps.png). Intense glints survive longer in the picture. Very close points can leave dotted tracks as the crest moves between samples. The test clock freezes the stars. The [pier](../out/play-111/frames/lanterns.png) provides a static subject next to moving water. The existing 32-bit shutter history holds the encoded radiance and actual elapsed time. The optional response allocates no additional target.
+
+Runs 106 and 108 share their driver and effective settings. Run 109 bypasses Film Camera. Runs 110 and 111 isolate the one-second shutter response. All use eight chunks, Smooth water, manual exposure and bioluminescence. The pack still opens on High with the 16×16 grid, Eye Light and both Bioluminescence and Light Trails off. The 48 embedded images matched their source PNGs byte for byte. All 24 buttons and three split positions per scene passed a test DOM check. Animation phases differ between launches.
+
+The comparison archive `01d70748ad099507661d85ed25eceee8b8f091d8284565b45ce90cab0fd9dc1d` precedes a correction confined to diagnostic 20 in `temporal.frag.glsl`. A ZIP content comparison found only that conditional change. With Light Trails active, the Air Extinction view had shown the encoded shutter input. It now reads the original texel. The GPU regression checks that 0.20 remains 0.20 and that the history written is identical to the standard view.
+
+## Real-time measurements
+
+Stationary GPU draw time in milliseconds on an RTX 3070 with driver 617.42, 2560 × 1440, 96 samples per view after 24 warm-ups. Captures use 1600 × 900. The rain timing is the **full shower**. The partial rainbow is a separate frame as the weather clears. These figures exclude simulation and presentation.
+
+| Scene | Preview 20 median · 106 | Preview 21 median · 108 | Preview 21 p95 · 108 | Film off median · 109 | Linear shutter median · 110 | Light Trails median · 111 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clear afternoon | 6.936 | 7.501 | 9.318 | 6.779 | 8.271 | 8.036 |
+| Full rain | 8.379 | 8.790 | 11.229 | 8.567 | 10.133 | 9.841 |
+| Moonless coast | 6.049 | 6.007 | 8.745 | 5.752 | 7.018 | 6.749 |
+
+The two daytime medians increased by 0.565 and 0.411 ms. Night tails rose from 7.656 to 8.745 ms at p95 even though the night median was similar. A single launch per setting cannot rank the two shutters by speed. The [frozen storm](../out/bench23.log) used alternating build order. The lens pass went from 0.885 to 0.993 ms and water from 1.861 to 1.919 ms. Resolve was within 0.2%. Changes in this synthetic view need separate live checks.
+
+The final ZIP completed [run 112](../out/play-112/results.json) with 16 chunks, the 16×16 grid, manual metering and bioluminescence. Afternoon, full rain and moonless coast measured **7.751 / 9.759 / 6.913 ms** at the median and **10.579 / 12.788 / 9.252 ms** at p95. These are stationary test-world views. The grid and view distance both changed from run 108. See [daylight](../out/play-112/frames/cumulus.png) and [night](../out/play-112/frames/darkCoast.png).
+
+## Verification
+
+Seven archive checks and 135 regression tests passed. The separate lighting, optics, ice, reflection, transport, sky, shadow, lamp, contact, air, crest, rainlight, night, lens and temporal fixtures passed. The five offscreen scene studies and cascade benchmark completed. For a warm print beside a white source the [lens test](../out/lens23.log) measured RGB 0.175/0.113/0.091 at the dark edge versus neutral 0.123/0.123/0.123 in linear light. A low per-channel cutoff corrected a trace of red on the blue-only control.
+
+The [driver matrix](../out/matrix23.log) linked 2,245 program instances across 43 configurations, 822 unique links. The [Distant Horizons default](../out/matrix23-basic.log) linked 51 programs. Live distant terrain, Voxy, other GPU families, moving high-altitude cloud edges and live shutter resets across resizing and dimension changes remain open.
+
+Installed in MintRay-Lab with the archive hash verified. The Iris selection and saved pack settings retained their previous hashes. [Rollback to Preview 20](../out/previous/2026-12-27_01-15-12_ec8041feb368.zip) matches the previous installed ZIP. The Testing instance shader selection was untouched.
+
+**Next scene.** Pan over a fog bank below a sunlit ridge. Keep exposure fixed, compare the thin cloud pattern at nine and twelve steps and measure frame-to-frame variation. Then test a [glory in lit mist](WEATHER_SKY_PHOTOGRAPHY.md#1-a-shadow-on-the-clouds) with and without a real shadow caster.
+
 # Halcyon Native Preview 20
 
 [31 landscape pairs](../out/Landscapes.html) · [12 water grid pairs](../out/Surface.html) · [Repeat the comparison](PLAYTEST.md#landscape-comparison) · [Build the pack](../README.md)

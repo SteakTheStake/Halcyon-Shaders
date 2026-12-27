@@ -711,6 +711,60 @@ public final class NativeScene implements FabricClientGameTest {
         timeView(ctx,"climate");
     }
 
+    // One set of camera poses for the old archive, the new one and film bypass.
+    // Sweep through a real weather transition without changing the shader clock.
+    private static void weatherStudy(ClientGameTestContext ctx, TestServerContext server) {
+        String west="tp @a 0.5 64.0 0.5 90 -9";
+        String east="tp @a 0.5 66.0 0.5 -90 -13";
+        server.runCommand(west);
+        ctx.waitTicks(60);
+        ready(ctx,0,0);
+        fixedTarget(ctx);
+        server.runCommand("gamerule minecraft:advance_time false");
+        server.runCommand("gamerule minecraft:advance_weather false");
+        server.runCommand("weather clear");
+        server.runCommand("time set 8900");
+        fixedFrame(ctx,"cumulus",105);
+        timeView(ctx,"clouds");
+        server.runCommand("time set 11000");
+        fixedFrame(ctx,"rim",32);
+        server.runCommand(east);
+        server.runCommand("weather rain");
+        fixedFrame(ctx,"firstRain",42);
+        fixedFrame(ctx,"downpour",81);
+        timeView(ctx,"rain");
+        server.runCommand("weather clear");
+        fixedFrame(ctx,"lastRain",47);
+        server.runCommand(west);
+        fixedFrame(ctx,"afterRain",24);
+        server.runCommand("time set 12000");
+        fixedFrame(ctx,"sunset",55);
+        server.runCommand("time set 12800");
+        fixedFrame(ctx,"afterglow",28);
+        server.runCommand("time set 114000");
+        server.runCommand("tp @a 0.5 64.5 0.5 32 -24");
+        fixedFrame(ctx,"darkCoast",54);
+        timeView(ctx,"night");
+        server.runCommand("tp @a 0.5 64.5 0.5 -60 -62");
+        fixedFrame(ctx,"starField",25);
+        server.runCommand("time set 18000");
+        fixedFrame(ctx,"moon",32);
+        server.runCommand("tp @a 0.5 65.2 0.5 32 26");
+        fixedFrame(ctx,"whitecaps",30);
+        // Bright practical lights in a dark silhouette for optical spill.
+        for (String command : new String[]{
+            "fill -12 57 -6 -8 62 -1 andesite","fill -11 63 -4 -8 64 -1 stone",
+            "fill -9 65 -3 -9 68 -3 dark_oak_log","setblock -9 69 -3 lantern",
+            "fill -7 58 3 -7 64 3 spruce_log","setblock -7 65 3 lantern",
+            "fill -14 58 5 -14 65 5 spruce_log","setblock -14 66 5 lantern",
+            "fill -28 58 7 -28 66 7 spruce_log","setblock -28 67 7 lantern"})
+            server.runCommand(command);
+        server.runCommand(west);
+        fixedFrame(ctx,"lanterns",55);
+        server.runCommand("time set 11500");
+        fixedFrame(ctx,"backlight",35);
+    }
+
     private static void oceanStudy(ClientGameTestContext ctx, TestServerContext server) {
         String face="tp @a 0.5 65.2 0.5 32 27";
         String top="tp @a 0.5 70.5 0.5 32 82";
@@ -797,7 +851,9 @@ public final class NativeScene implements FabricClientGameTest {
             TestServerContext server = world.getServer();
             ctx.runOnClient(mc -> mc.field_1690.field_1842 = true);
             server.runCommand("gamemode spectator @a");
-            if (Boolean.getBoolean("hn.climateFlight")) {
+            if (Boolean.getBoolean("hn.weatherStudy")) {
+                weatherStudy(ctx,server);
+            } else if (Boolean.getBoolean("hn.climateFlight")) {
                 climateFlight(ctx,server);
             } else if (Boolean.getBoolean("hn.climateClimb")) {
                 climateClimb(ctx,server);

@@ -125,13 +125,19 @@ The gas giant has a fixed silhouette and an independent drifting field of storms
 
 Preview 11 places a procedural Overworld, satellite, distant sun and comet behind the giant. Check the opt-in cloud lightning in motion and compare the horizon with nearby island haze. For a black hole, first bend a diagnostic background grid with a smooth radial deflection field. Then integrate the disk and near-black silhouette with the same projection. Test circular symmetry and rounded cube continuity independently. Reject axial spikes, a pinched pole or a discontinuous star field. Flash effects must be optional, local and restrained.
 
+**Sky, rain and reflected light.** Keep the sun and the direction opposite it in world space. A bow needs lit rain between the camera and the surface. Evaluate the projected cloud opening once for the visible portion of the rain, inside the mixed-weather branch. Use global weather to distinguish shelter from a break in the storm. Preserve the same geometry on reflected rays. In the cloud march, filter high frequencies by the spacing between samples. Add fine erosion once at a representative height on visible cloud shoulders.
+
+Anchor the stellar field to the celestial clock. Use the illuminated lunar fraction for the halo and the contrast near the moon. Preserve broad light and extinction in reflections. Omit individual star points there. Where the shoreline emits light, follow the displaced water and require disturbance, darkness and sky exposure. Fade individual cells before the larger wash of light.
+
 ### Photography
 
-Preview 15 keeps exposure and tone mapping active when film is off. Film controls stock, focus blur, glow and display-space grain. The adaptive meter uses a separate 1x1 target. Keep the meter fixed for image comparisons.
+Exposure and tone mapping remain active when film is off. Film controls stock, focus blur, glow and display-space grain. The adaptive meter uses a separate 1x1 target. Keep the meter fixed for image comparisons. In Daylight and Tungsten, warm halation needs red energy in the bright source and contrast on the dark side. Test saturated blue, neutral gray, a warm lamp and a hard sun edge. Keep the wide veil neutral.
 
 Temporal smoothing clips reprojected HDR history to the local neighborhood and rejects depth changes. Long exposure takes priority. It integrates linear light by elapsed time, clips the last interval to the remaining duration and holds the completed image. Moving the camera or changing the lens restarts the shutter. At 2560x1440 a pair of full-size targets in 15 costs about 56.3 MiB for smoothing (RGBA16F) or 112.5 MiB for the shutter (RGBA32F). Check resets across resizing, reloads and dimensions in Iris.
 
 Diagnostics 17 and 18 run the normal scene through temporal resolve. View 17 encodes horizontal and vertical camera displacement in red and green. Gray is stationary and each channel saturates at 16 pixels in either direction. Sky motion uses rotation alone. There are no object vectors. View 18 shows the actual previous-frame blend weight. Black means no reuse, white means a held exposure. Motion remains available even with both history modes off.
+
+**Light Trails.** This optional film response uses the same shutter clock and history allocation. For color C with linear luminance L, store the running time average of C × max(1, L / 0.055)². On display, multiply this average by max(1, its luminance / 0.055) raised to −2/3. A steady input decodes to itself. A brief bright source over black leaves more energy in its path. The complete shutter bypasses temporal smoothing. Without film the shutter stays linear. Diagnostic 20 must read the incoming extinction even while a photograph is held.
 
 ## 4. A frame budget with a way to test it
 

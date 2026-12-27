@@ -24,6 +24,7 @@ in vec2 texcoord;
 layout(location=0) out vec4 body;
 layout(location=1) out vec4 glitter;
 layout(location=2) out vec4 caps;
+layout(location=3) out vec4 wake;
 """
         source += "\n".join(expand(ROOT / "shaders/lib" / f"{s}.glsl")
                             for s in ("reflection", "water"))
@@ -41,22 +42,40 @@ void main() {
                  closeWidth,distantWidth);
     vec2 p=(gl_FragCoord.xy-64.0)/16.0;
     caps=vec4(hnSeaFoam(p,1.25,0.03125,vec2(0.13,-0.23),0.98,0.90,0.0,1.0,1.0,0.0),1.0);
+    // Four quadrants test day, covered water, still water and disturbed open sea.
+    float night=step(0.5,rain);
+    float sky=step(0.5,lift);
+    float stress=step(0.75,max(rain,lift));
+    wake=vec4(hnLuminousWake(p,0.01,night,sky,stress),
+              hnLuminousWake(p,0.30,1.0,1.0,1.0).b);
 }
 """
+        source = source.replace("#define HN_PLANKTON 0", "#define HN_PLANKTON 1")
         pg = ctx.program(vertex_shader=TRIANGLE, fragment_shader=source)
         cls.addClassCleanup(pg.release)
         vao = ctx.vertex_array(pg, [])
         cls.addClassCleanup(vao.release)
-        outputs = [ctx.texture((128, 128), 4, dtype="f4") for _ in range(3)]
+        outputs = [ctx.texture((128, 128), 4, dtype="f4") for _ in range(4)]
         for texture in outputs:
             cls.addClassCleanup(texture.release)
         target = ctx.framebuffer(outputs)
         cls.addClassCleanup(target.release)
         target.use()
         vao.render(vertices=3)
-        cls.body, cls.glitter, cls.caps = [
+        cls.body, cls.glitter, cls.caps, cls.wake = [
             np.frombuffer(texture.read(), "f4").reshape(128, 128, 4) for texture in outputs
         ]
+
+    def test_only_disturbed_near_water_glows_under_night_sky(self):
+        self.assertTrue(np.isfinite(self.wake).all())
+        self.assertFalse(self.wake[:64].any())
+        self.assertFalse(self.wake[:, :64].any())
+        self.assertFalse(self.wake[64:96, 64:96].any())
+        self.assertFalse(self.wake[:, :, 3].any())
+        crest = self.wake[96:, 64:, :3]
+        self.assertTrue((crest[:, :, 2] > crest[:, :, 1]).all())
+        self.assertGreater(crest[:, :, 2].max(), 1.0)
+        self.assertLess(np.median(crest[:, :, 2]), 0.75)
 
     def test_rain_lip_and_trough(self):
         trough, lip = self.body[0, 0], self.body[0, -1]

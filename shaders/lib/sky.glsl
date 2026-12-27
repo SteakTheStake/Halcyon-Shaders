@@ -13,6 +13,11 @@ float hnPhase(float mu, float g) {
     return (1.0 - g * g) * inversesqrt(d) / d;
 }
 
+#include "/lib/moon.glsl"
+float hnMoonLitFraction() {
+    return 0.5+0.5*cos(float(moonPhase)*0.7853981634);
+}
+
 // A single effective optical column instead of a second full sky march.
 // Returning this same radiance for geometry and empty sky closes the horizon.
 vec3 hnAir(vec3 ray, vec3 sun, float rain) {
@@ -48,37 +53,96 @@ vec3 hnAir(vec3 ray, vec3 sun, float rain) {
     sky = mix(sky,evening,min(1.0,warmth*(1.38*band+0.19*rose)));
     float haze = 0.027 + 0.039 * low;
     vec3 aureole = hnSunTint(sun) * (haze * hnPhase(mu, 0.768) * smoothstep(-0.104, 0.09, sun.y));
-    aureole += vec3(0.004, 0.007, 0.011) * hnPhase(-mu, 0.741) * (1.0 - day);
+    aureole += vec3(0.004, 0.007, 0.011) * hnPhase(-mu, 0.741) * (1.0 - day) * hnMoonLitFraction();
     vec3 overcast = mix(vec3(0.014, 0.024, 0.042), vec3(0.138, 0.195, 0.241), day);
     overcast *= 1.0 + 1.36 * low;
     vec3 radiance=mix(sky, overcast, rain * 0.94) + aureole * hnAerosolTint * (1.0 - rain);
     return radiance*exp(-0.5*column*hnAbsorption);
 }
 
-// Equal area projection keeps the number of stars per solid angle constant.
-vec3 hnStars(vec3 hnRay, float hnTime) {
-    vec2 hnMap = hnRay.xz * inversesqrt(1.0 + hnRay.y);
-    vec2 hnCell = hnMap * 157.0;
-    vec2 hnKey = floor(hnCell);
-    float hnSeed = hnHash(hnKey);
-    vec3 hnStar = vec3(0.0);
-    if (hnSeed > 0.945) {
-        vec2 hnOffset = vec2(hnHash(hnKey + 18.3), hnHash(hnKey - 7.6));
-        vec2 hnDelta = fract(hnCell) - (0.25 + 0.5 * hnOffset);
-        float hnBright = (hnSeed - 0.945) * 18.1818;
-        float hnSize = 0.095 + 0.115 * hnBright * hnBright;
-        float hnPulse = 0.88 + 0.12 * sin(hnTime * 1.57079633 + 48.0 * hnOffset.x);
-        float hnCore = 1.0 - smoothstep(0.0, hnSize * hnSize, dot(hnDelta, hnDelta));
-        hnStar = mix(vec3(0.60, 0.79, 1.0), vec3(1.0, 0.86, 0.65), hnOffset.y)
-               * hnCore * hnPulse * (0.18 + hnBright * hnBright);
-    }
-    float hnBand = dot(hnRay, vec3(0.46, 0.24, -0.855));
-    float hnDust = hnNoise(hnMap * 15.0) * hnNoise(hnMap * 43.0);
-    return hnStar + vec3(0.012, 0.017, 0.034) * hnDust * exp2(-57.0 * hnBand * hnBand);
+#include "/lib/wind.glsl"
+
+// A star's support stays inside its cell. Broaden unresolved points and
+// reduce their peak to keep the integrated light stable as resolution falls.
+vec3 hnPinpoints(vec2 cell,float threshold,float footprint,float time) {
+    vec2 key=floor(cell);
+    float seed=hnHash(key);
+    if (seed<=threshold) return vec3(0.0);
+    vec2 offset=vec2(hnHash(key+18.3),hnHash(key-7.6));
+    vec2 delta=fract(cell)-(0.245+0.51*offset);
+    float rank=(seed-threshold)/(1.0-threshold);
+    float power=rank*rank;
+    float rare=power*power;
+    float radius=0.084+0.079*power;
+    float area=radius*radius;
+    float filtered=area+0.54*footprint*footprint;
+    float d2=dot(delta,delta);
+    float point=exp2(-2.6*d2/min(0.044,filtered))*(area/filtered);
+    point*=1.0-smoothstep(0.033,0.058,d2);
+    float pulse=0.97+0.03*sin(time*1.57079633+48.0*offset.x);
+    vec3 color=mix(vec3(0.58,0.77,1.0),vec3(1.0,0.79,0.57),offset.y*offset.y);
+    return color*point*pulse*(0.135+0.48*power+1.75*rare*rare*power);
 }
 
-#include "/lib/moon.glsl"
-#include "/lib/wind.glsl"
+// Equal-area projection centred on the moon. Its singularity is below
+// the visible sky whenever the stars are lit. No longitude seam at north.
+vec2 hnStellarMap(vec3 frame) {
+    return frame.xz*inversesqrt(max(0.001,1.0+frame.y));
+}
+float hnSkyPixel() {
+    return 1.4142*max(0.15,abs(gbufferProjectionInverse[1][1]))/max(1.0,viewHeight);
+}
+vec3 hnStars(vec3 frame,float time) {
+    return hnPinpoints(hnStellarMap(frame)*146.0,0.944,146.0*hnSkyPixel(),time);
+}
+
+// Rotate with the actual celestial clock, including a stopped day cycle.
+// This basis is evaluated at night only, with moon.y above 0.04. Undo the
+// orbit tilt at culmination to aim the same rift over the coast at midnight.
+vec3 hnNightSky(vec3 ray,vec3 moon,float time,bool reflection) {
+    vec3 pole=normalize(vec3(0.0,-moon.z,moon.y));
+    vec3 frame=vec3(dot(ray,cross(moon,pole)),dot(ray,moon),dot(ray,pole));
+    vec2 uv=hnStellarMap(frame);
+    vec3 equator=vec3(frame.x,mat2(pole.z,-pole.y,pole.y,pole.z)*frame.yz);
+    float lat=dot(equator,vec3(0.625,-0.447,0.64));
+    float contrast=1.0-hnMoonLitFraction()*(0.22+0.71*smoothstep(0.25,0.994,frame.y));
+    vec3 stars=reflection ? vec3(0.0) : hnStars(frame,time);
+    if (abs(lat)<0.48) {
+        // The broad stellar disc and the bifurcating dust lane share a
+        // displacement field. Keep their silhouettes in reflected light.
+        float mass=hnNoise(uv*6.3+7.4);
+        vec2 cloud=uv*17.4+vec2(2.7,-1.6)*mass;
+        float knots=hnNoise(cloud);
+        float bend=0.11*(mass-0.5)+0.064*(knots-0.5);
+        float h=lat+bend;
+        float width=1.27-0.58*mass;
+        float band=exp2(-67.0*h*h*width)*(1.0-smoothstep(0.32,0.48,abs(lat)));
+        float fine=0.5;
+        if (!reflection) {
+            vec2 thread=mat2(2.31,1.47,-1.47,2.31)*cloud+1.18*knots;
+            fine=hnNoise(thread);
+            #if HN_CLOUD_STEPS >= 7
+                fine+=0.47*(hnNoise(thread*3.14-1.25*fine)-0.5);
+            #endif
+        }
+        float ridge=h+0.065*(knots-0.5)+0.029*(fine-0.5);
+        float fork=ridge+0.11*(mass-0.16);
+        float dust=max(exp2(-1810.0*ridge*ridge),0.71*exp2(-3560.0*fork*fork));
+        float extinction=1.0-dust*smoothstep(0.055,0.60,1.0-fine)*0.92;
+        float clumps=smoothstep(0.19,0.91,0.37*mass+0.32*knots+0.31*fine);
+        float warm=smoothstep(0.43,0.96,dot(equator,vec3(-0.50,0.37,0.78)));
+        vec3 tint=mix(vec3(0.031,0.057,0.108),vec3(0.116,0.080,0.064),warm*clumps);
+        vec3 disc=tint*(0.12+1.32*clumps*clumps);
+        // Fine, remote stars disappear behind the dust. Nearby bright
+        // stars stay visible in front. Filter the unresolved layer on water.
+        #if HN_CLOUD_STEPS >= 5
+            if (!reflection)
+                disc+=0.47*hnPinpoints(uv*229.0+31.6,0.79,229.0*hnSkyPixel(),time);
+        #endif
+        stars+=band*extinction*disc;
+    }
+    return stars*contrast;
+}
 
 // Cloud space is shared by visible banks, reflected banks and ground light.
 // The slow circular advection closes at the hour wrap of frameTimeCounter.
@@ -135,8 +199,10 @@ float hnCloudThreshold(float h, float cover) {
 
 // Shear the smaller lobes back across the main roll. Use this same shape
 // along the light ray to distinguish exposed shoulders from shaded folds.
-vec2 hnCloudLobe(vec2 q, float h) {
-    return hnCloudTurn * q + vec2(1.72 - h * 0.6, 4.13 + h * 0.23);
+vec2 hnCloudLobe(vec2 q, float h, float roll) {
+    // The updraft folds one edge of each turret over its neighbour.
+    return hnCloudTurn * q + vec2(1.72 - h * 0.6, 4.13 + h * 0.23)
+           + (roll - 0.5) * vec2(-0.61,1.09);
 }
 
 // Integrate opacity, attenuated direct light and hemispheric fill. Optical
@@ -150,8 +216,9 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
     float transmit = 1.0;
     vec2 scatter = vec2(0.0);
     vec2 lightStep = hnBankThickness(lightDir);
-    float jitter=reflection ? 0.0 : 0.54*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))))-0.5);
+    float jitter=reflection ? 0.0 : 0.41*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))))-0.5);
     float detail = 1.0 - 0.54 * smoothstep(0.53, 1.62, dot(span, span));
+    float sliceDetail = 1.0 - 0.74 * smoothstep(0.035, 0.132, length(span) * stride);
     for (int i = 0; i < HN_CLOUD_STEPS; ++i) {
         if (i >= count || transmit < 0.018) break;
         // Break up separated slices along oblique cloud edges.
@@ -161,22 +228,18 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
         float roll = hnNoise(q);
         float field = 0.56 * hnNoise(p) + 0.255 * roll + 0.0925;
         float threshold = hnCloudThreshold(h, cover);
-        // Largest possible positive residual from the three finer bands.
-        if (field + 0.1515 < threshold - 0.049) continue;
-        vec2 r = hnCloudLobe(q, h);
+        // Largest possible positive residual from the two finer bands.
+        if (field + 0.144 < threshold - 0.049) continue;
+        vec2 r = hnCloudLobe(q, h, roll);
         float lobe = hnNoise(r);
-        field += 0.163 * (lobe - 0.5);
+        field += (0.143 + 0.045 * sliceDetail) * (lobe - 0.5);
 #if HN_CLOUD_STEPS >= 5
         if (!reflection) {
             // Bend the frayed edges around the parent lobe. Reduce fine
             // contrast where the oblique march can skip a whole detail cell.
             vec2 fine = hnCloudTurn * r + vec2(0.60 * h + 0.57 * lobe, -0.64 * h + 0.47 * roll);
             float tuft = hnNoise(fine);
-            field += 0.095 * detail * (tuft - 0.5);
-#if HN_CLOUD_STEPS >= 9
-            vec2 erosion = hnCloudTurn * fine + 0.48 * tuft;
-            field += 0.045 * detail * (hnNoise(erosion) - 0.5);
-#endif
+            field += 0.099 * sliceDetail * (tuft - 0.5);
         }
 #endif
         float density = smoothstep(-0.049, 0.111, field - threshold);
@@ -191,10 +254,11 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
 #if HN_CLOUD_STEPS >= 7
         if (!reflection) {
             vec2 q1 = hnRollUV(p1, h1, time);
-            field1 += 0.255 * (hnNoise(q1) - 0.5);
+            float roll1 = hnNoise(q1);
+            field1 += 0.255 * (roll1 - 0.5);
 #if HN_CLOUD_STEPS >= 9
             // Spend the finest density octave on directional shading instead.
-            field1 += 0.163 * (hnNoise(hnCloudLobe(q1, h1)) - 0.5);
+            field1 += 0.188 * (hnNoise(hnCloudLobe(q1, h1, roll1)) - 0.5);
 #endif
         }
 #endif
@@ -203,19 +267,38 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
         float exposure = smoothstep(-0.03, 0.125, field - threshold - blocker);
         float path = remaining * (1.0 + dot(lightStep, lightStep));
         float direct = exp(-path * (0.31 * density + 3.5 * depth)) * (0.74 + 0.75 * exposure);
-        float fill = 0.355 + 0.53 * h + 0.32 * (1.0 - density) + 0.29 * (1.0 - depth);
+        float fill = 0.277 + 0.59 * h + 0.32 * (1.0 - density) + 0.31 * (1.0 - depth);
         float intercept = 1.0 - exp(-opticalStep * density);
         scatter += transmit * intercept * vec2(direct, fill);
         transmit *= 1.0 - intercept;
     }
+    // Carve wisps in the shoulders at cloud scale once per ray. These
+    // frequencies would otherwise alias between consecutive march slices.
+    // Use a fixed height in the moving bank so the wisps survive a pan.
+#if HN_CLOUD_STEPS >= 7
+    if (!reflection && transmit>0.009 && transmit<0.999) {
+        vec2 uv=(base+span*0.36)*13.1;
+        float curl=hnNoise(uv);
+        vec2 plume=hnCloudTurn*uv+vec2(1.94,-1.35)*curl;
+        float fibre=hnNoise(plume);
+        float lace=hnNoise(hnCloudTurn*plume+vec2(fibre,-curl));
+        float fringe=detail*(0.95*(curl-0.5)+1.27*(fibre-0.5)+0.78*(lace-0.5));
+        float alpha=1.0-transmit;
+        float torn=clamp(alpha+alpha*transmit*fringe,0.0,1.0);
+        scatter*=torn/alpha;
+        scatter*=1.0+vec2(0.36,0.19)*fringe*(0.25+transmit);
+        scatter=min(scatter,vec2(1.48*torn));
+        transmit=1.0-torn;
+    }
+#endif
     // A thin, stretched veil above the deck. Advect it with the bank origin
     // and composite behind the integrated cumulus, including on water.
     if (transmit > 0.018 && rain < 1.0) {
         vec2 high = base + 1.34 * span;
         vec2 shear = vec2(0.95 * high.x - 0.27 * high.y, 1.13 * high.x + 3.99 * high.y);
-        float streak = hnNoise(shear);
-        float broken = hnNoise(2.75 * shear + 1.36 * streak);
-        float veil = 0.22 * (1.0 - rain) * smoothstep(cover + 0.061, cover + 0.331,
+        float streak = hnNoise(shear*vec2(1.46,0.64));
+        float broken = hnNoise(3.54 * shear + vec2(2.21,-1.97) * streak);
+        float veil = 0.13 * (1.0 - rain) * smoothstep(cover + 0.052, cover + 0.338,
                                                      0.61 * streak + 0.39 * broken);
         scatter += transmit * veil * vec2(0.50, 0.95);
         transmit *= 1.0 - veil;
@@ -233,8 +316,8 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigi
     float mu = dot(ray, sun);
     float clear = 1.0 - rain;
     vec3 sky = air;
-    if (night > 0.0 && !reflection) {
-        sky += hnStars(ray, time) * night * clear * smoothstep(0.025, 0.32, ray.y);
+    if (night > 0.0 && clear > 0.0 && ray.y>0.025) {
+        sky += hnNightSky(ray,-sun,time,reflection)*night*clear*clear*smoothstep(0.025,0.32,ray.y);
     }
     if (abs(mu) > 0.994 && clear > 0.0 && (!reflection || mu < 0.0)) {
         vec4 orb=hnOrb(ray,sun,mu,dusk);
@@ -259,7 +342,11 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigi
         // Skylight on the underside receives some ground-bounced sunset.
         fill += vec3(0.205,0.044,0.017)*hnLateSun(sun)*clear*(0.35+0.65*max(mu,0.0));
         beam *= smoothstep(0.0, 0.088, abs(sun.y + 0.118));
+        // At low angles the sun shines through the thinnest edges while
+        // thicker cores keep their cooler skylight. No additive halo on air.
+        float forwardEdge=4.0*cloud.x*(1.0-cloud.x)*smoothstep(0.51,0.995,mu)*clear;
         vec3 lit = cloud.z * fill + cloud.y * beam * (0.95 + 0.24 * phase);
+        lit+=beam*forwardEdge*(0.074+0.27*hnLateSun(sun));
         float fade = smoothstep(0.022, 0.17, ray.y);
         float mist = 0.74 * exp2(-6.8 * ray.y);
         lit = mix(lit, air * cloud.x, mist);

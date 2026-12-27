@@ -23,6 +23,15 @@ in vec2 texcoord;
 #endif
 const bool colortex15Clear=false;
 
+#if HN_SHUTTER > 0 && HN_FILM == 1 && HN_TRAILS == 1
+// Average the cubic luminance of highlights while retaining their hue.
+// Below a low gray threshold the shutter remains linear. Accumulate in
+// this space to avoid repeatedly rounding a decoded running exposure.
+float hnTrailScale(vec3 c) {
+    return max(1.0,dot(c,vec3(0.2126,0.7152,0.0722))/0.055);
+}
+#endif
+
 float hnDelta(mat4 a,mat4 b) {
     mat4 d=a-b;
     vec4 v=max(max(abs(d[0]),abs(d[1])),max(abs(d[2]),abs(d[3])));
@@ -76,6 +85,11 @@ void main() {
     #endif
     #if HN_SHUTTER > 0
         vec4 old=texelFetch(colortex15,pixel,0);
+        #if HN_FILM == 1 && HN_TRAILS == 1
+            float boost=hnTrailScale(current);
+            current*=boost*boost;
+            result=current;
+        #endif
         float seconds=float(HN_SHUTTER);
         reset=reset || dot(travel,travel)>1e-9 || hnDelta(gbufferModelView,gbufferPreviousModelView)>0.00005;
         if(!reset && hnValidSample(old) && old.a<=seconds) {
@@ -110,12 +124,16 @@ void main() {
         }
     #endif
     gl_FragData[1]=vec4(result,tag);
+    #if HN_SHUTTER > 0 && HN_FILM == 1 && HN_TRAILS == 1
+        result*=pow(hnTrailScale(result),-2.0/3.0);
+    #endif
     #if HN_DIAGNOSTIC == 17
         result=vec3(clamp(0.5+motion/32.0,0.0,1.0),0.5);
     #elif HN_DIAGNOSTIC == 18
         result=vec3(weight);
     #elif HN_DIAGNOSTIC == 20
-        result=current;
+        // Report the incoming extinction, even if the shutter encoded current.
+        result=texelFetch(colortex0,pixel,0).rgb;
     #endif
     gl_FragData[0]=vec4(result,1.0);
 }

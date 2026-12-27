@@ -211,6 +211,31 @@ vec3 hnLiquidNormal(vec3 face,vec3 eye,vec3 slope) {
     return normalize(face+slope*scale);
 }
 
+#if defined HN_OVERWORLD && HN_PLANKTON == 1
+// Each disturbed patch has a dim, blue scattering volume. Resolved cells
+// flare cyan-white inside the moving foam. Track the same displaced parcel
+// throughout a wave and average away the glints once they become subpixel.
+vec3 hnLuminousWake(vec2 parcel,float footprint,float night,float sky,float stress) {
+    float activity=night*sky*sky*stress*(1.0-smoothstep(0.055,0.24,footprint));
+    if(activity<=0.0001) return vec3(0.0);
+    float patchiness=hnNoise(parcel*0.44);
+    float colony=hnNoise(parcel*2.61+patchiness*0.92);
+    float mass=smoothstep(0.26,0.80,0.62*patchiness+0.38*colony);
+    vec3 glow=vec3(0.004,0.196,0.655)*(0.14+mass);
+    float detail=1.0-smoothstep(0.013,0.064,footprint);
+    if(detail>0.0) {
+        vec2 q=mat2(7.2,5.1,-5.1,7.2)*parcel+colony;
+        vec2 id=floor(q);
+        float seed=hnHash(id);
+        vec2 delta=fract(q)-0.5-0.49*(vec2(seed,hnHash(id+14.72))-0.5);
+        float blur=1.0+7800.0*footprint*footprint;
+        float speck=exp2(-114.0*dot(delta,delta)/blur)/blur;
+        glow+=vec3(0.67,2.17,3.27)*(detail*mass*speck*(0.4+2.8*seed));
+    }
+    return glow*activity;
+}
+#endif
+
 vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
              float shadow, vec2 uv, float time, float rain, bool underwater, bool flowingMaterial,
              vec2 surfaceCurrent, vec4 meshSlope, vec3 restPos, out float spraySeed) {
@@ -391,18 +416,10 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     #if HN_BIOME_AIR == 1
         lagoon=hnLocalWaterColor(lagoon,waterType);
     #endif
-    vec3 plankton=vec3(0.0);
     #if defined HN_OVERWORLD && HN_PLANKTON == 1
-        float night=1.0-smoothstep(-0.21,-0.025,sun.y);
+        float night=(1.0-smoothstep(-0.21,-0.025,sun.y))*smoothstep(0.55,0.96,abs(face.y));
         float wake=max(aeration,max(currentDetail*froth*max(shear,0.25),rainFlecks*rainfall));
-        wake=max(wake,smoothstep(0.64,0.96,crest)*min(HN_WAVE_STRENGTH,1.0)*wind);
-        float stimulus=wake*night*resolved*sky*sky*smoothstep(0.55,0.96,abs(face.y));
-        if(stimulus>0.001) {
-            float colony=hnNoise(p*1.73+time*vec2(-0.05,0.08));
-            float glint=hnNoise(p*11.0+vec2(0.13,-0.31)*time+colony);
-            float emit=smoothstep(0.42,0.85,0.4*colony+0.6*glint);
-            plankton=vec3(0.009,0.84,0.76)*stimulus*(0.18+1.65*emit);
-        }
+        float surf=exposure*wind*min(1.0,HN_WAVE_STRENGTH)*smoothstep(0.37,0.93,head*compression);
     #endif
 
     if (underwater) {
@@ -413,7 +430,11 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
             vec4 trace = hnTrace(colortex4,surface,ray);
             underside = mix(underside,trace.rgb*vec3(0.34,0.75,0.86),trace.a*0.82);
         }
-        return mix(scene,underside,fresnel)+plankton;
+        vec3 below=mix(scene,underside,fresnel);
+        #if defined HN_OVERWORLD && HN_PLANKTON == 1
+            below+=hnLuminousWake(p+orbit,waveFilter,night,sky,max(wake,0.40*surf));
+        #endif
+        return below;
     }
 
     vec3 bedOffset=transpose(mat3(gbufferModelView))*(bed-surface);
@@ -513,11 +534,19 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
         float coverage = edge*0.59*foam;
         float trails=smoothstep(0.54-0.095*shear,0.74,froth);
         float boil=smoothstep(0.46,0.75,0.34*ribbons+0.66*bubbles);
-        float wake=(0.43+0.40*shear)*currentFoam*trails+0.69*shear*resolved*boil;
-        coverage=max(coverage,max(min(wake,0.92),spray));
+        float trailFoam=(0.43+0.40*shear)*currentFoam*trails+0.69*shear*resolved*boil;
+        coverage=max(coverage,max(min(trailFoam,0.92),spray));
+        #if defined HN_OVERWORLD && HN_PLANKTON == 1
+            wake=max(wake,coverage*max(currentFoam,surf));
+        #endif
         color = mix(color,vec3(0.78,0.91,0.92)*illumination,coverage);
     }
-    return color+plankton;
+    #if defined HN_OVERWORLD && HN_PLANKTON == 1
+        // Breakers illuminate a narrow filament with a softer body just below.
+        float front=surf*(0.19*shelf+1.12*foamState.x+0.43*foamState.y);
+        color+=hnLuminousWake(p+orbit,waveFilter,night,sky,max(wake,front));
+    #endif
+    return color;
 }
 
 vec3 hnWater(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,

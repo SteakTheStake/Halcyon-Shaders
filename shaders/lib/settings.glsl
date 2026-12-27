@@ -3,6 +3,7 @@
 #define HN_METER 0 // [0 1 2 3]
 #define HN_TRACE_GI 0 // [0 1 2 3 4]
 #define HN_SHUTTER 0 // [0 1 2 4 8 16 30]
+#define HN_TRAILS 0 // [0 1]
 #define HN_TEMPORAL_AA 0 // [0 1]
 #define HN_FILM 1 // [0 1]
 #define HN_PLANKTON 0 // [0 1]

@@ -29,9 +29,11 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 
 ## Current position
 
-**Immediate priority.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
+**Immediate priority.** Follow [the weather and photography shot list](WEATHER_SKY_PHOTOGRAPHY.md) from the coast to a ridge above low cloud. Pan across a bright thin bank at fixed exposure. Check near-horizon march patterns before adding the glory. Compare a lit patch of fog with the same view from behind rock.
 
-**Preview 20 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
+**Transport follow-up.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
+
+**Preview 21 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
 
 | ID | Current implementation | Next check or change |
 | --- | --- | --- |
@@ -42,9 +44,9 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 | T1–T4 | 4×4 depth bounds, two or four diffuse bounces, reprojection, reservoir replay and a three-scale variance filter for incoming light in mode 4 | Measure moving-door error and light removal in game. Time tracing and filtering separately. Test a lower-cost replay budget against four bounces before enabling any path in a preset. |
 | R1 | [2D GPU comparison](CASCADES.md) complete | Keep HRC out of the runtime until cost and error beat the direct control together. |
 | M1–M2 | Material maps across more draws, terrain parallax, screen reflections and nearby voxel emission fallback | Test actual authored LabPBR tiles on hands, translucent draws and entities. A live local color capture with expiry remains open. |
-| A1–A2 | Shared scattering terms, propagated emitter haze, storm curtains, wind and two altitude layers driven by six biome responses | Test moving transitions, woodland and high cloud. Compare a porch, canyon and isolated tower with locked exposure. Check drainage, cave exits and dimension changes. |
-| E1–E2 | Procedural phase cycle, adjustable disks, beveled and round lenses with warped background | The corrected End camera now captures the rounded cube lens. Repeat with the spherical option, test timer wrap during flight and compare authored maps with procedural detail. |
-| P1–P2 | Timed linear HDR shutter, film bypass, adaptive meter, clipped temporal reprojection and six new diagnostics | Check resize, terrain disocclusion, camera cut and lens changes live. Screen motion and history weight now follow shutter priority. Compare subpixel jitter with the current smoother. Full-scene scaling needs a separate geometry and depth strategy. |
+| A1–A2 | Shared scattering, propagated lamp haze, sunlit rain curtains, partial bows, cloud fringes and two altitude layers driven by six biome responses | Test oblique cloud detail in motion, ridge shadows, canopy, shelter and distant shore. Check drainage, cave exits and dimension changes. |
+| E1–E2 | Phase cycle, tilted stellar band with dust lanes, adjustable disks, beveled and round lenses with warped background | Check low-altitude stars across moon phases. Repeat the End capture with the spherical option, test timer wrap during flight and compare authored maps with procedural detail. |
+| P1–P2 | Timed HDR shutter, optional Light Trails, film bypass, warm halation, adaptive meter and clipped temporal reprojection | Check resize, terrain disocclusion, camera cut and lens changes live. Test selective water exposure behind reeds. Full-scene scaling needs a separate geometry and depth strategy. |
 | D1–D2 | Separate Overworld adapters. See [DH notes](PLAYTEST.md) and [Voxy pin](VOXY.md) | Investigate DH startup messages, test an actual far shoreline, then repeat on a separate compatible Voxy game build. |
 | Release | Reproducible side-by-side archive, fixtures and regression tools | Audit assets and provenance, five reloads, 16-chunk trials and compatibility before public distribution. |
 
@@ -98,6 +100,8 @@ Show current depth, projected history, rejection reason and hit confidence. Test
 | M2 | After T1, combine resource-pack reflection response, roughness-filtered screen hits, small local reflection captures and sky. Limit refresh rate and reject stale or enclosed probes. | Rotate a lamp out of view beside water, gold, wet stone and ice. Track reflected luminance, confidence and update cost. No sky leaks into a sealed room. |
 
 ### Weather, sky and photography
+
+Preview 21 connects these systems in a [coastal sequence](WEATHER_SKY_PHOTOGRAPHY.md). The [comparison route](PLAYTEST.md#weather-and-camera-comparison) separates the pack change from the camera and shutter controls. The shot list ranks the next three experiments and gives a rejection test for each. The original acceptance criteria below remain open wherever the [build record](STATUS.md) lacks direct evidence.
 
 - **W2 · Submerged optics.** Match the surface slope to Snell’s window, refraction, absorption, dispersion and caustics. Test one-, three- and eight-block beds and an opaque foreground reed. Red attenuates first, the critical angle stays near 48.6°, and the same surface crosses the eye without a doubled fog layer. Add optional night bioluminescence localized to disturbed water. Calm water must remain dark.
 - **A1 · Light in air.** Share wavelength-dependent Rayleigh scattering, Mie scattering and absorption coefficients across sky, terrain, water reflections and volumetric fog. Add bounded visible local lamps to the scattering integral. Test sun-only and sun-plus-sky tower pairs, a sealed cave, a dusty canyon and clear coast. Measure rim, notch and core separately in linear HDR.

@@ -14,9 +14,11 @@ class TemporalTests(unittest.TestCase):
         cls.ctx.release()
 
     def execute(self,source,history,shutter=2,dt=0.25,frame=10,motion=0.0,lens=1.0,depth=0.0,
-                diagnostic=0,aa=1,both=False):
+                diagnostic=0,aa=1,both=False,trails=0,film=1):
         ctx=self.ctx
         src=self.source
+        src=src.replace('#define HN_TRAILS 0',f'#define HN_TRAILS {trails}')
+        src=src.replace('#define HN_FILM 1',f'#define HN_FILM {film}')
         for name,value in [('SHUTTER',shutter),('TEMPORAL_AA',aa),('DIAGNOSTIC',diagnostic)]:
             src=src.replace(f'#define HN_{name} 0',f'#define HN_{name} {value}')
         prog=ctx.program(vertex_shader=TRIANGLE,fragment_shader=src)
@@ -72,6 +74,39 @@ class TemporalTests(unittest.TestCase):
             np.testing.assert_allclose(screen,[expected]*3+[1],atol=1e-6)
             np.testing.assert_allclose(record[:3],[1+0.15*expected]*3,atol=1e-6)
             np.testing.assert_allclose(record,self.execute(source,old,shutter=0,aa=aa))
+
+    def test_extinction_stays_linear_with_light_trails(self):
+        old = [0.0, 0.0, 0.0, 0.75]
+        screen, record = self.execute(0.20, old, diagnostic=20, trails=1, both=True)
+        np.testing.assert_allclose(screen, [0.20, 0.20, 0.20, 1.0], atol=1e-6)
+        np.testing.assert_allclose(record, self.execute(0.20, old, trails=1))
+
+    def test_light_trails(self):
+        # A quarter-second pulse in a two-second exposure has half its
+        # original brightness under the cubic response, one eighth normally.
+        pulse=[0.6,1.2,3.0,1]
+        dark=[0,0,0,1.75]
+        screen,record=self.execute(pulse,dark,trails=1,both=True)
+        np.testing.assert_allclose(screen[:3],np.array(pulse[:3])*0.5,rtol=2e-6)
+        held,_=self.execute(0.0,record,trails=1,both=True)
+        np.testing.assert_allclose(held,screen,rtol=1e-6)
+        bypass,_=self.execute(pulse,dark,trails=1,film=0,both=True)
+        np.testing.assert_allclose(bypass[:3],np.array(pulse[:3])/8,rtol=1e-6)
+        for change in [dict(frame=0),dict(lens=1.1),dict(motion=0.002)]:
+            reset,h=self.execute(0.33,record,trails=1,both=True,**change)
+            np.testing.assert_allclose(reset[:3],0.33,rtol=2e-6)
+            self.assertEqual(h[3],0.25)
+
+    def test_trail_exposure_independent_of_subdivision(self):
+        for gray in [0.0,0.024,0.055,0.65,12.0,4096.0]:
+            first,h=self.execute(gray,0.0,trails=1,both=True)
+            last,_=self.execute(gray,h,dt=1.9,trails=1,both=True)
+            np.testing.assert_allclose(first[:3],gray,rtol=2e-6)
+            np.testing.assert_allclose(last[:3],gray,rtol=2e-6)
+        _,h=self.execute(1.0,0.0,trails=1,both=True,dt=0.125)
+        _,h=self.execute(1.0,h,trails=1,both=True,dt=0.125)
+        screen,_=self.execute(0.0,h,trails=1,both=True,dt=1.75)
+        np.testing.assert_allclose(screen[:3],0.5,rtol=2e-6)
 
     def test_interval(self):
         old=[4,0,0,1.75]

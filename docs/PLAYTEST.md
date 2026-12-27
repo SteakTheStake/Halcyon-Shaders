@@ -195,6 +195,25 @@ The last two poses in the full run should show the giant followed by the lens. T
 The [route report](../out/play-64/Route.html) links directly to the run’s frame and motion folders. Preserve those folders alongside the HTML. Each chart point represents the median of twelve GPU draws. The stationary stills do not correspond to a route tick.
 
 
+## Weather and camera comparison
+
+Build the two versions and keep each ZIP under a separate name. These examples use the local Preview 20 archive for the first run and the current build for all controls. Pick unused run numbers. Keep the camera driver unchanged across runs and finish each process before launching another.
+
+```powershell
+python -B tools/playtest.py 106 --weather-study --grid 0 --archive out/previous/preview20.zip
+python -B tools/playtest.py 108 --weather-study --grid 0
+python -B tools/playtest.py 109 --weather-study --grid 0 --without-film
+python -B tools/playtest.py 110 --weather-study --grid 0 --weather-exposure average
+python -B tools/playtest.py 111 --weather-study --grid 0 --weather-exposure trails
+python -B tools/weather_review.py 106 108 --bypass 109 --exposure 110 111
+```
+
+The [weather viewer](../out/Weather.html) shows 14 pairs. Use a westward view for the light and an eastward view for the bow. Look at the start of rain, full rain, then the same view 47 ticks after clearing begins. The two night times are 114000 and 18000. The driver holds game time while wind, waves, particle motion and cloud animation continue. Each run measures clouds, full rain and new moon at 2560 × 1440. Captures are 1600 × 900. All weather runs force manual metering and enable bioluminescence. Omitting `--grid 0` keeps the default 16×16 grid.
+
+The [film viewer](../out/Camera.html) compares six frames with Film Camera off and on. Exposure stays manual. The [tripod viewer](../out/Trails.html) shows four poses with a fresh one-second exposure after each camera move. It deliberately omits time changes at a stationary pose because a completed shutter holds its previous image. Leave the shutter off when comparing weather or reporting ordinary gameplay cost. To test the response to an identical highlight, run `python -B tools/temporal_checks.py`. A wave need not break at exactly the same moment in two launches.
+
+Run `tools/rainlight_checks.py`, `tools/night_checks.py`, `tools/crest_checks.py` and `tools/lens_checks.py` individually with Python for the angular, lunar, light emission and film controls. Use `tools/check.py` and the full suite as well. The [shot list](WEATHER_SKY_PHOTOGRAPHY.md) describes the visual checks for each scene.
+
 ## Ocean comparison
 
 Use new run numbers when reproducing these tests. The fixed-exposure study holds the surface grid, driver, camera angles, aperture and render resolution constant. The two builds can have different default mesh settings. The comparison checks both archive hashes against the recorded runs. It reports any differing common options other than displacement. One run with a higher wave strength and the smooth grid provides an additional close-up check outside that pair.
