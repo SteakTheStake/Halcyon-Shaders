@@ -17,15 +17,42 @@ flat out int tcMaterial[];
     in vec3 plantLocal[];
     out vec3 tcPlant[];
 #endif
+#if HN_LABPBR == 1
+uniform vec3 cameraPosition;
+uniform sampler2D normals;
+// A square sprite alone can also describe a recessed panel, plant card
+// or scaled model. Require three grid corners and a unit axial face.
+bool hnMappedCube(vec3 axial) {
+    vec3 a=relativePos[0]+fract(cameraPosition);
+    vec3 b=relativePos[1]+fract(cameraPosition);
+    vec3 c=relativePos[2]+fract(cameraPosition);
+    vec3 span=max(a,max(b,c))-min(a,min(b,c));
+    vec3 error=max(abs(a-round(a)),max(abs(b-round(b)),abs(c-round(c))));
+    return all(lessThan(error,vec3(0.004))) &&
+           all(lessThan(abs(span+axial-1.0),vec3(0.005))) &&
+           abs(dot(cross(b-a,c-a),faceNormal[0]))>0.99;
+}
+#endif
 // Use the same edge metric on both triangles, including the shared diagonal.
 float hnDivisions(vec3 a,vec3 b) {
     float dist=length((a+b)*0.5);
-    #if HN_LABPBR == 0 && HN_GROUND_EDGES == 1
+    #if HN_GROUND_EDGES == 1
         if(hnTimberBlock(material[0]))
-            return dist<3.5 ? 20.0 : (dist<6.5 ? 12.0 : (dist<11.0 ? 8.0 : (dist<16.5 ? 4.0 : 1.0)));
+            return dist<6.5 ? 20.0 : (dist<11.0 ? 8.0 : (dist<16.5 ? 4.0 : 1.0));
+        #if HN_VEGETATION > 0
+            if(material[0]==135 && faceNormal[0].y>0.99 && dist<6.5) return 8.0;
+        #endif
     #endif
-    if(material[0]>=165 && material[0]<=169 && dist<6.5) return dist<3.5 ? 16.0 : 10.0;
-    return dist<3.5 ? 8.0 : (dist<6.5 ? 4.0 : (dist<10.5 ? 2.0 : 1.0));
+    if(material[0]>=165 && material[0]<=169) {
+        // Fired clay has four courses per block. Keep enough rows to
+        // separate the bed and crown without a large distant patch cost.
+        bool clay=material[0]==168;
+        if(dist<2.6) return clay ? 28.0 : 24.0;
+        if(dist<4.5) return clay ? 20.0 : 16.0;
+        if(dist<6.5) return clay ? 12.0 : 10.0;
+        if(dist<8.5) return clay ? 8.0 : 6.0;
+    }
+    return dist<2.5 ? 12.0 : (dist<4.0 ? 8.0 : (dist<6.5 ? 4.0 : (dist<10.5 ? 2.0 : 1.0)));
 }
 void main() {
     gl_out[gl_InvocationID].gl_Position=gl_in[gl_InvocationID].gl_Position;
@@ -47,11 +74,16 @@ void main() {
         #if HN_DEPTH_MODE == 2 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
             vec2 extent=2.0*atlasHalfTile[0]*vec2(textureSize(gtexture,0));
             bool full=all(lessThan(abs(extent-16.0),vec2(0.55)));
-            #if HN_LABPBR == 1
-                full=full || (extent.x>=31.5 && abs(extent.x-extent.y)<0.55);
-            #endif
             vec3 axial=abs(faceNormal[0]);
-            if(full && hnGroundMaterial(material[0]) && max(max(axial.x,axial.y),axial.z)>0.999) {
+            bool eligible=hnGroundMaterial(material[0]);
+            #if HN_LABPBR == 1
+                full=min(extent.x,extent.y)>=15.5 && abs(extent.x-extent.y)<0.55;
+                // Avoid sampling a single center texel as proof of height.
+                // Engravings can be confined to just the edge of the tile.
+                if(full && !eligible && !hnFoliage(material[0]) && textureSize(normals,0).x>=16)
+                    eligible=hnMappedCube(axial);
+            #endif
+            if(full && eligible && max(max(axial.x,axial.y),axial.z)>0.999) {
                 levels.x=hnDivisions(relativePos[1],relativePos[2]);
                 levels.y=hnDivisions(relativePos[2],relativePos[0]);
                 levels.z=hnDivisions(relativePos[0],relativePos[1]);

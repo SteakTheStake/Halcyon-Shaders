@@ -39,11 +39,9 @@ uniform sampler2D gtexture;
         #include "/lib/generated.glsl"
         #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
             #include "/lib/ground_edges.glsl"
-            #if HN_LABPBR == 0
-                #include "/lib/edge_finish.glsl"
-            #endif
+            #include "/lib/edge_finish.glsl"
         #endif
-        #if defined HN_OVERWORLD && HN_VEGETATION > 0 && HN_LABPBR == 0
+        #if defined HN_OVERWORLD && HN_VEGETATION > 0
             #include "/lib/botanical.glsl"
             #include "/lib/flowers.glsl"
             #define HN_FLOWER_HEADS
@@ -124,6 +122,12 @@ void main() {
         vec2 currentSlope=vec2(0.0);
     #endif
     vec2 materialUV=atlas;
+    // Root and grass triangles carry their pigment directly.
+    #ifdef HN_TERRAIN
+        bool grown=material==190 || material==191;
+    #else
+        const bool grown=false;
+    #endif
     vec3 n=dot(faceNormal,faceNormal)>0.0001 ? normalize(faceNormal) : vec3(0,1,0);
     vec3 geometryNormal=n;
     #if defined HN_TERRAIN || defined HN_TRANSLUCENT
@@ -140,7 +144,7 @@ void main() {
         mat3 frame=hnSurfaceFrame(n,relativePos,atlas);
         #if defined HN_TERRAIN && HN_DEPTH_MODE == 1
             vec3 eye=transpose(frame)*(-relativePos*inversesqrt(max(1e-6,dot(relativePos,relativePos))));
-            materialUV=hnRelief(atlas,atlasMidpoint,atlasHalfTile,eye,uvDX,uvDY);
+            if(!grown) materialUV=hnRelief(atlas,atlasMidpoint,atlasHalfTile,eye,uvDX,uvDY);
         #endif
     #endif
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0 && HN_DEPTH_MODE == 1
@@ -155,11 +159,20 @@ void main() {
             vec4 texel=texture(gtexture,atlas);
         #endif
     #endif
-    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
-        texel=hnBotanical(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,texel);
-        if(hnFlower(material))
-            texel=hnFlowerHead(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,normalize(-relativePos),texel,n);
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0
+        bool nativePlant=hnFoliage(material);
+        #ifdef HN_LAB_READER
+            // Test at one coordinate for the entire cutout, matching its caster.
+            if(nativePlant)
+                nativePlant=hnLabNeutralAt(normals,specular,atlasMidpoint);
+        #endif
+        if(nativePlant) {
+            texel=hnBotanical(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,texel);
+            if(hnFlower(material))
+                texel=hnFlowerHead(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,normalize(-relativePos),texel,n);
+        }
     #endif
+    if(grown) texel=vec4(1.0);
     float alpha=texel.a;
     float ao=1.0;
     #if defined HN_TERRAIN || defined HN_TRANSLUCENT
@@ -178,8 +191,17 @@ void main() {
     #ifdef HN_LAB_READER
         // Water and clear ice have their own optical model. Other layers
         // can use a mapped normal without a terrain atlas midpoint.
-        if(material!=101 && material!=103 && material!=109)
+        if(!grown && material!=101 && material!=103 && material!=109)
             authored=hnLabMaterial(materialUV,uvDX,uvDY,base,frame,n,ao,optical,surfaceMaterial);
+        #ifdef HN_TERRAIN
+            // The face midpoint shields flat texels on an otherwise mapped
+            // sprite, matching the decision in tessellation.
+            if(!authored && hnGroundMaterial(material))
+                authored=!hnLabNeutralAt(normals,specular,atlasMidpoint);
+            #ifdef HN_FLOWER_HEADS
+                if(hnFoliage(material) && !nativePlant) authored=true;
+            #endif
+        #endif
     #endif
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
         bool nativeSurface=!authored && alpha>0.99 && hnGroundMaterial(material)
@@ -204,8 +226,9 @@ void main() {
             vec3 plane=cross(dpdx,dpdy);
             vec3 flowNormal=dot(plane,plane)>1e-20 ? normalize(plane) : geometryNormal;
             flowNormal=round(flowNormal*64.0)/64.0;
-            moltenRadiance=hnLava(base,relativePos,flowNormal,materialFootprint,frameTimeCounter,material==113);
-            // The molten material supplies its own emission.
+            moltenRadiance=surfaceMaterial.w>0.0 ? base*surfaceMaterial.w*5.0 :
+                hnLava(base,relativePos,flowNormal,materialFootprint,frameTimeCounter,material==113);
+            // Record the same radiant source for direct display and GI.
             surfaceMaterial.w=0.0;
         }
     #endif
@@ -216,8 +239,10 @@ void main() {
             if (!authored) {
                 if(material==106)
                     hnGlacier(relativePos,geometryNormal,materialFootprint,base,n,optical,surfaceMaterial.z);
-                else if(material==114)
+                else if(material==114) {
                     hnSnow(relativePos,geometryNormal,materialFootprint,base,n,optical);
+                    surfaceMaterial.yz=vec2(0.82,0.24);
+                }
                 else if(material==110 || material==111 || material==129)
                     base=hnStrata(relativePos,base,materialFootprint,material==111);
                 #if HN_PATINA > 0
@@ -233,7 +258,7 @@ void main() {
         } else if(nativeSurface) {
             hnSurfaceDetail(material,detailPos,geometryNormal,materialFootprint,base,n);
             hnGeneratedMaterial(material,detailPos,geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
-            #if defined HN_OVERWORLD && HN_DEPTH_MODE == 2 && HN_LABPBR == 0
+            #if defined HN_OVERWORLD && HN_DEPTH_MODE == 2
                 if(hnTimberBlock(material) && dot(meshNormal,meshNormal)>0.25) {
                     vec3 macro=normalize(meshNormal);
                     vec3 tangent=n-geometryNormal*dot(n,geometryNormal);
@@ -247,7 +272,7 @@ void main() {
                 #endif
             #endif
         }
-        #if defined HN_OVERWORLD && HN_GROUND_EDGES == 1 && HN_LABPBR == 0
+        #if defined HN_OVERWORLD && HN_GROUND_EDGES == 1
             if(nativeSurface) {
                 vec3 unshifted=relativePos;
                 #if HN_DEPTH_MODE == 2
@@ -259,16 +284,43 @@ void main() {
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
         #ifdef HN_FLOWER_HEADS
-        if(hnFlowerSurface) {
+        if(hnFlowerSurface && !authored) {
             surfaceMaterial.z=0.42;
         } else
         #endif
         if(!authored && hnFoliage(material))
             hnPlantSurface(material,relativePos+cameraPosition,plantLocal,geometryNormal,materialFootprint,illumination.y,base,n,ao,surfaceMaterial.z);
     #endif
+    #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+        if(!grown && !hnMolten(material) && optical.a<0.0)
+            hnMissingFinish(material,detailPos,geometryNormal,materialFootprint,base,authored,alpha,n,ao,optical,surfaceMaterial);
+    #endif
     #if defined HN_NETHER && defined HN_TERRAIN && HN_THERMAL > 0 && HN_DIAGNOSTIC == 0
         if(!authored && (material==110 || material==126))
             moltenRadiance+=hnHeatSurface(material,relativePos,geometryNormal,materialFootprint,illumination.x,ao,base,n);
+    #endif
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_GROUND_EDGES == 1 && HN_DIAGNOSTIC == 0
+        // Extra strips carry linear pigment and local growth coordinates.
+        if(material==190) {
+            vec3 face=vec3(2.0*tint.r-1.0,0.0,2.0*tint.g-1.0);
+            vec3 wood=hnGroundSample(atlas,atlasMidpoint,atlasHalfTile,vec3(1.0),
+                                     vec3(0.112,0.062,0.032),materialFootprint,true);
+            vec3 barkNormal=face;
+            hnSurfaceDetail(115,meshNormal,face,materialFootprint,wood,barkNormal);
+            vec3 slope=barkNormal-face*dot(face,barkNormal);
+            n=normalize(n+slope-n*dot(n,slope));
+            float pore=hnNoise(vec2(dot(meshNormal.xz,abs(face.zx))*92.0,meshNormal.y*64.0));
+            base=mix(vec3(0.035,0.018,0.008),wood,0.38+0.62*tint.b)*(0.83+0.31*pore);
+            ao*=mix(0.59,0.96,tint.b);
+            optical=vec4(vec3(0.034),0.79+0.13*pore);
+            surfaceMaterial=vec4(0.0,0.73,0.0,0.0);
+        } else if(material==191) {
+            float rib=1.0-smoothstep(0.0,0.21,abs(meshNormal.x));
+            base=tint.rgb*(0.94+0.23*rib);
+            ao*=mix(0.48,1.0,meshNormal.y);
+            optical=vec4(vec3(0.035),0.69);
+            surfaceMaterial=vec4(0.0,0.32,0.69,0.0);
+        }
     #endif
     vec3 sun=hnSunWorld();
     #if defined HN_TERRAIN && defined HN_OVERWORLD && HN_TERRAIN_AIR == 1 && HN_DIAGNOSTIC == 0
@@ -380,7 +432,7 @@ void main() {
         // receiver. Self-luminous texels may still illuminate nearby faces.
         vec4 receiver=vec4(0.0);
         #if defined HN_TERRAIN || defined HN_BLOCK || defined HN_ENTITY
-            if(!hnGlowing(material) && !hnMetal(material) && surfaceMaterial.x<0.5) {
+            if(!hnGlowing(material) && (optical.a>=0.0 ? surfaceMaterial.x<0.5 : !hnMetal(material))) {
                 vec3 d=abs(geometryNormal);
                 float axis=d.x>max(d.y,d.z) ? (geometryNormal.x>0.0 ? 1.0 : 2.0)
                           : d.y>d.z ? (geometryNormal.y>0.0 ? 3.0 : 4.0) : (geometryNormal.z>0.0 ? 5.0 : 6.0);
@@ -389,7 +441,7 @@ void main() {
                     // Use the interval just above +Y for a wet film mask.
                     // The largest offset remains below half a face code.
                     if(axis==3.0 && rainStrength>0.0 && material!=103 && !hnFoliage(material) && material!=106 && n.y>0.985) {
-                        receiver.a+=0.073*hnFilm(relativePos,illumination.y,rainStrength);
+                        receiver.a+=0.073*hnFilm(relativePos,illumination.y,rainStrength)*(1.0-0.52*surfaceMaterial.y);
                     }
                 #endif
             }
@@ -402,7 +454,7 @@ void main() {
             #endif
         #endif
         #ifdef HN_TERRAIN
-            if(material==104 || material==108 || material==122 || material==123) receiver=vec4(0.0,0.0,0.0,0.04);
+            if(material==104 || material==108 || material==122 || material==123 || surfaceMaterial.w>0.0) receiver=vec4(0.0,0.0,0.0,0.04);
             if(hnMolten(material)) receiver=vec4(sqrt(clamp(moltenRadiance/8.0,0.0,1.0)),0.0);
         #endif
         gl_FragData[1]=receiver;

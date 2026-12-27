@@ -1,3 +1,52 @@
+# Halcyon Native Preview 28
+
+[Compare Preview 27 and 28](../out/Relief.html) · [LabPBR and round planet](../out/ReliefDetail.html) · [Terrain and sky guide](LAND.md) · [Test archive](../out/previous/preview28.zip)
+
+## What to inspect
+
+In [Root collar](../out/play-146/frames/collar.png), follow the grain around the right buttress. In [the first trial](../out/play-145/frames/collar.png), each root used a fixed pigment and two straight segments formed each blade. The result left an abrupt pale triangle against the darker trunk and grass bent at a sharp elbow. The revised strips unwrap the parent bark, bury the tip and sample the same surface detail as the log. Three segments curve each blade. A support test rejected roots over a missing bed after the first geometry probe caught an overhang.
+
+The [masonry view](../out/play-146/frames/masonry.png) shows raised faces and recessed courses in five materials. The revised material reduces wear and micro-normal strength at the shoulders. The original support-gap check on [the stripped log](../out/play-146/frames/roots.png) still reports zero blue sky pixels, using the same rectangle as Preview 27.
+
+In [End islands](../out/play-146/frames/archipelago.png), the near rings sweep below the lower deck and a cyclone rolls into the brighter upper bands. The [round view](../out/play-147/frames/archipelago.png) uses the same camera. The giant uses perspective with a fixed astronomical distance. The lower atmosphere and upper bank are procedural layers, with a short volume integration for the dust between the cloud tops and the viewer. The default leaves lightning off. The offscreen test samples the rise and fade of a localized discharge.
+
+## Measurements
+
+The 23 fixed cameras use eight chunks, manual exposure, Daylight film and the 16 × 16 grid. The [standard trial](../out/play-146/results.json) and [settings trial](../out/play-147/results.json) use the same archive. The second enables LabPBR with the stock resources and changes the End to Round with Gas Giant Lightning on. The captures are 1,600 × 900. The RTX 3070 measurements use 96 stationary frames at 2,560 × 1,440 after warm-up. Each comparison has 23 matched pairs.
+
+| Scene | Preview 27 median | Preview 28 median | Preview 28 p95 | Preview 28 p99 | Settings trial median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Wildflowers | 10.971 ms | 18.536 ms | 20.791 ms | 21.563 ms | 19.606 ms |
+| Vault | 7.439 ms | 16.390 ms | 19.404 ms | 19.663 ms | 17.744 ms |
+| Caldera | 5.096 ms | 5.402 ms | 7.755 ms | 9.775 ms | 10.540 ms |
+
+The meadow went from 296,837 tessellation evaluations to 321,327. GPU utilization was 81–84% between the first client and the standard trial during short probe and build work. During driver linking with the test game closed, [18 samples at one-second intervals](../out/linkload28.csv) ranged from 7% to 80% GPU utilization and averaged 66%. The first trial measured medians of 10.884, 13.078 and 10.734 ms. The varying machine load and different settings prevent a clean estimate of the incremental cost. Frame times in a full forest and a dense settlement need separate trials.
+
+The [terrain benchmark](../tools/terrain_bench.py) draws 256 faces in a 16 × 16 grid using the archive's tessellation stages, a small test fragment shader and a 512 × 512 target. Run `python -B tools/terrain_bench.py --baseline out/previous/preview27.zip` to compare the two builds and bypass the geometry stage on the current build as a control. Timing rotates the order across 40 samples after eight warmups. Each sample averages six draws. These [GPU times](../out/terrain_cost28.log) exclude game lighting and the rest of the frame.
+
+| Grid | Preview 27 median | Preview 28 without geometry stage | Preview 28 median | Preview 28 p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Turf | 0.021 ms | 0.024 ms | 0.143 ms | 0.147 ms |
+| Stone brick | 0.038 ms | 0.046 ms | 0.971 ms | 1.152 ms |
+| Clay brick | 0.038 ms | 0.063 ms | 1.575 ms | 2.191 ms |
+| Rock | 0.025 ms | 0.027 ms | 0.147 ms | 0.199 ms |
+
+The geometry stage processes every tessellated triangle, including walls where it emits no vegetation. Dense close masonry paid the largest cost. **Materials → Surface Depth → Parallax Occlusion** avoids the mesh pass and its extra roots and blades. Isolating vegetation from the rest of the mesh is the next optimization to test.
+
+## Validation and limits
+
+The [archive checks](../out/pack28b.log) covered 12 cases. The 242-file ZIP has SHA-256 `71099ff7f217bfc46afcad16c2cfdcc498a29110233186d93cabb1feb8b315bb`. Rebuilding from the staged Git index reproduced it byte for byte. The [full suite](../out/full28final.log) passed 246 tests. All 37 focused scripts completed, including the [root and grass draws](../out/root_mesh28final.log), [terrain seams and displacement](../out/terrain_mesh28final.log), [LabPBR channels](../out/material28final.log) and [planet checks](../out/sky28final.log). The [five scenes](../out/study28final.log), [cascade study](../out/cascade28final.log) and [paired fog benchmark](../out/bench28final.log) also ran. The storm control had zero changed display channels.
+
+The [Iris matrix](../out/matrix28final.log) parsed 60 configurations. The NVIDIA driver linked 204 program instances with 161 distinct links. This covered all defaults, the solid terrain program wherever enabled, and selected terrain, shadow and End programs across five quality tiers and option combinations. The separate [Distant Horizons check](../out/matrix28final-basic.log) linked all 52 default programs offscreen.
+
+The MintRay-Lab install matches the tested ZIP. Iris still selects Halcyon Native. Both the Iris configuration and saved options kept their original hashes. The [Preview 27 backup](../out/previous/2026-12-27_15-34-18_628858cbf388.zip) matches the previous install.
+
+The raised mesh runs on nearby solid Overworld faces with optional Iris tessellation. Collision and the directional shadow caster retain their original geometry. Thin roots and blades can look angular or shimmer near the fade. The nearby soil map infers completely buried supports. Player-built posts on soil can grow roots. Imported LabPBR maps were tested with synthetic GPU fixtures. Sparse maps can escape the center and hit tests. Water and clear ice use dedicated optics. No third-party texture pack or long camera walk was tested.
+
+**Next experiment.** Fly from ground level to overhead beside a double trunk on a ledge. Compare supported and unsupported root tips, shadows, grass and flower coverage through their distance transitions. Then repeat with a custom atlas containing a mapped log cap and a sparse height tile. Time the same route against Preview 27 with the GPU otherwise idle.
+
+---
+
 # Halcyon Native Preview 27
 
 [Compare all 23 views](../out/Grain.html) · [Root collar](../out/play-144/frames/collar.png) · [Brick wall](../out/play-144/frames/masonry.png) · [Wildflowers](../out/play-144/frames/petals.png) · [Flower shapes](../out/play-144/frames/clusters.png) · [Materials guide](LAND.md) · [Tested ZIP](../out/previous/preview27.zip)

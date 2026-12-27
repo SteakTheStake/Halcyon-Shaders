@@ -1,8 +1,7 @@
 #ifndef HN_ORBIT_GLSL
 #define HN_ORBIT_GLSL
 
-// An orthographic model of the planet on the tangent plane of the sky.
-// The visible faces point along the positive axes of the planet frame.
+// Planet and ring dimensions in units of the giant's half-width.
 #if HN_SKY_SHAPE == 1
 const float hnEdge = HN_BEVEL;
 #else
@@ -55,11 +54,12 @@ vec4 hnRings(float r, float w) {
     return vec4(tint*cover*sediment,cover);
 }
 
+const mat2 hnRingTilt=mat2(0.97589745,-0.21822962,0.21822962,0.97589745);
+
 #if HN_ORBIT == 1
 const vec3 hnPoleward=normalize(vec3(-1.0,0.52,-0.25));
 const vec3 hnAcross=normalize(cross(hnPoleward,vec3(0.0,1.0,0.0)));
 const vec3 hnUpright=cross(hnAcross,hnPoleward);
-const mat2 hnRingTilt=mat2(0.97589745,-0.21822962,0.21822962,0.97589745);
 
 // Use the same displacement for the moving key and its projected shadow.
 // The five-minute path closes exactly twelve times per Iris clock cycle.

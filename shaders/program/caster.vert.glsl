@@ -6,7 +6,7 @@ in vec4 at_midBlock;
 in vec2 mc_Entity;
 flat out int casterMaterial;
 out vec3 casterTint;
-#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
+#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0
     #define HN_BOTANICAL_CASTER
     in vec2 mc_midTexCoord;
     flat out vec4 plantTile;
@@ -21,6 +21,16 @@ out vec3 casterTint;
 #if defined HN_OVERWORLD && HN_GROUND_EDGES == 1 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
     #define HN_SOIL_WRITE
     layout(r32ui) uniform uimage3D hnSoil;
+    #if HN_DEPTH_MODE == 2
+        #include "/lib/mesh_faces.glsl"
+        #if HN_LABPBR == 1
+            #ifndef HN_BOTANICAL_CASTER
+                in vec2 mc_midTexCoord;
+            #endif
+            uniform sampler2D normals, specular, gtexture;
+            #include "/lib/lab_flags.glsl"
+        #endif
+    #endif
 #endif
 #if defined HN_SOIL_WRITE || HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
     uniform int renderStage;
@@ -59,8 +69,7 @@ out vec3 casterTint;
             // Keep the brightest turf tint submitted for this cell. A solid
             // sentinel distinguishes known foundations from unmeshed soil.
             if (!liquid) {
-                bool selected=id==110 || id==111 || id==156 || id==135 ||
-                              id==136 || hnTimberBlock(id);
+                bool selected=hnGroundMaterial(id);
                 if (selected || renderStage==MC_RENDER_STAGE_TERRAIN_SOLID) {
                     uint soil=uint(selected ? id : 1)<<24u;
                     if(id==135 && max(gl_Color.r,gl_Color.g)-gl_Color.b>0.045) {
@@ -68,13 +77,26 @@ out vec3 casterTint;
                         soil|=(rgb.g<<16u)|(rgb.r<<8u)|rgb.b;
                     }
                     imageAtomicMax(hnSoil,cell,soil);
-                    #if HN_DEPTH_MODE == 2 && HN_LABPBR == 0
+                    #if HN_DEPTH_MODE == 2
                         // A completely buried foundation emits no vertices.
                         // Timber has no tint, so its low bits can mark which
                         // end caps were actually submitted by the mesher.
                         if(hnTimberBlock(id)) {
                             float cap=dot(gl_Normal,hnTrunkAxis(id));
-                            if(abs(cap)>0.99) imageAtomicOr(hnSoil,cell,cap<0.0 ? 1u : 2u);
+                            uint flags=abs(cap)>0.99 ? (cap<0.0 ? 1u : 2u) : 0u;
+                            #if HN_LABPBR == 1
+                                // Side and end sprites may come from different
+                                // packs. A mapped face pins the entire log.
+                                if(dot(relative,relative)<324.0) {
+                                    vec2 mid=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
+                                    vec2 uv=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
+                                    vec2 size=2.0*abs(uv-mid)*vec2(textureSize(gtexture,0));
+                                    if(size.x>16.55 || !hnLabNeutralAt(normals,specular,mid)) flags|=4u;
+                                }
+                            #endif
+                            if(flags!=0u) imageAtomicOr(hnSoil,cell,flags);
+                        } else if(id>=165 && id<=169) {
+                            imageAtomicOr(hnSoil,cell,hnMasonryFace(gl_Normal));
                         }
                     #endif
                 }

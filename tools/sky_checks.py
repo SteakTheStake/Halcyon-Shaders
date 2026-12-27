@@ -60,7 +60,7 @@ void main() {
             self.assertTrue((np.maximum(beam, fill) <= 1.5 * alpha + 1e-5).all())
 
     def render(self, t, cube=1, bevel=0.38, scale=1.0, companions=1, comet=1, lightning=0,
-               lens=1, face_lens=False):
+               lens=1, face_lens=False, cloud_steps=9):
         src = f"""#version 330 core
 #define HN_SKY_SHAPE {cube}
 #define HN_BEVEL {bevel}
@@ -70,6 +70,8 @@ void main() {
 #define HN_PLANET_LIGHTNING {lightning}
 #define HN_BLACK_HOLE {lens}
 #define HN_GRID 16
+#define HN_ORBIT 0
+#define HN_CLOUD_STEPS {cloud_steps}
 uniform vec3 cameraPosition;
 uniform float seconds;
 in vec2 texcoord;
@@ -99,6 +101,31 @@ void main() {
         self.assertTrue(np.isfinite(pixels).all())
         self.assertGreaterEqual(pixels.min(), 0.0)
         return pixels.reshape(216, 384, 3)
+
+    def test_perspective_and_weather(self):
+        # Freeze the orbit and remove moving companions. Between these two
+        # frames only the giant's weather changes, so the motion mask gives
+        # us its silhouette independently of ring transmission or albedo.
+        y, x = np.mgrid[:216, :384]
+        tangent = np.hypot(x-191.5, y-107.5)/240.0
+        sine = tangent/np.sqrt(1.0+tangent*tangent)
+        for scale in (0.75, 1.0, 1.25):
+            opts = dict(cube=0, scale=scale, comet=0, companions=0, lens=0)
+            shot = self.render(0.0, **opts)
+            delta = np.abs(shot-self.render(36.0, **opts)).max(axis=-1)
+            # Tangency to a unit sphere at camera distance 2.93 / scale.
+            radius = scale/2.93
+            self.assertLess(delta[sine > radius+0.008].max(), 1e-6)
+            self.assertGreater((delta[sine < radius-0.008] > 1e-6).mean(), 0.97)
+            if scale == 1.0:
+                # Both amber and cool belts should survive pre-film lighting.
+                red, _, blue = shot.transpose(2, 0, 1)
+                lit = (sine < 0.30) & (red+blue > 0.25)
+                self.assertGreater((red[lit] > 1.3*blue[lit]).mean(), 0.08)
+                self.assertGreater((blue[lit] > 1.3*red[lit]).mean(), 0.08)
+                faster = self.render(0.0, cloud_steps=3, **opts)
+                self.assertGreater(np.abs(faster-shot).max(), 0.001)
+                self.assertLess(np.abs(faster-shot).mean(), 0.01)
 
     def test_companions_and_comet(self):
         full = self.render(37.125)

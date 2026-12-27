@@ -31,25 +31,9 @@ vec3 hnParallax(int id,vec3 relative,vec3 face,float pixel,vec2 mid,vec2 halfTil
     return relative+offset;
 }
 
-// Resolve the same optical quantities as a decoded LabPBR material in
-// linear light. Preserve authored maps and the special snow / ice paths.
-void hnGeneratedMaterial(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
-                         inout vec3 n,inout float ao,inout vec4 optical,inout vec4 properties) {
-    if(optical.a>=0.0) return;
-    vec3 p=hnDepthWorld(relative);
-    vec2 q=hnDepthPlane(id,p,face);
-    vec3 a=hnHeightSlope(q);
-    vec3 b=hnHeightSlope(q*2.18+vec2(a.x,-a.x)*0.58);
-    float h=0.64*a.x+0.36*b.x;
-    float fine=1.0-smoothstep(0.014,0.066,pixel);
-    float visible=1.0-smoothstep(0.065,0.23,pixel);
-    vec2 grad=(0.64+0.36*0.58*(b.y-b.z))*a.yz+0.36*2.18*b.yz;
-    float t=clamp((h-0.08)/0.85,0.0,1.0);
-    grad*=6.0*t*(1.0-t)/0.85;
-    vec3 slope=vec3(dot(grad,hnDepthPlane(id,vec3(1,0,0),face)),
-                    dot(grad,hnDepthPlane(id,vec3(0,1,0),face)),
-                    dot(grad,hnDepthPlane(id,vec3(0,0,1),face)));
-    n=normalize(n-visible*hnDepthScale(id)*slope);
+// Use the same dielectric finish when the supplied normal atlas contains
+// geometry, AO or height but the specular atlas has no material at this hit.
+void hnFamilyFinish(int id,vec3 face,vec3 base,float grain,out vec4 optical,inout vec4 properties) {
     float rough=0.74;
     float porosity=0.56;
     float scatter=0.0;
@@ -89,6 +73,42 @@ void hnGeneratedMaterial(int id,vec3 relative,vec3 face,float pixel,inout vec3 b
         porosity=0.94;
         scatter=0.26;
         f0=0.026;
+    } else if(hnMasonry(id) || id==137) {
+        rough=id==169 ? 0.64 : 0.77;
+        porosity=id==169 ? 0.32 : 0.68;
+    } else if(id==114) {
+        rough=0.80;
+        f0=0.018;
+        porosity=0.82;
+        scatter=0.24;
+    } else if(id==152 || id==155) {
+        rough=id==152 ? 0.65 : 0.81;
+        porosity=id==152 ? 0.42 : 0.62;
+    }
+    optical=vec4(vec3(f0),clamp(rough+grain,0.22,0.985));
+    properties=vec4(0.0,porosity,scatter,0.0);
+}
+
+// Resolve the same optical quantities as a decoded LabPBR material in
+// linear light. Preserve authored maps and the special snow / ice paths.
+void hnGeneratedMaterial(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
+                         inout vec3 n,inout float ao,inout vec4 optical,inout vec4 properties) {
+    if(optical.a>=0.0) return;
+    vec3 p=hnDepthWorld(relative);
+    vec2 q=hnDepthPlane(id,p,face);
+    vec3 a=hnHeightSlope(q);
+    vec3 b=hnHeightSlope(q*2.18+vec2(a.x,-a.x)*0.58);
+    float h=0.64*a.x+0.36*b.x;
+    float fine=1.0-smoothstep(0.014,0.066,pixel);
+    float visible=1.0-smoothstep(0.065,0.23,pixel);
+    vec2 grad=(0.64+0.36*0.58*(b.y-b.z))*a.yz+0.36*2.18*b.yz;
+    float t=clamp((h-0.08)/0.85,0.0,1.0);
+    grad*=6.0*t*(1.0-t)/0.85;
+    vec3 slope=vec3(dot(grad,hnDepthPlane(id,vec3(1,0,0),face)),
+                    dot(grad,hnDepthPlane(id,vec3(0,1,0),face)),
+                    dot(grad,hnDepthPlane(id,vec3(0,0,1),face)));
+    n=normalize(n-visible*hnDepthScale(id)*slope);
+    if(id==153) {
         float closeFade=1.0-smoothstep(0.003,0.010,pixel);
         if(closeFade>0.0) {
             vec3 u=abs(face.x)>0.5 ? vec3(0,0,1) : vec3(1,0,0);
@@ -101,12 +121,56 @@ void hnGeneratedMaterial(int id,vec3 relative,vec3 face,float pixel,inout vec3 b
             vec2 fibre=cos(phase)*thread.yx;
             n=normalize(n-0.12*closeFade*(u*fibre.x+v*fibre.y));
         }
-    } else if(id==152 || id==155) {
-        rough=id==152 ? 0.65 : 0.81;
-        porosity=id==152 ? 0.42 : 0.62;
     }
+    hnFamilyFinish(id,face,base,(0.50-h)*0.18*visible,optical,properties);
     float cavity=(1.0-smoothstep(0.09,0.54,h))*fine;
-    ao*=1.0-cavity*(0.046+0.094*porosity);
-    optical=vec4(vec3(f0),clamp(rough+(0.50-h)*0.18*visible,0.22,0.985));
-    properties=vec4(0.0,porosity,scatter,0.0);
+    ao*=1.0-cavity*(0.046+0.094*properties.y);
+}
+
+// Coverage, pigment and texture coordinates belong to the resource pack.
+// Finish an otherwise unmapped surface without assuming a full cube or a
+// 16-pixel sprite. Leave mapped normals, their AO, and cutout edges intact.
+void hnMissingFinish(int id,vec3 relative,vec3 face,float pixel,vec3 base,bool authored,
+                     float alpha,inout vec3 n,inout float ao,inout vec4 optical,inout vec4 properties) {
+    if(optical.a>=0.0) return;
+    if(hnFoliage(id)) {
+        float wax=smoothstep(0.02,0.32,base.g);
+        optical=vec4(vec3(hnFlower(id) ? 0.027 : 0.035),mix(0.68,0.49,wax));
+        properties.y=hnCanopy(id) ? 0.26 : 0.47;
+        properties.z=max(properties.z,hnFlower(id) ? 0.36 : 0.18);
+        return;
+    }
+    if(id==106 || id==116) {
+        optical=vec4(vec3(id==106 ? 0.019 : 0.041),id==106 ? 0.23 : 0.15);
+        properties.z=id==106 ? 0.20 : 0.0;
+        return;
+    }
+    // Only perturb bare, axial, opaque solids. A modelled face with its
+    // own bevel, leaf card or authored sprite should keep its original frame.
+    float grain=0.0;
+    vec3 axis=abs(face);
+    if(!authored && alpha>0.99 && max(axis.x,max(axis.y,axis.z))>0.999 && pixel<0.044) {
+        vec3 u=axis.x>0.5 ? vec3(0,0,1) : vec3(1,0,0);
+        vec3 v=axis.y>0.5 ? vec3(0,0,1) : vec3(0,1,0);
+        vec3 p=hnDepthWorld(relative);
+        vec3 pore=hnHeightSlope(vec2(dot(p,u),dot(p,v))*14.0);
+        float visible=1.0-smoothstep(0.011,0.044,pixel);
+        grain=(0.5-pore.x)*visible;
+        n=normalize(n-(u*pore.y+v*pore.z)*(hnMetal(id) ? 0.017 : 0.054)*visible);
+        ao*=1.0-0.066*max(grain,0.0);
+    }
+    if(hnMetal(id)) {
+        vec3 f0=id==134 ? vec3(0.955,0.638,0.538) : mix(vec3(0.56),base,0.65);
+        optical=vec4(f0,0.29+0.16*grain);
+        properties.x=1.0;
+    } else if(id==124) {
+        optical=vec4(vec3(0.046),0.23+0.13*grain);
+        properties.z=0.15;
+    } else if(id==125 || id==133) {
+        optical=vec4(vec3(0.034),0.62+0.18*grain);
+        properties.y=0.64;
+        properties.z=0.12;
+    } else {
+        hnFamilyFinish(id,face,base,0.18*grain,optical,properties);
+    }
 }

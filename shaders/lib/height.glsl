@@ -8,10 +8,13 @@ vec3 hnDepthWorld(vec3 relative) {
 float hnDepthScale(int id) {
     if(hnMasonry(id)) return hnMasonryDepth(id);
     if(hnBark(id)) return 0.041;
-    if(hnTimberBlock(id) || id==128 || id==162) return 0.012;
-    if(id==151 || id==155 || id==158 || id==160) return 0.008;
-    if(id==111 || id==156 || id==153 || id==114) return 0.017;
-    return id==135 || id==154 || id==159 ? 0.035 : 0.029;
+    if(hnTimberBlock(id) || id==128 || id==162) return 0.018;
+    if(id==151 || id==155 || id==158 || id==160) return 0.010;
+    if(id==111 || id==156 || id==164) return 0.025;
+    if(id==114 || id==153 || id==152) return 0.020;
+    if(id==135 || id==154 || id==159) return 0.057;
+    if(id==157 || id==137 || id==163) return 0.061;
+    return 0.046;
 }
 vec2 hnDepthPlane(int id,vec3 p,vec3 face) {
     vec2 uv=abs(face.y)>0.7 ? p.xz : (abs(face.x)>0.7 ? p.zy : p.xy);
@@ -21,7 +24,16 @@ vec2 hnDepthPlane(int id,vec3 p,vec3 face) {
             uv=uv.yx;
         return uv*vec2(5.1,1.15);
     }
-    return mat2(0.8,0.6,-0.6,0.8)*uv*3.1;
+    // These transformations stay linear so the ray direction, tangent
+    // derivatives and vertex positions all describe the very same field.
+    if(id==128 || id==162) return uv*vec2(1.46,5.2);
+    if(id==161) return uv*vec2(5.3,1.67);
+    if(id==129) return uv*vec2(1.87,4.6);
+    vec2 q=mat2(0.8,0.6,-0.6,0.8)*uv;
+    if(id==111 || id==156 || id==164) return q*vec2(1.67,3.65);
+    if(id==114 || id==153) return q*1.94;
+    if(id==157 || id==137 || id==163) return q*4.15;
+    return q*3.1;
 }
 float hnDepthHeight(vec2 p) {
     float ridge=hnNoise(p);

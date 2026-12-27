@@ -2,7 +2,7 @@
 // drives the relief ray, displaced vertices, mortar and rounded face normals.
 // No derivatives or texture dependencies, including in tessellation stages.
 bool hnMasonry(int id) { return id>=165 && id<=169; }
-float hnMasonryDepth(int id) { return id==168 ? 0.026 : 0.048; }
+float hnMasonryDepth(int id) { return id==168 ? 0.043 : 0.068; }
 
 // x is the distance inside a dressed edge in stone units, y the block
 // seed, z the weathering and w the normalized height above the bed.
@@ -24,7 +24,7 @@ vec4 hnMasonryCourse(int id,vec2 uv,out vec2 slope) {
     vec2 inward=-sign(local)*(r>1e-5 ? corner/r : axis);
     float wear=hnNoise(mat2(13.0,8.0,-8.0,13.0)*uv*units+3.74);
     float chip=smoothstep(0.57,0.89,wear);
-    edge+=0.011*(0.5-wear)-0.019*chip-0.004*seed;
+    edge+=0.008*(0.5-wear)-0.012*chip-0.004*seed;
 
     if(id==167) {
         // Broken stone has an irregular through-check and a shorter fork,
@@ -52,10 +52,14 @@ vec4 hnMasonryCourse(int id,vec2 uv,out vec2 slope) {
         }
     }
 
-    float width=0.029+0.009*seed;
-    float t=clamp((edge-0.009)/width,0.0,1.0);
-    float bed=0.084+0.062*(wear-0.5);
-    float crown=0.596+0.112*(seed-0.5)+0.045*(wear-0.5);
+    // The undisplaced wall cuts through the shoulder, leaving solid
+    // material on *both* sides of the original plane. Retain a little
+    // arch across the dressed face and vary the setting of each brick.
+    float width=0.045+0.011*seed;
+    float t=clamp((edge-0.012)/width,0.0,1.0);
+    float bed=0.185+0.057*(wear-0.5);
+    float camber=1.0-dot(local*vec2(1.4,2.8),local*vec2(1.4,2.8));
+    float crown=0.711+0.116*(seed-0.5)+0.045*(wear-0.5)+0.054*camber;
     slope=inward*((crown-bed)*6.0*t*(1.0-t)*units*hnMasonryDepth(id)/width);
     return vec4(edge,seed,wear,mix(bed,crown,t*t*(3.0-2.0*t)));
 }
@@ -81,11 +85,11 @@ void hnMasonryMaterial(int id,vec3 world,vec3 face,float pixel,inout vec3 base,
     float medium=1.0-smoothstep(0.009,0.042,footprint);
     float fine=1.0-smoothstep(0.003,0.012,footprint);
     float blur=min(0.042,footprint*0.54);
-    float dressed=smoothstep(0.01-blur,0.026+blur,edge);
+    float dressed=smoothstep(0.013-blur,0.030+blur,edge);
     // Integrate very distant courses toward their mean coverage rather
     // than growing the joint to match the projected area of a pixel.
     float masonry=mix(0.86,dressed,resolved);
-    float recess=(1.0-smoothstep(0.008,0.044,edge))*resolved;
+    float recess=(1.0-smoothstep(0.012,0.061,edge))*resolved;
     float hue=(seed-0.5)*resolved;
     vec2 q=mat2(0.8,0.6,-0.6,0.8)*uv;
     float vein=hnNoise(q*vec2(3.6,6.1)+0.29*seed);
@@ -93,7 +97,9 @@ void hnMasonryMaterial(int id,vec3 world,vec3 face,float pixel,inout vec3 base,
     vec2 detail=vec2(0.0);
     if(medium>0.0) grit=hnNoise(q*vec2(39.0,51.0)+1.9*vein);
     if(fine>0.0) {
-        vec2 grainPos=uv*121.0+vec2(7.1,1.9)*grit;
+        // Keep pore cells smaller than the mineral grain. Large local
+        // distortions fold the cells into shiny curls on dark deepslate.
+        vec2 grainPos=uv*121.0+vec2(1.23,0.79)*grit+vec2(0.85,-1.3)*wear;
         pores=hnNoise(grainPos);
         detail=fine*(vec2(hnNoise(grainPos+vec2(0.62,0)),hnNoise(grainPos+vec2(0,0.62)))-pores);
         // A faint line of bedding follows each stone's own mineral layers.
@@ -126,11 +132,13 @@ void hnMasonryMaterial(int id,vec3 world,vec3 face,float pixel,inout vec3 base,
     // Retain a little tint from the sprite while rejecting its dark seams.
     vec3 tint=clamp(base/max(hnLuma(base),0.015),vec3(0.73),vec3(1.27));
     base=clamp(pigment*mix(vec3(1),tint,0.09),0.0,1.0);
-    ao*=1.0-recess*(clay ? 0.33 : 0.47)*(1.0-0.42*moss)-0.094*pit;
+    ao*=1.0-recess*(clay ? 0.25 : 0.34)*(1.0-0.42*moss)-0.094*pit;
 
     // Keep the bevel directional under changing light. A chipped mineral
     // grain breaks up a broad highlight without a painted white outline.
-    slope*=1.0-smoothstep(0.010,0.060,footprint);
+    // Average the steep lip with its flatter unresolved facets. This
+    // keeps sky fill on the downhill shoulder without flattening the bed.
+    slope*=(1.0-smoothstep(0.010,0.060,footprint))*inversesqrt(1.0+0.64*dot(slope,slope));
     slope+=detail*mix(0.64,0.34,masonry)+vec2(0.095,-0.13)*hue;
     n=normalize(n-u*slope.x-v*slope.y);
     float rough=mix(0.91,slate ? 0.61 : (clay ? 0.79 : 0.72),masonry);

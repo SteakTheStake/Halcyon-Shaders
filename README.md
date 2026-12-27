@@ -1,8 +1,14 @@
 # Halcyon Native
 
-**Development Preview 27** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 28** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Preview 28
+
+Look along a brick wall at a shallow angle. Nearby brick faces now stand proud of the wall and the mortar sinks into it. At a tree on grass, move sideways to see tapered roots and blades bending away from the trunk. Keep **Mesh Displacement** and **Natural Borders** enabled for both. Turn on **LabPBR Materials** for authored maps. Plain vanilla tiles can still use native relief with this switch on.
+
+In the End, a much closer gas giant has curved storm fronts, separate cloud and dust layers and a sunlit limb. Choose a sphere or rounded cube under the End controls. Gas Giant Lightning is opt-in.
 
 ## Preview 27
 
@@ -16,7 +22,7 @@ The weathering pass now follows the same material boundaries as the texture samp
 
 Look closely at a tree where it meets grass, then move along the ground toward sand or exposed stone. Bark has deeper vertical fissures, stripped logs keep their pale fibres and flower shapes follow the source sprite. Shadows broaden as the gap between blocker and surface grows. Indirect lighting better respects the color of both surfaces.
 
-In **Materials → Surface Depth**, try the three modes at a grazing angle. Parallax was the default in Preview 25. Mesh displacement subdivides nearby Overworld terrain on supported Iris hardware, with the boundary of each face held in place. The normal-only option costs less. Use Procedural Terrain Relief and Terrain Microstructure for generated surfaces. **Natural Borders** uses nearby blocks recorded by the shadow pass. The trunk flare and root traces switch off when LabPBR is enabled.
+In **Materials → Surface Depth**, try the three modes at a grazing angle. Parallax was the default in Preview 25. Mesh displacement subdivides nearby Overworld terrain on supported Iris hardware, with the boundary of each face held in place. The normal-only option costs less. Use Procedural Terrain Relief and Terrain Microstructure for generated surfaces. **Natural Borders** uses nearby blocks recorded by the shadow pass. Preview 28 also supports native logs when LabPBR is enabled and the tile has no authored material.
 
 ## Preview 24
 

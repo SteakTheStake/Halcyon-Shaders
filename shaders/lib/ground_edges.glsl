@@ -112,7 +112,8 @@ vec3 hnRootFlare(vec3 relative,vec3 toCenter) {
     float amount=0.09+0.077*hnRootLobe(normalize(dir),seed).y;
     return vec3(amount*dir.x,-0.034,amount*dir.y)*hnRootFreedom(cell,-toCenter.xz)*fade;
 }
-#else
+#endif
+#if !defined HN_GROUND_VERTEX || defined HN_ROOT_MESH
 vec3 hnTurfColor(uint bits) {
     vec3 rgb=vec3((uvec3(bits)>>uvec3(8u,16u,0u))&uvec3(255u))/255.0;
     if(max(rgb.r,rgb.g)-rgb.b<0.045) rgb=vec3(0.52,0.71,0.29);
@@ -121,15 +122,19 @@ vec3 hnTurfColor(uint bits) {
     return mix(turf,vec3(hnLuma(turf)),0.11);
 }
 
+#endif
+#ifndef HN_GROUND_VERTEX
 // Project little groups of standing grass onto the low bark. Derive the
 // trunk cell from undeformed local coordinates, even for overhanging ribs.
 void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout vec3 base,inout vec3 n) {
-#if HN_LABPBR == 0
     if(!hnUprightBark(id) || abs(face.y)>0.7 || localPos.y>0.28 || pixel>0.035) return;
     vec3 point=relative+fract(cameraPosition);
     ivec3 cell=ivec3(floor(point-localPos+0.5))+hnSoilOrigin;
     float fade=hnSoilFade(cell,relative)*(1.0-smoothstep(0.010,0.035,pixel));
     if(fade<=0.0 || !hnGroundedLog(cell,hnSoilID(cell-hnSoilUp))) return;
+    #if HN_LABPBR == 1 && HN_DEPTH_MODE == 2
+        if((texelFetch(hnSoilMap,cell,0).r&4u)!=0u) return;
+    #endif
     vec2 p=point.xz-vec2(cell.xz-hnSoilOrigin.xz)-0.5;
     float h=point.y-float(cell.y-hnSoilOrigin.y);
     if(h>0.25 || dot(p,p)<0.05) return;
@@ -149,6 +154,11 @@ void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout
     float skirt=0.012+0.063*moss*moss+0.025*(grit-0.5);
     float aa=max(0.001,0.87*pixel);
     base=mix(base,turf*(0.32+0.66*grit),fade*(1.0-smoothstep(skirt-aa,skirt+aa,h)));
+    #if HN_DEPTH_MODE == 2
+        // Up close the silhouette belongs to the bent blade mesh.
+        fade*=smoothstep(3.4,5.9,length(relative));
+        if(fade<=0.0) return;
+    #endif
     for(int j=0;j<2;++j) {
         float count=j==0 ? 107.0 : 163.0;
         float s=count*(turn+h*(0.15*(moss-0.5)+(j==0 ? -0.056 : 0.084)));
@@ -165,7 +175,6 @@ void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout
         n.xz+=blade*vec2(-dir.y,dir.x)*clamp(27.0*side,-0.18,0.18);
     }
     n=normalize(n);
-#endif
 }
 
 // Search the nine cells above the soil including diagonals. Shade the
@@ -180,7 +189,11 @@ void hnRootSoil(ivec3 cell,vec2 p,vec2 world,float aa,float fade,inout vec3 base
         float d2=dot(q,q);
         if(d2>=closest || d2<0.16) continue;
         ivec3 testCell=cell+offset;
-        if(!hnUprightBark(hnSoilID(testCell))) continue;
+        uint owner=texelFetch(hnSoilMap,testCell,0).r;
+        if(!hnUprightBark(int(owner>>24u))) continue;
+        #if HN_LABPBR == 1 && HN_DEPTH_MODE == 2
+            if((owner&4u)!=0u) continue;
+        #endif
         if(!hnGroundedLog(testCell,hnSoilID(testCell-hnSoilUp))) continue;
         closest=d2;
         tree=testCell;
@@ -237,9 +250,7 @@ void hnGroundEdges(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,in
     vec2 world=mod(mod(floor(cameraPosition.xz),1024.0)+floor(local.xz)+256.0,1024.0);
     world=256.0-abs(world+fract(local.xz)-512.0);
     float aa=clamp(pixel*0.65,0.001,0.026);
-    #if HN_LABPBR == 0
-        if(hnRootBed(id)) hnRootSoil(cell,p,world,aa,fade,base,n);
-    #endif
+    if(hnRootBed(id)) hnRootSoil(cell,p,world,aa,fade,base,n);
     if(id==136) { n=normalize(n); return; }
     for(int k=0;k<2;++k) {
         vec2 axis=k==0 ? vec2(1,0) : vec2(0,1);

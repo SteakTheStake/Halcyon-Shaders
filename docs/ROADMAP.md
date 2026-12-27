@@ -4,6 +4,17 @@
 
 ## Material realism
 
+### Preview 28
+
+- [ ] Separate vegetation generation from dense walls. Retain the 3D roots and grass in the collar view while reducing the [measured brick cost](STATUS.md#measurements) in `tools/terrain_bench.py`.
+
+- [x] Raise faces and sink joints on five masonry families. Keep coplanar courses connected and boundary edges sealed. Test positive and negative displacement across 26 ordinary families.
+- [x] Resolve normal, occlusion, height, smoothness, reflectance, porosity or scattering and emission separately. Carry authored height beyond the named block families on full solid faces.
+- [x] Extend the log foot into a mesh along soil and add wind-bent blades on nearby turf. Retain the distant root traces and protect authored posts.
+- [x] Move the End giant closer. Resolve rings, transit and limb from the same perspective ray. Add three storm systems, upper banks, a dust volume and optional local lightning.
+- [ ] Orbit a two-by-two trunk beside a grass ledge. Inspect the fraying blades and raised roots against the original shadow near the 5.6 and 7.3 block cutoffs. Record frame times in a full forest and a dense brick street.
+- [ ] Compare a mixed atlas in the client with a neutral center, edge-only height, a mapped log cap and a plain side. Verify grass and authored terrain around both posts. Test oblique views at the largest planet size during a moon transit.
+
 ### Preview 27
 
 Use the [matched camera views](../out/Grain.html) and [material guide](LAND.md) together. Both sides of the comparison use mesh displacement.

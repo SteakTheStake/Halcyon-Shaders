@@ -78,6 +78,64 @@ void main(){
         self.assertGreater(n[2,1],0.4)
         np.testing.assert_allclose(np.linalg.norm(n[:,:3],axis=1),1,atol=1e-6)
 
+    def test_incomplete_materials_and_fallback(self):
+        self.header+="#define HN_OVERWORLD 1\nuniform vec3 cameraPosition;\n"
+        p,draw=self.probe((8,4),["settings","math","relief","height","generated","labpbr"],"""
+void main() {
+    int i=int(gl_FragCoord.x);
+    int kind=i<2 ? 115 : i==2 ? 134 : i==3 ? 170 : i==4 ? 151 : i==5 ? 165 : -1;
+    vec3 n=vec3(0,0,1), base=vec3(0.37,0.21,0.15);
+    vec4 optical, properties;
+    float ao=0.8;
+    bool mapped=hnLabMaterial(texcoord,vec2(0),vec2(0),base,mat3(1),n,ao,optical,properties);
+    bool bare=hnLabNeutralAt(normals,specular,texcoord);
+    hnMissingFinish(kind,vec3(0.245,0.392,-2.0),vec3(0,0,1),0.004,base,mapped,
+                    i==7 ? 0.5 : 1.0,n,ao,optical,properties);
+    rgb=gl_FragCoord.y<1.0 ? optical : gl_FragCoord.y<2.0 ? properties :
+        gl_FragCoord.y<3.0 ? vec4(n,ao) : vec4(float(mapped),float(bare),0,0);
+}
+""")
+        neutral=[128,128,255,255]
+        self.bind(p,"normals",[[128,192,96,128],neutral,neutral,neutral,[128,128,255,64],
+                                neutral,neutral,neutral],0)
+        self.bind(p,"specular",[[0,0,0,255],[178,231,0,127]]+[[0,0,0,255]]*6,1)
+        optical,props,normal,flags=draw()
+        self.assertTrue(np.all((optical>0)&(optical<=1)))
+        np.testing.assert_array_equal(flags[:,0],[1,1,0,0,1,0,0,0])
+        np.testing.assert_array_equal(flags[:,1],1-flags[:,0])
+        # Normal-only bark keeps its exact mapped slope and AO, but obtains a
+        # dry bark finish. Height-only polished stone gets no fake pore slope.
+        np.testing.assert_allclose(normal[0,[0,1,3]],[0,129/255,0.8*96/255],atol=1e-6)
+        np.testing.assert_allclose(normal[4],[0,0,1,0.8],atol=1e-6)
+        self.assertGreater(optical[0,3],optical[4,3]+0.3)
+        self.assertGreater(props[0,1],props[4,1])
+        np.testing.assert_allclose(props[1],[1,0,0,0.5],atol=1e-6)
+        np.testing.assert_allclose(optical[1,3],1-178/255,atol=1e-6)
+        self.assertEqual(props[2,0],1)
+        self.assertGreater(props[3,2],0.3)
+        self.assertGreater(props[5,1],0.5)
+        self.assertGreater(np.linalg.norm(normal[6,:2]),0.001)
+        np.testing.assert_allclose(normal[7],[0,0,1,0.8],atol=1e-6)
+
+    def test_dimensional_conductors_and_authored_emission(self):
+        for dimension in ("HN_OVERWORLD","HN_END","HN_NETHER"):
+            with self.subTest(dimension=dimension):
+                self.header=type(self).header+"#define "+dimension+" 1\n"
+                _,draw=self.probe((3,1),["settings","environment","light"],"""
+void main() {
+    vec3 key;
+    bool conductor=gl_FragCoord.x<1.0;
+    vec4 props=conductor ? vec4(1,0,0,0) : vec4(0,0,0,0.5);
+    vec3 color=hnShadeMaterial(vec3(0.75),vec3(0,0,1),vec3(0,0,-1),vec2(0.45,0.0),
+                0.8,gl_FragCoord.x<2.0 ? 110 : 104,vec3(0,1,0),vec3(0),
+                vec4(0.84,0.63,0.48,0.39),props,key);
+    rgb=vec4(color,1);
+}
+""")
+                metal,ordinary,fixture=draw()[0]
+                self.assertGreater(metal[:3].min(),0.001)
+                np.testing.assert_allclose(ordinary,fixture,atol=1e-6)
+
     def test_mirrored_hand_and_tiny_uv(self):
         _,draw=self.probe((8,4),["labpbr"],"""
 void main(){

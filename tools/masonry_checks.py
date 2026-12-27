@@ -68,6 +68,10 @@ class MasonryChecks(unittest.TestCase):
             with self.subTest(material=kind):
                 color, surface, optical, props = self.draw(kind)
                 h = surface[..., 3]
+                # Zero mesh offset is the middle of the height range.
+                signed=h-0.5*(0.043 if kind==168 else 0.068)
+                self.assertGreater(np.percentile(signed,80), .009)
+                self.assertLess(signed[128].max(), -.011)
                 # Across each second course the old head joint becomes the
                 # center of a brick. Each bed stays continuous along the wall.
                 x, y = 256, 128+row//2

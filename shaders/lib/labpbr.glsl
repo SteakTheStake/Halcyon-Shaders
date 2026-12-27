@@ -1,4 +1,5 @@
 // Channel layout and measured conductor constants follow LabPBR 1.3.
+#include "/lib/lab_flags.glsl"
 uniform sampler2D normals;
 uniform sampler2D specular;
 
@@ -72,24 +73,25 @@ bool hnLabMaterial(vec2 uv, vec2 dx, vec2 dy, vec3 base, mat3 frame,
                    out vec4 optical, out vec4 properties) {
     vec4 map=textureGrad(normals,uv,dx,dy);
     vec4 surface=textureGrad(specular,uv,dx,dy);
-    if(all(equal(map.rgb,vec3(0.0)))) map=vec4(0.5,0.5,1.0,1.0);
-    vec2 xy=map.rg*2.0-1.0;
-    xy*=step(vec2(0.004),abs(xy));
-    float z=sqrt(max(0.002,1.0-dot(xy,xy)));
-    normal=normalize(frame*vec3(xy,z));
-    ao*=map.b;
+    bool mapped=hnLabNormal(map);
+    if(mapped) {
+        vec2 xy=map.rg*2.0-1.0;
+        xy*=step(vec2(0.004),abs(xy));
+        float z=sqrt(max(0.002,1.0-dot(xy,xy)));
+        normal=normalize(frame*vec3(xy,z));
+        ao*=map.b;
+    }
     int id=int(round(surface.g*255.0));
     float metal=float(id>=230);
     // hnSpecular squares perceptual roughness when forming its GGX alpha.
     float rough=max(0.065,1.0-surface.r);
     vec3 f0=metal>0.5 ? hnConductorF0(id,base) : vec3(surface.g);
-    bool authored=surface.r>0.0 || id>0 || surface.b>0.0 ||
-                  (surface.a>0.0 && surface.a<0.998);
+    bool authored=hnLabSpec(surface);
     optical=authored ? vec4(f0,rough) : vec4(-1.0);
     int blue=int(round(surface.b*255.0));
     float porosity=blue<=64 ? float(blue)/64.0 : 0.0;
     float scatter=blue>=65 ? float(blue-65)/190.0 : 0.0;
     float emission=surface.a>=0.998 ? 0.0 : surface.a*(255.0/254.0);
     properties=vec4(metal,porosity,scatter,emission);
-    return authored || dot(xy,xy)>0.0 || map.b<0.998 || map.a<0.998;
+    return authored || mapped;
 }

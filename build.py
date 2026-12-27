@@ -31,8 +31,15 @@ def programs():
             # The shader loader reads optional feature flags from the raw
             # properties. Gate the sibling program instead of the flag.
             passes['gbuffers_terrain_solid']=passes['gbuffers_terrain']
-            for suffix,stage in (('tcs','tesc'),('tes','tese')):
-                shader=f'#version 430 compatibility\n#define HN_OVERWORLD 1\n#define HN_TERRAIN 1\n#include "/program/terrain.{stage}.glsl"\n'
+            # Only solid Overworld geometry uses the extra stage. Keep the
+            # fragment interface shared with the ordinary terrain path.
+            bridge=('atlas illumination relativePos faceNormal tint material meshOffset '
+                    'meshNormal atlasMidpoint atlasHalfTile plantLocal').split()
+            for suffix,stage in (('tcs','tesc'),('tes','tese'),('gsh','geom')):
+                shader='#version 430 compatibility\n#define HN_OVERWORLD 1\n#define HN_TERRAIN 1\n'
+                if suffix=='tes':
+                    shader+=''.join(f'#define {name} hnPatch_{name}\n' for name in bridge)
+                shader+=f'#include "/program/terrain.{stage}.glsl"\n'
                 yield f'shaders/{directory}/gbuffers_terrain_solid.{suffix}',shader.encode()
             passes['dh_terrain']=('horizon','horizon','FAR_TERRAIN')
             passes['dh_water']=('horizon','horizon','FAR_WATER')

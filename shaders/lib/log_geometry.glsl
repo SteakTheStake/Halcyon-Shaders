@@ -33,9 +33,10 @@ vec3 hnLogShift(int id,vec3 point,vec3 local,vec3 face,out vec3 normal) {
             // Share the clearance of both blocks at a joint. A buried end
             // must cover the missing support face at the soil surface.
             ivec3 next=cell+ivec3(axis*sign(along));
-            int neighbor=hnSoilID(next);
+            uint adjacent=texelFetch(hnSoilMap,next,0).r;
+            int neighbor=int(adjacent>>24u);
             float join=smoothstep(0.29,0.495,abs(along));
-            if(hnTimberBlock(neighbor) && dot(hnTrunkAxis(neighbor),axis)>0.99) {
+            if(hnTimberBlock(neighbor) && (adjacent&4u)==0u && dot(hnTrunkAxis(neighbor),axis)>0.99) {
                 float other=hnLogClearance(next,side);
                 amount*=mix(1.0,other,join);
                 if(!hnBark(neighbor)) barkWeight=1.0-join;

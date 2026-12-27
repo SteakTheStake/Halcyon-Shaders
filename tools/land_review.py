@@ -31,13 +31,15 @@ SCENES = {
     "embers": ("Torch removed", "Look for lingering orange light and for any daylight on the ceiling of this sealed cave."),
     "caldera": ("Basalt pillars", "Compare the dark columns against the glowing pool. Check the distant lava fall and the air above the surface."),
     "crust": ("Above the lava", "Follow the dark crust into the hot seams. Check the edge of the small rock shelf against the lava."),
-    "archipelago": ("End islands", "Follow the island across the void. Check the edges of the chorus stem and the rings above the horizon."),
+    "archipelago": ("End islands", "Follow the spiral behind the island, the bright cloud tops and the point where the near rings cross the planet."),
     "eclipse": ("Across the void", "Turn toward the dark center of the lens. Follow the bent starlight and the bright edge of the disk."),
 }
 
 
 # Centers are in original capture pixels, followed by the shared magnification.
 DETAILS = {
+    "archipelago": [("Storm eye", 707, 365, 2.6), ("Upper jet", 757, 174, 3.3),
+                    ("Dust and rings", 880, 524, 2.8), ("Moon", 418, 285, 4)],
     "collar": [("Buttress", 852, 498, 2.4), ("Grass blades", 705, 540, 4),
                ("Side root", 464, 542, 3.6), ("Poppy", 1261, 368, 3.5)],
     "petals": [("Poppy", 342, 456, 4), ("Daisy", 664, 482, 4),
@@ -165,7 +167,7 @@ def compare(before, current, name, scenes, control=False, linked=False):
         name = name or "Land"
     pairs = []
     if not scenes and "roots" in left["poses"]:
-        first = tuple(k for k in ("roots", "collar", "petals", "masonry", "tulips", "clusters", "verge", "wildflowers",
+        first = tuple(k for k in ("collar", "masonry", "archipelago", "roots", "petals", "tulips", "clusters", "verge", "wildflowers",
                                   "quarry", "raking", "samples") if k in left["poses"])
         scenes = first + tuple(k for k in left["poses"] if k not in first)
     for key in scenes or left["poses"]:

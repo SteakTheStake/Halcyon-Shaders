@@ -32,6 +32,8 @@ VERTEX = HEADER + VARYINGS + """
 uniform mat4 gbufferModelView, gbufferProjection;
 uniform float planeZ;
 uniform int blockID;
+uniform bool stacked;
+uniform vec2 model;
 void main() {
     // The second block starts exactly where the first ends. Its sprite
     // begins at U=0 again, a potential discontinuity in the height field.
@@ -39,8 +41,8 @@ void main() {
     const int order[6] = int[6](0,1,2,0,2,3);
     int blockIndex=gl_VertexID/6;
     vec2 q=corners[order[gl_VertexID%6]];
-    relativePos=vec3(q+vec2(float(blockIndex)-1.0,-0.5),planeZ);
-    faceNormal=vec3(0,0,1);
+    relativePos=vec3(q+vec2(float(blockIndex%2)-1.0,stacked ? float(blockIndex/2)-1.0 : -0.5),planeZ);
+    faceNormal=normalize(vec3(model.y,0,1));
     material=blockID;
     tint=vec4(1);
     illumination=vec2(0.3,1.0);
@@ -49,10 +51,13 @@ void main() {
     atlasHalfTile=vec2(0.5);
     atlas=q;
     gl_Position=gbufferProjection*gbufferModelView*vec4(relativePos,1.0);
+    // Keep the same viewport coverage for a partial-width model.
+    relativePos.x*=model.x;
 }
 """
 
 FRAGMENT = HEADER + VARYINGS.replace("out ", "in ") + """
+uniform vec2 model;
 #ifdef TEST_MESH
 in vec3 meshOffset;
 uniform float planeZ;
@@ -66,7 +71,7 @@ void main() {
     attributeErrors=vec4(length(illumination-vec2(0.3,1.0)),
                          length(atlasMidpoint-vec2(0.5))+length(atlasHalfTile-vec2(0.5)),
                          length(plantLocal-vec3(atlas,1.0)),
-                         length(faceNormal-vec3(0,0,1)));
+                         length(faceNormal-normalize(vec3(model.y,0,1))));
     #ifdef TEST_MESH
         attributeErrors.w+=abs((relativePos-meshOffset).z-planeZ);
     #endif
@@ -74,9 +79,10 @@ void main() {
 """
 
 
-def stage(name, mode):
+def stage(name, mode, lab=False):
     source = expand(ROOT / "shaders/program" / f"terrain.{name}.glsl")
     source = re.sub(r"^#define HN_DEPTH_MODE \d+", f"#define HN_DEPTH_MODE {mode}", source, flags=re.M)
+    source = re.sub(r"^#define HN_LABPBR \d+", f"#define HN_LABPBR {int(lab)}", source, flags=re.M)
     return HEADER + source
 
 
@@ -86,16 +92,16 @@ class MeshChecks(unittest.TestCase):
         ctx = cls.ctx = gl.create_standalone_context(require=430)
         cls.addClassCleanup(ctx.release)
         cls.programs = {}
-        for mode in (1, 2):
-            control = stage("tesc", mode)
-            evaluation = stage("tese", mode)
+        for mode, lab in ((1, False), (2, False), (2, True)):
+            control = stage("tesc", mode, lab)
+            evaluation = stage("tese", mode, lab)
             pg = ctx.program(vertex_shader=VERTEX,
                              tess_control_shader=control, tess_evaluation_shader=evaluation,
                              fragment_shader=FRAGMENT.replace('#ifdef TEST_MESH', f'#if {int(mode == 2)}'))
             vao = ctx.vertex_array(pg, [])
             cls.addClassCleanup(pg.release)
             cls.addClassCleanup(vao.release)
-            cls.programs[mode] = pg, vao
+            cls.programs[mode, lab] = pg, vao
         # The contrasting edges amplify any unmatched displacement at the seam.
         y, x = np.mgrid[:16, :16]
         source = np.empty((16, 16, 4), "u1")
@@ -104,6 +110,10 @@ class MeshChecks(unittest.TestCase):
         cls.sprite = ctx.texture((16, 16), 4, source.tobytes())
         cls.sprite.filter = gl.NEAREST, gl.NEAREST
         cls.soil = ctx.texture3d((64, 32, 64), 1, bytes(64*32*64*4), dtype='u4')
+        cls.soil.filter = gl.NEAREST, gl.NEAREST
+        cls.maps = [ctx.texture((16,16), 4) for _ in range(2)]
+        for tex in cls.maps:
+            cls.addClassCleanup(tex.release)
         cls.addClassCleanup(cls.soil.release)
         cls.foundry = foundry_texture(ctx)
         cls.addClassCleanup(cls.sprite.release)
@@ -114,8 +124,8 @@ class MeshChecks(unittest.TestCase):
         cls.fb = ctx.framebuffer(cls.outputs)
         cls.addClassCleanup(cls.fb.release)
 
-    def draw(self, kind=110, z=-.5, shear=0., mode=2):
-        pg, vao = self.programs[mode]
+    def draw(self, kind=110, z=-.5, shear=0., mode=2, wall=None, lab=None, model=(1.,0.), tile=(16,16)):
+        pg, vao = self.programs[mode, lab is not None]
         self.ctx.patch_vertices = 3
         # Keep this orthographic fixture the same size at both distances.
         # At an oblique angle a Z discontinuity exposes the clear color.
@@ -127,17 +137,38 @@ class MeshChecks(unittest.TestCase):
         pg["gbufferModelView"].write(np.eye(4, dtype="f4").tobytes())
         pg["blockID"].value = kind
         pg["planeZ"].value = z
-        for key, value in {"cameraPosition": (0., 0., 0.), "gtexture": 0, "hnFoundry": 1, "hnSoilMap": 2}.items():
+        pg["stacked"].value = wall is not None
+        pg["model"].value = model
+        eye = (0., 0., .5) if wall is not None else (0., .5, .5)
+        cells = np.zeros((64,32,64), dtype="u4")
+        if wall is not None:
+            cells[31,15:17,31:33] = (kind << 24) | np.array(wall, dtype="u4")
+        elif kind==115:
+            # A row of upright logs with side neighbors, so all four
+            # vertical edges stay joined despite the rounded wood profile.
+            cells[31,16,30:34] = (kind << 24) | 3
+        self.soil.write(cells.tobytes())
+        if lab is not None:
+            for unit, (name, tex, sample) in enumerate(zip(("normals","specular"), self.maps, lab), 3):
+                tex.write(bytes(sample)*256)
+                pg[name].value=unit
+                tex.use(unit)
+        for key, value in {"cameraPosition": eye, "gtexture": 0, "hnFoundry": 1, "hnSoilMap": 2}.items():
             if key in pg:
                 pg[key].value = value
-        self.sprite.use(0)
+        sprite = self.sprite
+        if tile != (16,16):
+            sprite = self.ctx.texture(tile,4)
+            self.addCleanup(sprite.release)
+        sprite.use(0)
         self.foundry.use(1)
         self.soil.use(2)
         self.fb.use()
         self.fb.clear(0., 0., 0., 0.)
-        vao.render(mode=gl.PATCHES, vertices=12)
+        vao.render(mode=gl.PATCHES, vertices=24 if wall is not None else 12)
+        rows = slice(None) if wall is not None else slice(64,192)
         pos, sprite, errors = [
-            np.frombuffer(t.read(), "f4").reshape(256, 256, 4)[64:192] for t in self.outputs
+            np.frombuffer(t.read(), "f4").reshape(256, 256, 4)[rows] for t in self.outputs
         ]
         self.assertTrue(np.isfinite(pos).all() and np.isfinite(sprite).all())
         # Include the two shared columns and both diagonals. The outer
@@ -164,6 +195,65 @@ class MeshChecks(unittest.TestCase):
                 with self.subTest(material=material, slope=slope):
                     pos, _ = self.draw(kind=material, shear=slope)
                     self.assertGreater(np.ptp(pos[:, 32:-32, 2]), 0.004)
+
+    def test_stacked_bricks_recess_shared_beds_and_project_faces(self):
+        # +Z faces include bit 5, whereas the -Z bit alone describes a
+        # back face and cannot authorize moving this side of the block.
+        for kind in range(165,170):
+            with self.subTest(material=kind):
+                pos, _ = self.draw(kind, wall=32)
+                relief = pos[...,2]+.5
+                self.assertLess(np.percentile(relief[127:129,16:-16], 90), -.010)
+                self.assertGreater(np.percentile(relief, 75), .007)
+                self.assertLess(relief[127:129,127:129].max(), -.009)
+                for slope in (-2.0,2.0):
+                    self.draw(kind, shear=slope, wall=32)
+                    self.draw(kind, shear=slope, wall=[[32,32],[32,16]])
+                sealed, _ = self.draw(kind, wall=16)
+                self.assertLess(np.abs(sealed[127:129,:,2]+.5).max(), .005)
+
+    def test_ordinary_materials_move_in_both_directions(self):
+        for kind in (110,111,112,114,126,127,128,129,135,136,137,*range(150,165)):
+            with self.subTest(material=kind):
+                pos, _ = self.draw(kind)
+                relief=pos[...,2]+.5
+                self.assertLess(relief.min(), -.001)
+                self.assertGreater(relief.max(), .001)
+
+    def test_authored_height_and_neutral_fallback(self):
+        flat=(128,128,255,255)
+        blank=(0,0,0,0)
+        for kind in (110,115,165,168):
+            with self.subTest(material=kind):
+                native, _ = self.draw(kind)
+                fallback, _ = self.draw(kind, lab=(flat,blank))
+                np.testing.assert_allclose(native, fallback, atol=2.e-5)
+                coat, _ = self.draw(kind, lab=(flat,(128,0,0,255)))
+                np.testing.assert_allclose(coat[...,2], -.5, atol=1.e-5)
+                mapped, _ = self.draw(kind, lab=((128,128,255,64),blank))
+                self.assertLess(mapped[...,2].min(), -.520)
+                self.assertLessEqual(mapped[...,2].max(), -.49999)
+        # Neutral bark with an authored end cap cannot round independently.
+        mixed, _ = self.draw(115, wall=7, lab=(flat, blank))
+        np.testing.assert_allclose(mixed[...,2], -.5, atol=1.e-5)
+
+    def test_height_maps_on_other_full_solid_blocks(self):
+        flat=((128,128,255,255),(0,0,0,0))
+        height=((128,128,255,64),(0,0,0,0))
+        for kind in (0,107):
+            for tile in ((16,16),(32,32)):
+                with self.subTest(material=kind, tile=tile):
+                    mapped, _ = self.draw(kind, lab=height, tile=tile)
+                    self.assertLess(mapped[...,2].min(), -.525)
+                    self.assertLessEqual(mapped[...,2].max(), -.49999)
+                    for lab in (None,flat):
+                        untouched, _ = self.draw(kind, lab=lab, tile=tile)
+                        np.testing.assert_allclose(untouched[...,2], -.5, atol=1.e-5)
+        for args in (dict(kind=105), dict(kind=0, tile=(32,16)), dict(kind=0, tile=(8,8)),
+                     dict(kind=0, model=(.5,0.)), dict(kind=0,model=(1.,.4))):
+            with self.subTest(**args):
+                model, _ = self.draw(**args, lab=height)
+                np.testing.assert_allclose(model[...,2], -.5, atol=1.e-5)
 
     def test_displacement_fades_before_cutoff(self):
         # This face samples world XY at every distance. The same stone is

@@ -41,7 +41,7 @@ class PackTests(unittest.TestCase):
             for child in re.findall(r'^\s*#include\s+"([^"]+)"', self.files[name].decode(), re.M):
                 self.assertTrue(child.startswith("/") and ".." not in child)
                 visit("shaders"+child, stack+[name])
-        stages={p for p in self.files if p.endswith((".vsh",".fsh",".csh",".tcs",".tes"))}
+        stages={p for p in self.files if p.endswith((".vsh",".fsh",".csh",".tcs",".tes",".gsh"))}
         self.assertEqual({p[:-4] for p in stages if p.endswith(".vsh")},
                          {p[:-4] for p in stages if p.endswith(".fsh")})
         # Voxy injects these two fragment callbacks into its own programs.
@@ -60,9 +60,9 @@ class PackTests(unittest.TestCase):
         self.assertEqual(len(flags),1)
         self.assertIn('TESSELLATION_SHADERS',flags[0].split())
         self.assertRegex(props, r'#if HN_DEPTH_MODE != 2[^\n]*\nprogram\.world0/gbuffers_terrain_solid\.enabled=false')
-        for suffix in ('vsh','fsh','tcs','tes'):
+        for suffix in ('vsh','fsh','tcs','tes','gsh'):
             self.assertIn('shaders/world0/gbuffers_terrain_solid.'+suffix,self.files)
-        for suffix in ('tes','tcs'):
+        for suffix in ('tes','tcs','gsh'):
             self.assertNotIn('shaders/world0/gbuffers_terrain.'+suffix,self.files)
         self.assertIn('receiverPos-=meshOffset;',self.files['shaders/program/scene.frag.glsl'].decode())
 

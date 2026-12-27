@@ -258,6 +258,17 @@ python -B tools/ocean_reel.py 76
 ```
 ## Land and light
 
+Preview 28 uses the same 23 poses. Run the standard builds first, then a separate control that enables LabPBR and selects the round planet with lightning. Only the planet controls affect the shape and discharge. For an isolated material comparison, omit both sky options. Keep the frame folders beside the linked viewer.
+
+```powershell
+python -B tools/playtest.py 441 --land-study --archive out/previous/preview27.zip
+python -B tools/playtest.py 442 --land-study --archive out/Halcyon-Native.zip
+python -B tools/playtest.py 443 --land-study --land-detail --land-option HN_LABPBR=1 --land-option HN_SKY_SHAPE=0 --land-option HN_PLANET_LIGHTNING=1 --archive out/Halcyon-Native.zip
+python -B tools/land_review.py 441 442 --detail 443 --name Relief --linked
+```
+
+Use the root collar and wall close-ups for strand overlap, seams and mortar depth. Inspect the storm eye and rings in End islands. A still can miss the slow discharge. Run `tools/sky_checks.py` for the time-dependent check, `tools/root_mesh_checks.py` for geometry against supported and empty cells and `tools/terrain_mesh_checks.py` for shared relief and authored height.
+
 The Preview 27 route includes 23 poses. Rerun the baseline with the current driver. For a comparison against Preview 26, explicitly enable Mesh Displacement there to match the new default. Use fresh run numbers and leave both frame directories beside the linked HTML.
 
 ```powershell

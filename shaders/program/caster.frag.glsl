@@ -4,12 +4,16 @@ uniform int renderStage;
 #endif
 uniform sampler2D gtexture;
 in vec2 atlas;
-#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0 && HN_LABPBR == 0
+#if HN_SURFACE_DETAIL > 0 && HN_NATURAL_RELIEF == 1 && HN_DIAGNOSTIC == 0 && HN_VEGETATION > 0
     #define HN_BOTANICAL_CASTER
     flat in vec4 plantTile;
     in vec3 plantRelative;
     uniform vec3 cameraPosition;
     uniform mat4 shadowModelViewInverse;
+    #if HN_LABPBR == 1
+        uniform sampler2D normals, specular;
+        #include "/lib/lab_flags.glsl"
+    #endif
     #include "/lib/botanical.glsl"
     #include "/lib/flowers.glsl"
 #endif
@@ -25,11 +29,18 @@ in vec2 atlas;
 void main() {
     vec4 sampleColor=texture(gtexture,atlas);
     #ifdef HN_BOTANICAL_CASTER
-        sampleColor=hnBotanical(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,sampleColor);
-        if(hnFlower(casterMaterial)) {
-            vec3 flowerNormal=vec3(0);
-            sampleColor=hnFlowerHead(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,
-                                     normalize(shadowModelViewInverse[2].xyz),sampleColor,flowerNormal);
+        bool nativePlant=hnFoliage(casterMaterial);
+        #if HN_LABPBR == 1
+            if(nativePlant)
+                nativePlant=hnLabNeutralAt(normals,specular,plantTile.xy);
+        #endif
+        if(nativePlant) {
+            sampleColor=hnBotanical(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,sampleColor);
+            if(hnFlower(casterMaterial)) {
+                vec3 flowerNormal=vec3(0);
+                sampleColor=hnFlowerHead(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,
+                                         normalize(shadowModelViewInverse[2].xyz),sampleColor,flowerNormal);
+            }
         }
     #endif
     #if HN_LIGHT_GLASS == 1

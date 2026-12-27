@@ -75,7 +75,8 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
             wet=hnFilm(p,light.y,rainStrength)
                * (0.19+0.81*max(n.y,0.0))*(leaves ? 0.39 : 1.0);
             rough=mix(rough,0.195,wet*(1.0-0.52*surfaceMaterial.y));
-            diffuse*=1.0-wet*0.36;
+            // Wet porous faces absorb more light, but carry less free film.
+            diffuse*=1.0-wet*(0.19+0.29*surfaceMaterial.y);
         }
     #endif
     if(metal) diffuse*=optical.a>=0.0 ? 0.0 : 0.17;
@@ -100,6 +101,10 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
               lamp*(0.28+0.72*HN_LIGHT_CONTRAST);
 
 
+    // A conductor rejects diffuse light. Retain the unresolved lamp and
+    // environment reflection in caves and in dimensions without a sky trace.
+    // Capture this before adding the sky which has its own reflected lobe.
+    vec3 localIncident=fill;
     #ifdef HN_OVERWORLD
         vec3 l=sun.y>=0.0 ? sun : -sun;
         float nl=dot(n,l);
@@ -170,7 +175,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
             direct+=beam*leaf*(0.065+through*(0.31+0.71*forward)
                     +0.19*forward*(1.0-nv));
         }
-        if (surfaceMaterial.z > 0.0) {
+        if (!metal && surfaceMaterial.z > 0.0) {
             direct+=beam*sqrt(base)*max(0.0,-nl)*surfaceMaterial.z*0.33;
         }
         // Vertex AO approximates missing diffuse directions. The shadow
@@ -186,13 +191,26 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         #endif
         vec3 islandSky=mix(vec3(0.030,0.034,0.053),vec3(0.110,0.147,0.223),up);
         direct=vec3(0.54,0.48,0.39)*HN_LIGHT_CONTRAST*(diffuse*max(dot(n,l),0.0)+hnSpecular(n,v,l,rough,f0));
+        if(!metal && surfaceMaterial.z>0.0)
+            direct+=vec3(0.54,0.48,0.39)*sqrt(max(base,vec3(0.0)))*max(-dot(n,l),0.0)*surfaceMaterial.z*0.33;
         #if HN_ORBIT == 1
             hnOrbitLight(p,n,v,base,kind,frameTimeCounter,islandSky,direct);
         #endif
         fill+=islandSky;
+        localIncident+=islandSky;
     #else
-        fill+=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),up)+hnLinear(fogColor)*0.29;
+        vec3 furnace=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),up);
+        vec3 haze=hnLinear(fogColor)*0.29;
+        fill+=furnace+haze;
+        float reflectionUp=0.5+0.5*reflect(-v,n).y;
+        localIncident+=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),reflectionUp)+haze;
+        if(!metal && surfaceMaterial.z>0.0)
+            fill+=vec3(0.24,0.045,0.011)*(0.18*up*surfaceMaterial.z);
     #endif
+    if(metal) {
+        float edge=pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)*(1.0-rough);
+        direct+=localIncident*mix(f0,vec3(1.0),edge)*open*(0.79-0.32*rough);
+    }
     #if HN_DIAGNOSTIC == 6
         return keyOnly;
     #elif HN_DIAGNOSTIC == 7
@@ -205,12 +223,13 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         return (diffuse*lamp+glint)*(0.28+0.72*HN_LIGHT_CONTRAST)*open;
     #endif
     vec3 lit=(diffuse*fill+glint*(0.28+0.72*HN_LIGHT_CONTRAST))*open+direct;
-    if(kind==104 || kind==108) {
+    // An authored emissive texel replaces the stock estimate.
+    if(surfaceMaterial.w<=0.0 && (kind==104 || kind==108)) {
         vec3 emission=base*smoothstep(0.065,0.61,hnLuma(base))*4.2;
         lit+=emission*HN_LIGHT_CONTRAST*(kind==108 ? vec3(0.43,1.13,1.50) : vec3(1.0));
     }
     #ifdef HN_TERRAIN
-        if(kind==122 || kind==123) {
+        if(surfaceMaterial.w<=0.0 && (kind==122 || kind==123)) {
             // A restrained pulse on warm, bright texels preserves dark wicks.
             vec3 source=p+fract(cameraPosition)-n*0.004;
             float pulse=hnFlamePulse(floor(cameraPosition)+floor(source),frameTimeCounter,kind==122);
