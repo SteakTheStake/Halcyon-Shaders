@@ -180,9 +180,9 @@ vec3 hnCloudLayer(vec2 base, vec2 span, vec3 lightDir, float rain,
 }
 #endif
 
-vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, float altitude, bool reflection) {
+vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigin, bool reflection) {
     vec3 air = hnAir(ray, sun, rain);
-    if (ray.y <= 0.0) return hnCurtain(air,ray,230.0,sun,rain,time,altitude,reflection);
+    if (ray.y <= 0.0) return hnCurtain(air,ray,230.0,sun,rain,time,worldOrigin,reflection);
 
     float night = 1.0 - smoothstep(-0.22, -0.04, sun.y);
     float dusk = smoothstep(-0.20, 0.0, sun.y) * (1.0 - smoothstep(0.04, 0.41, sun.y));
@@ -200,11 +200,11 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, float altitude,
     }
 
 #if HN_CLOUD_STEPS > 0
-    if (ray.y <= 0.022) return hnCurtain(sky,ray,230.0,sun,rain,time,altitude,reflection);
+    if (ray.y <= 0.022) return hnCurtain(sky,ray,230.0,sun,rain,time,worldOrigin,reflection);
     // The high deck sees the setting sun for longer. Fade the beam
     // to zero before swapping the source direction to moonlight.
     vec3 lightDir = sun.y >= -0.118 ? sun : -sun;
-    vec2 base = hnBankOrigin(cameraPosition.xz, time) + hnBankBase(ray, altitude);
+    vec2 base = hnBankOrigin(worldOrigin.xz, time) + hnBankBase(ray, worldOrigin.y);
     vec3 cloud = hnCloudLayer(base, hnBankThickness(ray), lightDir, rain, time, reflection);
     if (cloud.x > 0.0) {
         float phase = hnPhase(dot(ray, lightDir), 0.68);
@@ -220,13 +220,15 @@ vec3 hnSkyAboveBanks(vec3 ray, vec3 sun, float rain, float time, float altitude,
         sky = sky * (1.0 - fade * cloud.x) + fade * lit;
     }
 #endif
-    return hnCurtain(sky,ray,230.0,sun,rain,time,altitude,reflection);
+    return hnCurtain(sky,ray,230.0,sun,rain,time,worldOrigin,reflection);
 }
 
-vec3 hnSky(vec3 ray, vec3 sun, float rain, float time, float altitude, bool reflection) {
-    vec3 sky=hnSkyAboveBanks(ray,sun,rain,time,altitude,reflection);
+// Start the deck, rain and mist at the same world point. Reflected rays
+// begin at the continuous water surface, direct rays at the eye.
+vec3 hnSky(vec3 ray, vec3 sun, float rain, float time, vec3 worldOrigin, bool reflection) {
+    vec3 sky=hnSkyAboveBanks(ray,sun,rain,time,worldOrigin,reflection);
     #if HN_BIOME_AIR == 1
-        float tau=hnBankDepth(ray,230.0,altitude,time,rain,sun);
+        float tau=hnBankDepth(ray,230.0,worldOrigin,time,rain,sun);
         if (tau>0.0) sky=mix(hnBankLight(ray,sun,rain,1.0),sky,exp(-tau));
     #endif
     return sky;

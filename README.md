@@ -1,6 +1,6 @@
 # Halcyon Native
 
-**Development Preview 18** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 19** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
@@ -13,6 +13,12 @@ The sky, land and water share an atmospheric sun, moon and skylight model. Watch
 Scattered rain rings disturb exposed water and glossy patches on wet ground. Each reflection sample checks depth at its color source to keep foreground objects out of the reflected background. Ordinary and frosted ice bend light through a thin slab. Clear patches, cloudy seams and trapped air scatter light differently as you move past them. Packed ice and blue ice retain their solid cores.
 
 The material model combines diffuse color, rough reflections, leaf transmission, metal and ice highlights and local emission. The game supplies block light levels. Lamp range is estimated from those levels. Water uses a dielectric interface with angle-dependent reflection, total internal reflection and a depth-checked estimate of the refracted view. These are real-time approximations.
+
+## New in Preview 19
+
+Water now reflects clouds, rain and low mist from the point where the view meets the surface. As you move along a shore, reflected weather follows the landscape and wind. The same correction applies to the Distant Horizons water path.
+
+In the Overworld, **Procedural Terrain Relief** adds pale caps, fine fractures and deeper cyan faces to packed and blue ice. These blocks remain opaque. Authored material maps take precedence when LabPBR is active.
 
 ## New in Preview 18
 

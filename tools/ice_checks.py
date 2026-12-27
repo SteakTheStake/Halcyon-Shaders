@@ -18,14 +18,23 @@ class IceChecks(unittest.TestCase):
         src = "\n".join(("#version 330 core", "#define HN_OVERWORLD 1",
                          shader("settings"), shader("environment"),
                          "uniform sampler2D colortex4, depthtex1;",
-                         shader("reflection"), shader("ice"), """
+                         shader("reflection"), shader("ice"), shader("relief"), """
 in vec2 texcoord;
 out vec4 result;
 uniform bool pattern;
+uniform int glacier;
+uniform float pixelWidth;
 void main() {
     vec3 front=vec3(2.0*texcoord-1.0,-2.0);
     vec3 face=vec3(0,0,1);
-    if(pattern) {
+    if(glacier!=0) {
+        vec3 block=glacier==1 ? vec3(0,1,0) : face;
+        vec3 base=vec3(0.33,0.47,0.79), n;
+        vec4 optical;
+        float through;
+        hnGlacier(front*6.0-cameraPosition,block,pixelWidth,base,n,optical,through);
+        result=glacier==3 ? vec4(n,through) : vec4(base,optical.a);
+    } else if(pattern) {
         vec2 slope;
         vec2 detail=hnIceDetail(front-cameraPosition,face,1.0/16.0,slope);
         result=vec4(detail,slope);
@@ -53,7 +62,9 @@ void main() {
         inv = np.array([[0.5,0,0,0],[0,0.5,0,0],[0,0,0,-1],[0,0,-4,4]], "f4")
         p["gbufferProjectionInverse"].write(inv.T.copy())
 
-    def draw(self, distance=3.0, source=1.0, camera=None):
+    def draw(self, distance=3.0, source=1.0, camera=None, glacier=0, footprint=0.03):
+        self.p["glacier"].value = glacier
+        self.p["pixelWidth"].value = footprint
         self.p["pattern"].value = camera is not None
         self.p["cameraPosition"].value = camera or (0, 0, 0)
         self.depth.write(np.full((self.size, self.size), 1.0 - 0.125 / distance, "f4"))
@@ -63,6 +74,28 @@ void main() {
         frame = np.frombuffer(self.output.read(), "f4").reshape(self.size, self.size, 4)
         self.assertTrue(np.isfinite(frame).all())
         return frame
+
+    def test_frozen_caps_and_faces(self):
+        cap=self.draw(glacier=1)
+        wall=self.draw(glacier=2)
+        moved=self.draw(glacier=2,camera=(-16.125,8.375,42.5))
+        np.testing.assert_allclose(wall,moved,atol=1e-5)
+        self.assertGreater(cap[...,0].mean(),wall[...,0].mean()*2)
+        self.assertGreater(wall[...,1].mean(),wall[...,0].mean()*2)
+        self.assertGreater(cap[...,3].mean(),wall[...,3].mean()+0.1)
+        self.assertGreater(wall[...,3].std(),0.03)
+        for view in (cap,wall):
+            self.assertGreaterEqual(view.min(),0.0)
+            self.assertLessEqual(view.max(),1.0)
+
+    def test_glacier_slope_fades_with_distance(self):
+        near=self.draw(glacier=3)
+        far=self.draw(glacier=3,footprint=0.45)
+        np.testing.assert_allclose(np.linalg.norm(near[...,:3],axis=-1),1.0,atol=1e-6)
+        self.assertGreater(near[...,0].std(),0.01)
+        np.testing.assert_array_equal(far[...,:2],0.0)
+        self.assertGreaterEqual(near[...,3].min(),0.0)
+        self.assertLessEqual(near[...,3].max(),0.46+1e-6)
 
     def test_transmission(self):
         thin = self.draw(2.1)[:, :, :3].mean(axis=(0, 1))

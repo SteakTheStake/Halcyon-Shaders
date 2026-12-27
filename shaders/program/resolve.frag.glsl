@@ -84,7 +84,7 @@ void main() {
         vec4 p=gbufferProjectionInverse*vec4(texcoord*2.0-1.0,1.0,1.0);
         vec3 ray=normalize(mat3(gbufferModelViewInverse)*p.xyz);
         #if defined HN_OVERWORLD
-            scene=hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition.y,false);
+            scene=hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition,false);
         #elif defined HN_END
             scene=hnVoid(ray,frameTimeCounter,2.0*gbufferProjectionInverse[1][1]/viewHeight);
         #else

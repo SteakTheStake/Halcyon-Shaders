@@ -152,6 +152,10 @@ void main() {
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1
         if ((material==110 || material==111) && !authored)
             n=hnNaturalNormal(relativePos,geometryNormal,materialFootprint,material==111);
+        #if defined HN_OVERWORLD && HN_DIAGNOSTIC != 1
+            if(material==106 && !authored)
+                hnGlacier(relativePos,geometryNormal,materialFootprint,base,n,optical,surfaceMaterial.z);
+        #endif
     #endif
     vec3 sun=hnSunWorld();
     float visibility=1.0;

@@ -451,7 +451,7 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
             float skyView=mix(1.0,smoothstep(-0.055,0.11,ray.y),top);
             vec3 incoming=volume;
             if (skyView>0.0) {
-                vec3 skyLight=hnSky(ray,sun,rain,time,cameraPosition.y+pos.y,true);
+                vec3 skyLight=hnSky(ray,sun,rain,time,cameraPosition+pos,true);
                 incoming=mix(volume,skyLight*(0.62+0.38*shadow),skyView);
             }
             fallback+=incoming*access;

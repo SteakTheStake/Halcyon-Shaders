@@ -92,7 +92,7 @@ This is a controlled change under a stationary player. A walk across a natural b
 
 ### Atmosphere performance
 
-Use an archived baseline and a fresh build. All run numbers below are examples. Choose unused numbers and run these jobs serially. The offscreen comparison needs the Preview 17 archive. It swaps the fog and noise functions into the current test harness. `--scene` also swaps the water shader for a fixed 1440p storm. Check optical depth near the horizon, near fade and interval boundaries before interpreting GPU medians.
+Use an archived baseline and a fresh build. All run numbers below are examples. Choose unused numbers and run these jobs serially. The offscreen comparison takes a Preview 17 or 18 archive. It keeps the archived sky, weather, noise, fog, water and resolve code together so each uses the right ray origin. The isolated bank test holds the origin fixed. `--scene` also draws a fixed 1440p storm, including the water reflections. Check optical depth near the horizon, near fade and interval boundaries before interpreting GPU medians.
 
 ```powershell
 python -B tools/air_bench.py --baseline out/previous/preview17.zip --scene
@@ -105,7 +105,24 @@ python -B tools/climate_review.py 311 312 --repeat 314 313 --name Inlet
 python -B tools/climate_review.py 315 313 --air-control
 ```
 
-The [build comparison](../out/Inlet.html) pairs two archives with matched settings. The [option comparison](../out/AirControl.html) requires one archive with only `HN_BIOME_AIR` changed from 0 to 1. Both climate routes accept `--biome-air 0` and `--biome-air 1`. The setting also controls local water absorption and ripples. Treat the switch as a whole-feature control. The isolated benchmark measures fog alone. Capture a repeat of each control before deciding whether a small timing change is real.
+The [build comparison](../out/Inlet.html) pairs two archives with matched settings. The [option comparison](../out/AirControl.html) requires one archive with only `HN_BIOME_AIR` changed from 0 to 1. All three climate routes accept `--biome-air 0` and `--biome-air 1`. The setting also controls local water absorption and ripples. Treat the switch as a whole-feature control. The isolated benchmark measures fog alone. Capture a repeat of each control before deciding whether a small timing change is real.
+
+### Natural biome flight
+
+Choose three fresh run numbers. Use the same driver and eight chunks throughout.
+
+```powershell
+python -B tools/playtest.py 321 --climate-flight --archive out/previous/preview18.zip
+python -B tools/playtest.py 322 --climate-flight
+python -B tools/playtest.py 323 --climate-flight --debug-light 19
+python -B tools/flight_review.py 321 322 --chart 323
+```
+
+[Open the flight comparison](../out/Flight.html). Use the wipe on the ridge to check how the trees separate from the rock. On the coast look for changes in the ice wall, especially at ticks 180 and 240. The two flights start separately in naturally generated terrain at time 10400 with clear weather. Each leg samples 241 camera poses and saves an image every 60 ticks. The driver rejects blocked or unloaded positions. It leaves the terrain, biomes and fluids alone.
+
+The comparison checks the driver, settings, camera path and biome at each tick. For a same-build control capture the first run with `--biome-air 0` and the second with `--biome-air 1`. The optional chart requires the second archive with the same settings except for diagnostic 19. It measures the raw target and smoothed response on six channels. The graph follows the incoming mountain or cold coast value. The console reports the largest step across all six. A change in biome can leave the target unchanged.
+
+The chart comes from a separate pass with GPU readback. Check elapsed time between samples before comparing steps. These intervals include game work and screenshot handling and cannot establish frame rate. Wind, water and cloud phase can vary between launches.
 
 ### Altitude comparison
 

@@ -75,6 +75,21 @@ def prepare(folder, enabled, archive):
         '--username NativeQA --uuid 298b61b521ac34448b32108bf6770026 --accessToken 0',
         '--width 1280 --height 720']),encoding='utf8')
 
+def flight_samples(output, chart):
+    rows=[]
+    for line in re.findall(r'NATIVE_FLIGHT (.*)',output):
+        leg,tick,ms,biome,data=line.split(" ",4)
+        pose,raw,air=json.loads(data)
+        row=dict(leg=leg,tick=int(tick),ms=int(ms),biome=biome,pose=pose)
+        if chart:
+            if len(raw)!=6 or len(air)!=6:
+                raise SystemExit("Missing flight weight samples")
+            row.update(raw=raw,air=air)
+        rows.append(row)
+    if [(r["leg"],r["tick"]) for r in rows] != [(leg,i) for leg in ("ridge","coast") for i in range(241)]:
+        raise SystemExit("Incomplete flight")
+    return rows
+
 def motion_summary(work, output):
     folder=work/'motion'
     images={p.stem for p in folder.glob('*.png') if p.stat().st_size>2048}
@@ -109,6 +124,7 @@ if __name__=='__main__':
     route.add_argument('--water-study',action='store_true',help='Fixed exposure pond, spray, slopes and removable post comparison')
     route.add_argument('--climate-study',action='store_true',help='Fixed shore, biome transitions, shallow beds and rainy inlet')
     route.add_argument('--climate-climb',action='store_true',help='Same sightline through five heights in plains, old-growth pine and jagged peaks')
+    route.add_argument('--climate-flight',action='store_true',help='Two moving routes through natural mountain and coastal biomes')
     parser.add_argument('--biome-air',type=int,choices=(0,1),help='Override Biome Atmosphere in an isolated climate run')
     parser.add_argument('--grid',type=int,choices=(0,8,16,32,64,128,256),help='Water effect grid per block, 0 for smooth')
     parser.add_argument('--debug-light',type=int,choices=range(5,21))
@@ -138,9 +154,11 @@ if __name__=='__main__':
         parser.error('--ocean-strong requires --ocean-study')
     if args.ocean_reel and not args.ocean_study:
         parser.error('--ocean-reel requires --ocean-study')
-    climate=args.climate_study or args.climate_climb
+    climate=args.climate_study or args.climate_climb or args.climate_flight
+    if args.climate_flight and (args.chunks!=8 or args.debug_light not in (None,19,20)):
+        parser.error('Use eight chunks and the standard view, Biome Weights (19) or Air Extinction (20)')
     if args.biome_air is not None and not climate:
-        parser.error('--biome-air requires --climate-study or --climate-climb')
+        parser.error('--biome-air requires --climate-study, --climate-climb or --climate-flight')
     if climate and (args.vanilla or args.cave_study or args.camera_lab or args.cinema
                                or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Climate study requires enabled shaders, a neutral camera and a dedicated route')
@@ -231,6 +249,8 @@ if __name__=='__main__':
         rc=subprocess.run([JAVA,f'-Dhn.chunks={args.chunks}',f'-Dhn.motion={str(args.motion).lower()}',
                            f'-Dhn.climateStudy={str(args.climate_study).lower()}',
                            f'-Dhn.climateClimb={str(args.climate_climb).lower()}',
+                           f'-Dhn.climateFlight={str(args.climate_flight).lower()}',
+                           f'-Dhn.flightChart={str(args.debug_light==19).lower()}',
                            f'-Dhn.oceanStudy={str(args.ocean_study).lower()}',
                            f'-Dhn.oceanReel={str(args.ocean_reel).lower()}',
                            f'-Dhn.waterStudy={str(args.water_study).lower()}',f'-Dhn.caveStudy={str(args.cave_study).lower()}',
@@ -270,6 +290,8 @@ if __name__=='__main__':
     if args.climate_climb:
         required={f'{name}{y}' for name in ('plains','old_growth_pine_taiga','jagged_peaks')
                   for y in (68,95,110,128,180)}
+    if args.climate_flight:
+        required={f'{leg}{tick}' for leg in ('ridge','coast') for tick in range(0,241,60)}
     if args.ocean_study:
         required={"ocean","oceanTop","oceanLow","oceanSunset","storm","stormNext","stormLow",
                   "stormTop","rocks","oceanDive","shallows","dive"}
@@ -304,6 +326,8 @@ if __name__=='__main__':
     if args.ocean_study: summary['ocean_study']=True
     if args.climate_study: summary['climate_study']=True
     if args.climate_climb: summary['climate_climb']=True
+    if args.climate_flight:
+        summary.update(climate_flight=True,chunks=args.chunks,flight=flight_samples(output,args.debug_light==19))
     if args.ocean_reel:
         shots=[work/'reel'/f'surf{i:04d}.png' for i in range(240)]
         if any(not path.is_file() or path.stat().st_size<2048 for path in shots):

@@ -1,4 +1,4 @@
-"""Compare the atmosphere with Preview 17 using frozen offscreen inputs."""
+"""Compare the atmosphere with an archived preview using frozen offscreen inputs."""
 import argparse
 from pathlib import Path
 import sys
@@ -40,10 +40,16 @@ RAYS = {
 }
 
 
+def archived_air(archive):
+    # Keep the archived atmosphere and its callers together. Previews 17 and
+    # 18 passed only an altitude, including in the reflected sky.
+    files = ("lib/climate", "lib/math", "lib/sky", "lib/storm", "lib/environment",
+             "lib/water", "program/resolve.frag")
+    return {f"shaders/{p}.glsl": archive.read(f"shaders/{p}.glsl").decode("utf8") for p in files}
+
+
 def sources(archive):
-    # Hold settings, wind and the calling shader fixed across both builds.
-    old = {p: archive.read(p).decode("utf8") for p in
-           ("shaders/lib/climate.glsl", "shaders/lib/math.glsl")}
+    old = archived_air(archive)
     base = "#version 330 core\n#define HN_OVERWORLD 1\n" + expand(ROOT/"shaders/lib/settings.glsl") + "\n"
     return [base + expand(ROOT/"shaders/lib/environment.glsl", override)
             for override in (old, None)]
@@ -57,10 +63,18 @@ def draw_pair(ctx, fb, shaders, mode):
         vec2 p=2.0*texcoord-1.0;
         float altitude=cameraPosition.y;
     """ + RAYS[mode] + """
-        tau=hnBankDepth(ray,span,altitude,frameTimeCounter,rainStrength,normalize(sunPosition));
+        vec3 origin=cameraPosition;
+        origin.y=altitude;
+        tau=hnBankDepth(ray,span,BENCH_ORIGIN,frameTimeCounter,rainStrength,normalize(sunPosition));
     }
     """
-    programs = [ctx.program(vertex_shader=TRIANGLE, fragment_shader=s+body) for s in shaders]
+    # Measure identical bank paths even for reflections. The full storm
+    # comparison below exercises each version's actual surface origin.
+    programs = []
+    for shader in shaders:
+        legacy = "float hnBankDepth(vec3 ray,float dist,float altitude," in shader
+        probe = body.replace("BENCH_ORIGIN", "altitude" if legacy else "origin")
+        programs.append(ctx.program(vertex_shader=TRIANGLE, fragment_shader=shader+probe))
     vaos = [ctx.vertex_array(pg, []) for pg in programs]
     probes = mode == "edges"
     ctx.viewport = (0, 0, 18, 513) if probes else (0, 0, *SIZE)
@@ -103,10 +117,8 @@ def draw_pair(ctx, fb, shaders, mode):
 
 
 def compare_scene(ctx, archive):
-    # Swap only the three modules under test. The geometry, noise, waves,
-    # exposure, weather and clocks do not advance between the draws.
-    old = {p: archive.read(p).decode("utf8") for p in
-           ("shaders/lib/climate.glsl", "shaders/lib/math.glsl", "shaders/lib/water.glsl")}
+    # The geometry, exposure, weather and clocks do not advance between draws.
+    old = archived_air(archive)
     passes = ("resolve.frag.glsl","sea.glsl","lens.frag.glsl")
     results = [[], []]
     print("Frozen storm at 1440p, medians in ms for resolve / water / lens")
@@ -115,7 +127,7 @@ def compare_scene(ctx, archive):
         img = draw(ctx, SIZE, "storm", {}, timings, air="Sea", sources=None if i else old)
         costs = [timings[p] for p in passes]
         results[i].append(costs)
-        print("current" if i else "preview17", *(f"{v:.4f}" for v in costs))
+        print("current" if i else Path(archive.filename).stem, *(f"{v:.4f}" for v in costs))
         if not i:
             reference = np.asarray(img, dtype=np.int16)
         else:
@@ -138,7 +150,7 @@ if __name__ == "__main__":
             fb = ctx.simple_framebuffer(SIZE, components=1, dtype="f4")
             fb.use()
             print(ctx.info["GL_RENDERER"], SIZE, "offscreen bank only, 24 warmups + 96 draws per version")
-            print("Family  Ray         | absolute tau max mean | median ms Preview17 current change")
+            print("Family  Ray         | absolute tau max mean | median ms", args.baseline.stem, "current change")
             for mode in RAYS:
                 draw_pair(ctx, fb, shaders, mode)
             fb.release()

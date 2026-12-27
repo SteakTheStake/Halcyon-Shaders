@@ -38,7 +38,7 @@ void main() {
             if(dot(n,eye)<0.0) n=-n;
             float nv=clamp(dot(n,eye),0.0,1.0);
             float fresnel=0.0204+0.9796*pow(1.0-nv,5.0);
-            vec3 sky=hnSky(reflect(-eye,n),sun,rainStrength,frameTimeCounter,cameraPosition.y+distantPoint.y,true);
+            vec3 sky=hnSky(reflect(-eye,n),sun,rainStrength,frameTimeCounter,cameraPosition+distantPoint,true);
             vec3 ambient=hnSkyFill(sun,rainStrength)+0.53*hnDirectLight(sun,rainStrength)*max(sun.y,0.0);
             vec3 lagoon=mix(vec3(0.016,0.319,0.334),base,0.25);
             #if HN_BIOME_AIR == 1

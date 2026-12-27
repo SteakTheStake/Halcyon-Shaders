@@ -4,7 +4,9 @@
 
 ## Biomes and dimensions
 
-Use the [environment master plan](ENVIRONMENTS.md) for the proposed build order, [65 biome directions](BIOMES.md) for individual test scenes and the [reference atlas](REFERENCE_ATLAS.md) for the visual reasoning. Preview 17 begins the cold inlet and warm lagoon pair. Review [the nine views](../out/Climate.html) and the [climate probe](PLAYTEST.md#climate-comparison). Next, walk from a pine stand into exposed mountain cloud and back down to the shore. Record the boundary in motion, check the upper belt from both sides and compare a sheltered view with the open bank.
+Use the [environment master plan](ENVIRONMENTS.md) for the proposed build order, [65 biome directions](BIOMES.md) for individual test scenes and the [reference atlas](REFERENCE_ATLAS.md) for the visual reasoning. Preview 17 begins the cold inlet and warm lagoon pair. Review [the nine views](../out/Climate.html) and the [climate probe](PLAYTEST.md#climate-comparison).
+
+Preview 19 adds [two natural flights](../out/Flight.html), one from snowy taiga to jagged peaks and one from a grove to the frozen ocean. Compare the smoother biome response with its target on each leg. Check the glacial ice at the last two coastal stops. Next, climb through the entire upper cloud belt and descend in one continuous pass. Compare a sheltered channel with open water, including the waves at the ice edge. Repeat the reflection check with live Distant Horizons terrain.
 
 The [fixed altitude study](../out/Altitude.html) covers both banks at five heights. Preview 18 reduced the cost of the isolated fog calculation for terrain, sky and reflection rays. In [the rainy inlet](../out/Inlet.html) the faster build changed with launch order. Keep the 8% median and 10% p95 overhead targets open. Repeat the [same-build option comparison](PLAYTEST.md#atmosphere-performance) in both orders on an idle GPU before adding more samples.
 
@@ -27,7 +29,7 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 
 **Immediate priority.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
 
-**Preview 18 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
+**Preview 19 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
 
 | ID | Current implementation | Next check or change |
 | --- | --- | --- |

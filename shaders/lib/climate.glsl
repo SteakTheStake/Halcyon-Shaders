@@ -55,7 +55,7 @@ vec2 hnLayerMean(vec2 a,vec2 b) {
 
 // Integrate successive fixed distance intervals. A new opaque hit shortens
 // the last interval without moving the noise samples in the previous ones.
-float hnBankDepth(vec3 ray,float dist,float altitude,float time,float rain,vec3 sun) {
+float hnBankDepth(vec3 ray,float dist,vec3 worldOrigin,float time,float rain,vec3 sun) {
     if (dist<=4.0 || HN_AERIAL_DEPTH<=0.0) return 0.0;
     float lowSun=1.0-smoothstep(0.04,0.49,abs(sun.y));
     float damp=0.56+0.60*lowSun+0.42*rain;
@@ -65,7 +65,7 @@ float hnBankDepth(vec3 ray,float dist,float altitude,float time,float rain,vec3 
     float high=(0.013*hnAlpineAir+0.0046*hnPineAir+0.0037*hnSeaAir)
                *(0.64+0.85*rain+0.33*lowSun);
     if (low+high<0.00001) return 0.0;
-    vec2 origin=hnBankOrigin(cameraPosition.xz,time);
+    vec2 origin=hnBankOrigin(worldOrigin.xz,time);
     vec2 center=vec2(68.0+11.0*dust+9.0*hnAlpineAir,109.0+19.0*hnAlpineAir-9.0*rain);
     vec2 radius=vec2(10.0+5.0*hnSeaAir+21.0*dust+8.0*hnPineAir+10.0*hnAlpineAir,
                      16.0+10.0*hnAlpineAir+7.0*rain);
@@ -74,8 +74,8 @@ float hnBankDepth(vec3 ray,float dist,float altitude,float time,float rain,vec3 
     vec2 reach=1.436*radius;
     float ceiling=max(center.x+reach.x,center.y+reach.y);
     float bottom=min(center.x-reach.x,center.y-reach.y);
-    float remaining=ray.y>=0.0 ? ceiling-altitude : altitude-bottom;
-    vec2 offset=(altitude-center)/radius;
+    float remaining=ray.y>=0.0 ? ceiling-worldOrigin.y : worldOrigin.y-bottom;
+    vec2 offset=(worldOrigin.y-center)/radius;
     vec2 slope=ray.y/radius;
     vec2 lengthInBank=vec2(0.0);
     float start=3.0;

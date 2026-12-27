@@ -132,12 +132,12 @@ vec3 hnAtmosphere(vec3 color,vec3 p,vec3 sun) {
             vec3 transmit=(1.0-edge)*exp(-opticalDepth);
             vec3 airColor=mix(horizon,color,transmit);
             float span=mix(dist,230.0,edge);
-            airColor=hnCurtain(airColor,ray,span,sun,rainStrength*openAir,frameTimeCounter,cameraPosition.y,false);
+            airColor=hnCurtain(airColor,ray,span,sun,rainStrength*openAir,frameTimeCounter,cameraPosition,false);
             float bank=0.0;
             #if HN_BIOME_AIR == 1
                 // At the terrain limit use exactly the path taken by empty sky.
                 if(openAir>0.0) {
-                    bank=hnBankDepth(ray,span,cameraPosition.y,frameTimeCounter,rainStrength,sun)*openAir;
+                    bank=hnBankDepth(ray,span,cameraPosition,frameTimeCounter,rainStrength,sun)*openAir;
                     if(bank>0.0) {
                         vec3 scatter=hnBankLight(ray,sun,rainStrength,mix(access,1.0,edge));
                         airColor=mix(scatter,airColor,exp(-bank));

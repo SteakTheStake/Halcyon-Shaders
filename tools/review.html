@@ -107,6 +107,23 @@ function wipe(x){
   el("pack").hidden=(100-v)*el("photo").clientWidth/100<120;
   modes.forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.x)===50?v>0&&v<100:Number(b.dataset.x)===v));
 }
+function showAir(v){
+  const {label,target,response}=v.curve;
+  const plot=el("route"), last=target.length-1;
+  plot.hidden=false;
+  plot.setAttribute("aria-label","Biome transition");
+  plot.querySelector("h2").textContent=label+" weight";
+  plot.querySelector("svg").setAttribute("aria-label","Biome target and smoothed response over "+last+" ticks");
+  plot.querySelector(".scale span:last-child").textContent=last+" ticks";
+  el("range").textContent="0–100% · Tick "+v.tick;
+  const percent=n=>(100*n/255).toFixed(1)+"%";
+  el("previous").textContent="Target "+percent(target[v.tick]);
+  el("current").textContent="Smoothed "+percent(response[v.tick]);
+  const line=a=>a.map((y,j)=>(1000*j/last)+","+(98-96*y/255)).join(" ");
+  el("past").setAttribute("points",line(target));
+  el("now").setAttribute("points",line(response));
+  el("cursor").setAttribute("d","M"+(1000*v.tick/last)+",0V100");
+}
 function show(i){
   const v=views[i];
   el("left").src=v.off;el("right").src=v.on;
@@ -114,6 +131,7 @@ function show(i){
   el("title").textContent=v.name;el("note").textContent=v.note;
   el("index").textContent=String(i+1).padStart(2,"0")+" / "+views.length;
   Array.from(nav.children).forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+  if(v.curve) showAir(v);
   if(route){
     el("cursor").setAttribute("d",v.tick==null?"":"M"+(1000*v.tick/1200)+",0V100");
     Array.from(el("stops").children).forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.index)===i));

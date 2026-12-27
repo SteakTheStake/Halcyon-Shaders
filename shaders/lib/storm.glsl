@@ -2,21 +2,21 @@
 // used for shadows. Integrate a compact interval for distant precipitation.
 // Avoid screen noise here, so a still frame and its reflection agree.
 vec3 hnCurtain(vec3 color, vec3 ray, float distanceToHit, vec3 sun,
-               float rain, float time, float altitude, bool reflection) {
+               float rain, float time, vec3 worldOrigin, bool reflection) {
 #if HN_RAIN_CURTAINS == 1 && HN_CLOUD_STEPS > 0
-    if (rain<0.01 || ray.y>0.94 || altitude>=425.0 || distanceToHit<22.0) return color;
+    if (rain<0.01 || ray.y>0.94 || worldOrigin.y>=425.0 || distanceToHit<22.0) return color;
     float wet=smoothstep(0.16,0.85,rain);
     if (wet<=0.0) return color;
     float limit=min(230.0,distanceToHit);
     float nearFade=1.0-smoothstep(0.60,0.94,ray.y);
     vec2 wind=hnWind(time);
-    vec2 origin=hnBankOrigin(cameraPosition.xz,time);
+    vec2 origin=hnBankOrigin(worldOrigin.xz,time);
     int count=reflection ? 3 : min(7,2+HN_CLOUD_STEPS/2);
     float stride=(limit-22.0)/float(count);
     float column=0.0;
     for (int i=0;i<count;i++) {
         float t=22.0+(float(i)+0.5)*stride;
-        float height=altitude+ray.y*t;
+        float height=worldOrigin.y+ray.y*t;
         // Trace upwind to the approximate birth point under the deck.
         vec2 shift=wind*(height-372.0)*0.115;
         vec2 p=origin+(ray.xz*t+shift)*0.00565;

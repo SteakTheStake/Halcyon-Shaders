@@ -1,3 +1,41 @@
+# Halcyon Native Preview 19
+
+[Compare ten in-game views](../out/Flight.html) · [Repeat the flights](PLAYTEST.md#natural-biome-flight) · [Build the pack](../README.md)
+
+Links into `out/` refer to local artifacts. The [207-file archive](../out/previous/preview19.zip) has SHA-256 `b95a639aa55c7d5a3c114bbd65c39f21a5e6912aa061f0af6dcaf989bc756799`.
+
+## Frozen coast
+
+In [Preview 18](../out/play-93/frames/coast240.png), the ice face on the right has almost the same blue across its full width. [Preview 19](../out/play-95/frames/coast240.png) gives it patches of denser cyan and pale veins. At [tick 180](../out/play-95/frames/coast180.png), frosted upper faces stand out against the darker sides. At tick 240 the mean display RGB of the wall rectangle from (900, 200) to (1450, 600), excluding the bottom and right bounds, changed from 116/144/190 to 89/155/183. Weather and wave phases vary between launches.
+
+Procedural Terrain Relief changes the color, surface slope, roughness and directional scattering of solid Overworld ice. The texture underneath is still visible, including the repeating diagonal pattern up close. Packed and blue ice remain opaque. The shader estimates a path length from frost and surface variation. It has no measurement of ice thickness. Authored LabPBR materials take precedence. Ordinary and frosted ice keep their existing refraction.
+
+## Two natural biome crossings
+
+[Baseline 93](../out/play-93/results.json), [candidate 95](../out/play-95/results.json) and [diagnostic 96](../out/play-96/results.json) matched at 482 camera poses and biomes. Both legs used unedited terrain, clear weather, time 10400, High, a 16×16 water grid, eight chunks and fixed exposure with film disabled. The viewer pairs five 1600 × 900 frames on each leg. All 20 embedded PNGs match the originals. The curves use a separate run of diagnostic 19.
+
+| Leg | Observed boundary | Largest raw step | Largest smoothed step |
+| --- | --- | --- | --- |
+| Ridge | Snowy taiga to jagged peaks at tick 78 | Mountain 255/255 at 78 | Mountain 12/255 at 79 |
+| Coast | Grove to snowy taiga at 43, stony shore at 88 and frozen ocean at 151 | Woodland 204/255 at 88 | Woodland 10/255 at 89 |
+
+These are differences between adjacent samples across six biome weights. They measure the input to the fog model. The largest gap between diagnostic samples was 292 ms at coastal tick 132, outside the crossings. Readback, simulation and screenshot work are included. The [log](../out/flight19.log) cannot establish rendering speed or rule out a visual hitch. The two legs have separate starting points.
+
+## Reflected weather
+
+Reflected clouds, rain and fog used the camera's horizontal position even on distant waves. Both water paths now start weather sampling at the surface hit. Direct sky and terrain rays still start at the camera. Sample counts and quality defaults are unchanged.
+
+With time, water position and ray direction held fixed, moving the camera 64 blocks in X and −32 in Z changed the old calculation's mean absolute bank depth by 0.36604. Mean absolute luminance differences for rain, cloud deck and full sky were 0.17558, 0.15204 and 0.01526. Using the water hit gave zero on all four [GPU probes](../out/air21.log). These probes isolate the sampled environment before Fresnel and the path back to the eye.
+
+The [fixed 1440p storm](../out/bench21.log) and its [repeat](../out/bench21repeat.log) gave identical bank depth to Preview 18 with origins held equal in nine views and the edge checks. In the full storm the water origin changed. Both comparisons measured a maximum display channel difference of 6/255 and a mean absolute difference of 0.053/255 across all pixels. Water pass timings swung from +8.4% to −11.3%. [GPU samples](../out/gpu21repeat.csv) already showed 81–86% utilization before the repeat started. Leave the speed comparison open for an idle machine.
+
+## Verification and next checks
+
+- Seven pack checks and [116 regression tests](../out/full21.log) passed, including the installed Voxy interface check. The [Iris and driver matrix](../out/matrix21.log) passed 41 configurations with 2,141 program instances and 814 unique links. [Distant Horizons](../out/matrix21-basic.log) linked 51 programs. Live distant water and terrain still need a matched client run.
+- The focused lighting, optics, ice, reflection, transport, sky, shadow, lamp, contact and air checks passed. [Five studies](../out/study21.log) and the [cascade benchmark](../out/cascade21.log) completed. The flight viewer rejected four test cases with a frozen target or response on one leg. The chart labels and cursor matched all ten stops.
+- A clean export of the staged source reproduced the tested ZIP byte for byte. Only the Native archive in MintRay-Lab was replaced. The [backup](../out/previous/2026-12-27_00-02-16_0ebfade998d5.zip) matches Preview 18. The Iris selection and saved options kept their original hashes.
+- Next, fly above and below the mountain belt in one pass. Check the sheltered waterline against open swell at the ice edge, then dive. Repeat the timing controls on an idle GPU. The moving-door lighting test remains open.
+
 # Halcyon Native Preview 18
 
 [Rebuild the pack](../README.md) · [Compare the builds](../out/Inlet.html) · [Biome Atmosphere off and on](../out/AirControl.html) · [Reproduce the test](PLAYTEST.md#atmosphere-performance)

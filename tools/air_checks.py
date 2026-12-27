@@ -43,7 +43,8 @@ class AirChecks(unittest.TestCase):
         self.fb.use()
 
     def render(self, code, *, cube=1, size=1.0, phase=0, time=0.0, wet=0.0,
-               sky=240, flood=None, curtains=1, climate=None, enabled=1, medium=0):
+               sky=240, flood=None, curtains=1, climate=None, enabled=1, medium=0,
+               camera=(0.75,67.0,0.25), hit=None):
         settings = expand(ROOT/"shaders/lib/settings.glsl")
         overrides = dict(HN_SKY_SHAPE=cube, HN_ORB_SIZE=size, HN_RAIN_CURTAINS=curtains,
                          HN_FLOOD_GI=int(flood is not None), HN_BIOME_AIR=enabled)
@@ -55,6 +56,7 @@ class AirChecks(unittest.TestCase):
         src += expand(ROOT/"shaders/lib/environment.glsl")
         src += """
 in vec2 texcoord;
+uniform vec3 testWaterHit;
 out vec4 color;
 void main() {
     vec2 p = 2.0*texcoord-1.0;
@@ -62,9 +64,11 @@ void main() {
     vec3 sun = normalize(vec3(-0.3, 0.8, 0.4));
 """ + code + "\n}"
         pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=src)
-        values = dict(cameraPosition=(0.75,67.0,0.25), viewHeight=1440.0, far=256.0,
+        values = dict(cameraPosition=camera, viewHeight=1440.0, far=256.0,
                       frameTimeCounter=time, rainStrength=wet, moonPhase=phase,
                       eyeBrightnessSmooth=(0,sky),isEyeInWater=medium)
+        if hit is not None:
+            values["testWaterHit"]=hit
         for family, weight in (climate or {}).items():
             values["hn"+family+"Air"]=weight
         for name, val in values.items():
@@ -111,7 +115,7 @@ void main() {
     def test_rain_curtains(self):
         code = """
         color=vec4(hnCurtain(vec3(1.0),ray,230.0,sun,rainStrength,
-                    frameTimeCounter,cameraPosition.y,false),1.0);
+                    frameTimeCounter,cameraPosition,false),1.0);
         """
         np.testing.assert_array_equal(self.render(code),1.0)
         np.testing.assert_array_equal(self.render(code,wet=1.0,curtains=0),1.0)
@@ -139,7 +143,7 @@ void main() {
 
     def test_cloud_wind_and_horizon(self):
         code = """
-        color=vec4(hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition.y,false),1.0);
+        color=vec4(hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition,false),1.0);
         """
         sky = self.render(code,wet=1.0)
         wrap = self.render(code,wet=1.0,time=3600.0)
@@ -153,6 +157,36 @@ void main() {
         """
         for t in (0,745,3599):
             self.assertGreater(self.render(code,time=t).min(),0.999)
+
+    def test_reflected_weather_stays_at_water_hit(self):
+        # Freeze the outgoing directions and the world hit. Only the incoming
+        # weather at that hit is under test, before Fresnel or eye-to-hit fog.
+        code = """
+        vec3 origin=testWaterHit;
+        vec3 r=normalize(vec3(p.x,0.55*texcoord.y,-1.0));
+        float t=frameTimeCounter;
+        float tau=hnBankDepth(r,230.0,origin,t,rainStrength,sun);
+        vec3 rain=hnCurtain(vec3(1),r,230.0,sun,rainStrength,t,origin,true);
+        vec3 deck=hnSkyAboveBanks(r,sun,0.0,t,origin,true);
+        vec3 sky=hnSky(r,sun,rainStrength,t,origin,true);
+        color=vec4(tau,hnLuma(rain),hnLuma(deck),hnLuma(sky));
+        """
+        opts=dict(climate={"Sea":1.0},wet=1.0,time=37.125)
+        hit=(0.75,63.875,0.25)
+        moved=(64.75,71.0,-31.75)
+        # Start directly over the hit, where both origins agree. Preview 18
+        # used the hit's altitude but the eye's horizontal position.
+        reference=self.render(code,hit=hit,**opts)
+        old=self.render(code,camera=moved,hit=(moved[0],hit[1],moved[2]),**opts)
+        current=self.render(code,camera=moved,hit=hit,**opts)
+        # Require a measurable response when the origin itself moves.
+        # A constant or empty sky cannot satisfy this control.
+        error=np.abs(old-reference).mean(axis=(0,1))
+        if __name__ == "__main__":
+            print("Reflected bank depth, rain, deck and sky luminance mean absolute changes")
+            print("Camera XZ",error,"Water XZ",np.abs(current-reference).mean(axis=(0,1)))
+        self.assertTrue((error>1e-4).all(),error)
+        np.testing.assert_allclose(current,reference,rtol=0,atol=1e-6)
 
     def test_noise_matches_four_corner_interpolation(self):
         # Include negative cells, exact grid intersections and sub-cell samples.
@@ -177,10 +211,13 @@ void main() {
         np.testing.assert_allclose(mean[0,0],[0.00005,0.75,0,0],atol=2e-7)
         depth = self.render("""
         vec3 up=vec3(0.0,0.5,-0.8660254);
-        color=vec4(hnBankDepth(-up,230.0,210.0,0.0,0.0,sun),
-                   hnBankDepth( up,230.0, 15.0,0.0,0.0,sun),
-                   hnBankDepth( up,230.0,210.0,0.0,0.0,sun),
-                   hnBankDepth(-up,230.0, 15.0,0.0,0.0,sun));
+        vec3 above=cameraPosition, below=cameraPosition;
+        above.y=210.0;
+        below.y=15.0;
+        color=vec4(hnBankDepth(-up,230.0,above,0.0,0.0,sun),
+                   hnBankDepth( up,230.0,below,0.0,0.0,sun),
+                   hnBankDepth( up,230.0,above,0.0,0.0,sun),
+                   hnBankDepth(-up,230.0,below,0.0,0.0,sun));
         """,climate={"Alpine":1.0})
         self.assertGreater(depth[...,:2].min(),0.01)
         np.testing.assert_array_equal(depth[...,2:],0.0)
@@ -190,7 +227,7 @@ void main() {
         # boundaries should only ever add opacity. The first three blocks stay clear.
         code = """
         float d=texcoord.x*248.0;
-        float tau=hnBankDepth(vec3(0,0,-1),d,67.0,frameTimeCounter,rainStrength,sun);
+        float tau=hnBankDepth(vec3(0,0,-1),d,cameraPosition,frameTimeCounter,rainStrength,sun);
         color=vec4(vec3(tau),1.0);
         """
         for family in ('Sea','Dust','Marsh','Pine','Alpine'):
@@ -229,7 +266,7 @@ void main() {
         self.assertGreater(dry[0]/dry[2],sea[0]/sea[2]*1.25)
 
     def test_climate_sky_seam_and_clock(self):
-        sky="color=vec4(hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition.y,false),1.0);"
+        sky="color=vec4(hnSky(ray,sun,rainStrength,frameTimeCounter,cameraPosition,false),1.0);"
         land="color=vec4(hnAtmosphere(vec3(0.15),ray*300.0,sun),1.0);"
         for family in ('Marsh','Alpine','Sea','Dust'):
             opts=dict(climate={family:1.0},wet=0.55)
@@ -261,8 +298,9 @@ void main() {
         # A horizontal sightline through the upper bank should lose more
         # light than the clear gap below or the air well above the summit.
         code = """
-        float height=60.0+140.0*texcoord.y;
-        float tau=hnBankDepth(vec3(0,0,-1),180.0,height,frameTimeCounter,rainStrength,sun);
+        vec3 origin=cameraPosition;
+        origin.y=60.0+140.0*texcoord.y;
+        float tau=hnBankDepth(vec3(0,0,-1),180.0,origin,frameTimeCounter,rainStrength,sun);
         color=vec4(vec3(tau),1.0);
         """
         profile=self.render(code,climate={'Alpine':1})[:,0,0]
