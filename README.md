@@ -1,10 +1,16 @@
 # Halcyon Native
 
-**Development Preview 24** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 25** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
-## New in Preview 24
+## New in Preview 25
+
+Look closely at a tree where it meets grass, then move along the ground toward sand or exposed stone. Bark has deeper vertical fissures, stripped logs keep their pale fibres and flower shapes follow the source sprite. Shadows broaden as the gap between blocker and surface grows. Indirect lighting better respects the color of both surfaces.
+
+In **Materials → Surface Depth**, try the three modes at a grazing angle. Parallax is the default. Mesh displacement subdivides nearby Overworld terrain on supported Iris hardware, with the boundary of each face held in place. The normal-only option costs less. Use Procedural Terrain Relief and Terrain Microstructure for generated surfaces. **Natural Borders** uses nearby blocks recorded by the shadow pass. The trunk flare and root traces switch off when LabPBR is enabled.
+
+## Preview 24
 
 **Foundry Materials** adds chipped rock, split wood fibres, overlapping turf and fine sediment to close terrain. Try a stripped log beside an ordinary log and follow the grain around the cut. Under Materials, switch Baked to Procedural for the Preview 23 treatment. Procedural Terrain Relief and Terrain Microstructure control both paths. The shader ZIP includes the [original texture](docs/FOUNDRY.md). Only artists rebuilding it need Blood.
 

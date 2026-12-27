@@ -1,34 +1,76 @@
 // Only full, low resolution faces qualify. Sprite edges are not texture
-// edges in the atlas. Clamp all four samples before fetching any of them.
-bool hnGroundMaterial(int id) {
-    return (id>=110 && id<=112) || id==114 || id==115 ||
-           (id>=126 && id<=129) || (id>=135 && id<=142);
-}
+// edges in the atlas. Wrap seamless surfaces *inside* their own sprite.
 bool hnLowResolutionTile(vec2 halfTile) {
     vec2 extent=2.0*halfTile*vec2(textureSize(gtexture,0));
     return all(lessThan(abs(extent-16.0),vec2(0.55)));
 }
-vec3 hnGroundColor(vec2 uv,vec2 center,vec2 halfTile,vec3 tintColor,vec3 fallback,float pixel) {
+vec3 hnGroundSample(vec2 uv,vec2 center,vec2 halfTile,vec3 tintColor,vec3 fallback,float pixel,bool repeatFace) {
     vec2 res=vec2(textureSize(gtexture,0));
     ivec2 lo=ivec2(round((center-halfTile)*res));
     ivec2 hi=ivec2(round((center+halfTile)*res))-1;
     if(any(lessThan(lo,ivec2(0))) || any(greaterThanEqual(hi,ivec2(res)))) return fallback;
-    vec2 pos=clamp(uv*res-0.5,vec2(lo),vec2(hi));
-    ivec2 a=ivec2(floor(pos)),b=min(a+1,hi);
+    vec2 pos=uv*res-0.5;
+    if(!repeatFace) pos=clamp(pos,vec2(lo),vec2(hi));
+    ivec2 i=ivec2(floor(pos)),a=i,b=min(i+1,hi);
+    if(repeatFace) {
+        ivec2 span=hi-lo+1;
+        a=lo+((i-lo+span)%span);
+        b=lo+((a-lo+1)%span);
+    }
     vec4 tl=texelFetch(gtexture,a,0),tr=texelFetch(gtexture,ivec2(b.x,a.y),0);
     vec4 bl=texelFetch(gtexture,ivec2(a.x,b.y),0),br=texelFetch(gtexture,b,0);
     if(min(min(tl.a,tr.a),min(bl.a,br.a))<0.99) return fallback;
     vec2 f=fract(pos);
-    vec2 w=mix(f,f*f*(3.0-2.0*f),0.36);
+    vec2 w=mix(f,smoothstep(vec2(0.17),vec2(0.83),f),0.84);
+    // Preserve the boundary between a mineral inclusion and the stone
+    // matrix. Tighten only across strong pigment changes, never alpha.
+    vec3 dx=max(abs(tl.rgb-tr.rgb),abs(bl.rgb-br.rgb));
+    vec3 dy=max(abs(tl.rgb-bl.rgb),abs(tr.rgb-br.rgb));
+    vec2 hard=smoothstep(vec2(0.042),vec2(0.21),vec2(dot(dx,dx),dot(dy,dy)));
+    w=mix(w,smoothstep(vec2(0.34),vec2(0.66),f),0.79*hard);
     vec3 c=mix(mix(tl.rgb,tr.rgb,w.x),mix(bl.rgb,br.rgb,w.x),w.y);
     return mix(hnLinear(c*tintColor),fallback,smoothstep(0.026,0.075,pixel));
+}
+
+vec3 hnGroundColor(vec2 uv,vec2 center,vec2 halfTile,vec3 tintColor,vec3 fallback,float pixel) {
+    return hnGroundSample(uv,center,halfTile,tintColor,fallback,pixel,false);
+}
+
+bool hnContinuousFace(int id,vec3 face) {
+    if(hnTimberBlock(id)) return !hnLogEnd(id) || abs(dot(face,hnTrunkAxis(id)))<0.5;
+    if(id==135) return face.y>0.99;
+    return id==110 || id==111 || id==114 || id==136 || (id>=151 && id<=153)
+        || (id>=155 && id<=157) || id==159 || id==164;
+}
+
+// Offset long fissures around uneven flakes. The two lips have opposite
+// slopes, so the illuminated side changes with the sun, even on laid logs.
+void hnBarkRelief(int id,vec2 uv,vec3 u,vec3 v,float pixel,inout vec3 base,inout vec3 n) {
+    bool swap=abs(dot(hnTrunkAxis(id),u))>0.5;
+    vec2 q=swap ? uv.yx : uv;
+    float broad=1.0-smoothstep(0.013,0.063,pixel);
+    if(broad<=0.0) return;
+    float fine=1.0-smoothstep(0.003,0.015,pixel);
+    float warp=hnNoise(q*vec2(4.3,1.65))-0.5;
+    vec3 plate=hnHeightSlope(q*vec2(12.0,2.4)+warp*vec2(1.14,0.36));
+    vec3 flake=hnHeightSlope(q*vec2(29.1,6.3)+vec2(1.9*warp+plate.x,plate.x));
+    float seam=plate.x-0.47+(flake.x-0.5)*0.24;
+    float fissure=1.0-smoothstep(0.009,0.125+min(0.07,pixel*3.0),abs(seam));
+    float lip=exp2(-85.0*pow(abs(abs(seam)-0.15),2.0));
+    float split=smoothstep(0.60,0.94,flake.x)*fine;
+    float weather=0.82+0.38*plate.x+0.16*lip;
+    base*=mix(vec3(1),vec3(weather)*(1.0-0.71*fissure)*(1.0-0.49*split),broad);
+    vec2 slope=plate.yz*vec2(0.48,0.095)*clamp(18.0*seam,-1.0,1.0)*(0.48+fissure);
+    slope+=flake.yz*vec2(0.26,0.057)*fine*(0.8+split);
+    if(swap) slope=slope.yx;
+    n=normalize(n-broad*(u*slope.x+v*slope.y));
 }
 
 // Coordinates across, then along the fibres. The same tree can be standing,
 // on its side or cut into boards. End grain is radial, with an off-axis pith.
 vec3 hnTimber(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,inout vec3 base) {
     vec3 axis=hnTrunkAxis(id);
-    bool endGrain=id<140 && id!=128 && abs(dot(face,axis))>0.5;
+    bool endGrain=hnLogEnd(id) && abs(dot(face,axis))>0.5;
     bool swap=id==128 || abs(dot(axis,u))>0.5;
     vec2 q=swap ? uv.yx : uv;
     vec2 across=vec2(1,0);
@@ -87,8 +129,8 @@ void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
                      inout vec3 base,inout vec3 n) {
     vec3 original=base;
     bool wood=hnTimberBlock(id) || id==128;
-    bool earth=id==111 || id==112 || id==114 || id==136;
-    float grass=id==135 ? smoothstep(-0.013,0.024,min(base.g-0.94*base.r,base.g-1.06*base.b)) : 0.0;
+    bool earth=id==111 || id==112 || id==114 || id==136 || id==154 || id==156 || id==157 || id==164;
+    float grass=(id==135 || id==159) ? smoothstep(-0.013,0.024,min(base.g-0.94*base.r,base.g-1.06*base.b)) : 0.0;
     bool turf=grass>0.0;
     ivec2 tile=wood ? ivec2(1,0) : (turf ? ivec2(0,1) :
                (earth || id==135 ? ivec2(1,1) : ivec2(0,0)));
@@ -97,7 +139,7 @@ void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
     float nearField=1.0-smoothstep(0.005,0.016,pixel);
     const mat2 turn=mat2(0.8,0.6,-0.6,0.8);
     vec3 axis=hnTrunkAxis(id);
-    bool endGrain=wood && id!=128 && id<140 && abs(dot(face,axis))>0.5;
+    bool endGrain=hnLogEnd(id) && abs(dot(face,axis))>0.5;
     bool swap=wood && (id==128 || abs(dot(u,axis))>0.5);
     vec2 q=wood ? (swap ? uv.yx : uv) : turn*uv;
     // The slow modulation is in world space and independent of the atlas
@@ -122,7 +164,9 @@ void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
     float strength=1.0;
     if(id==114) strength=0.32;
     if(id==111 || id==128) strength=0.74;
-    if(id==129 || id==137) strength=0.54;
+    if(id==129 || id==137 || id==152 || id==155 || id==150) strength=0.54;
+    if(id==151 || id==158 || id==162 || id==153) strength=0.25;
+    if(hnTimberBlock(id) && !hnBark(id)) strength=0.60;
     if(wood) {
         base*=mix(vec3(0.73,0.65,0.59),vec3(1.01,1.04,1.11),bank+0.5);
     } else if(turf) {
@@ -176,6 +220,8 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
     vec2 uv=vec2(dot(p,u),dot(p,v));
     u*=dot(t,u)<=0.0 ? 1.0 : -1.0;
     v*=dot(t,v)<=0.0 ? 1.0 : -1.0;
+    if(hnBark(id) && hnContinuousFace(id,face))
+        hnBarkRelief(id,uv,u,v,pixel,base,n);
     #if HN_FOUNDRY == 1
         if(all(equal(textureSize(hnFoundry,0),ivec2(1024)))) {
             hnFoundryDetail(id,uv,u,v,face,pixel,base,n);
@@ -199,7 +245,7 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
         vec2 ridge=transpose(rot)*chip.yz;
         vec2 relief=vec2(0.0);
         float speckle=grain.x-0.5;
-        if(id==135) {
+        if(id==135 || id==159) {
             float green=smoothstep(-0.013,0.024,min(base.g-0.94*base.r,base.g-1.06*base.b));
             // Cross two stands of short blades and let the soil show through
             // the thinner patches. Retain the biome's existing grass tint.
@@ -214,7 +260,7 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
             relief=ridge*0.18+fine*(transpose(rot)*(blade.yz*vec2(0.35,0.13)))
                    +grit*vec2(thatch.y,thatch.z*0.3-0.39*thatch.y)*0.24;
             relief=mix(ridge*0.16+grain.yz*0.21,relief,green);
-        } else if(id==111 || id==112 || id==114 || id==136) {
+        } else if(id==111 || id==112 || id==114 || id==136 || id==154 || id==156 || id==157 || id==164) {
             float strength=id==114 ? 0.30 : (id==111 ? 0.69 : 1.0);
             float pits=smoothstep(0.62,0.94,grain.x);
             base*=1.0+strength*((bank-0.52)*0.26+(chip.x-0.5)*0.37+fine*(speckle*0.78-0.40*pits));

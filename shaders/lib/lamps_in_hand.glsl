@@ -3,20 +3,38 @@ uniform int heldItemId2;
 uniform int heldBlockLightValue;
 uniform int heldBlockLightValue2;
 
-// The resolve pass has the opaque depth, including the nearest ledges.
-// Step from the receiver toward the offset lamp and stop at screen edges.
-float hnHandVisibility(vec3 origin,vec3 light) {
+// Test each sample independently against opaque depth. Repeatedly
+// averaging visibility during the march would over-darken partial cover.
+float hnHandRay(vec3 origin,vec3 light,vec2 focal,ivec2 size) {
     float visible=1.0;
     for(int i=1;i<=8;i++) {
         vec3 q=mix(origin,light,float(i)/9.0);
-        vec2 uv=0.5-0.5*q.xy/(min(q.z,-0.01)*vec2(gbufferProjectionInverse[0][0],gbufferProjectionInverse[1][1]));
+        vec2 uv=0.5-focal*q.xy/min(q.z,-0.01);
         if(any(greaterThan(abs(uv-0.5),vec2(0.497)))) break;
-        float z=textureLod(depthtex1,uv,0.0).r;
+        float z=texelFetch(depthtex1,ivec2(uv*vec2(size)),0).r;
         float gap=hnViewPoint(uv,z).z-q.z;
         visible*=1.0-smoothstep(0.028,0.18,gap)*(1.0-smoothstep(3.0,6.0,gap));
+        if(visible<=0.0) break;
     }
     return visible;
 }
+
+float hnHandVisibility(vec3 origin,vec3 light) {
+    vec2 focal=0.5/vec2(gbufferProjectionInverse[0][0],gbufferProjectionInverse[1][1]);
+    ivec2 size=textureSize(depthtex1,0);
+    #if HN_SHADOW_SAMPLES >= 9
+        // A fixed disk in hand space keeps the shadow stable during motion.
+        // The rays separate gradually between surface contact and the lamp.
+        float radius=mix(0.012,0.065,smoothstep(0.6,6.0,length(light-origin)));
+        vec3 a=radius*vec3(0.85,0.35,0.0);
+        vec3 b=radius*vec3(-0.35,0.85,0.0);
+        return 0.25*(hnHandRay(origin,light+a,focal,size)+hnHandRay(origin,light-a,focal,size)
+                    +hnHandRay(origin,light+b,focal,size)+hnHandRay(origin,light-b,focal,size));
+    #else
+        return hnHandRay(origin,light,focal,size);
+    #endif
+}
+
 vec3 hnOneHand(vec3 view,vec3 face,int item,int level,float side) {
     if(level<=0) return vec3(0.0);
     vec3 light=vec3(side*0.36,-0.27,-0.52);

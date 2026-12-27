@@ -10,6 +10,21 @@ vec3 hnViewPoint(vec2 uv,float z) {
 
 #include "/lib/face_normal.glsl"
 
+// Zero is the clear value for ineligible geometry. Molten texels instead
+// store a nonzero emission marker in RGB, lamps use 0.04 and Voxy uses 0.065.
+bool hnDiffuseDonor(vec4 tag) {
+    return tag.a>=0.08 || abs(tag.a-0.04)<0.006 ||
+           (tag.a<0.01 && dot(tag.rgb,tag.rgb)>0.0);
+}
+
+// Keep low and mid radiances linear. Roll off very hot subpixel donors as
+// a unit, so a saturated light cannot gain power by changing its hue.
+vec3 hnDiffuseFlux(vec3 radiance) {
+    vec3 rgb=max(radiance,vec3(0.0));
+    float peak=max(rgb.r,max(rgb.g,rgb.b));
+    return rgb/(1.0+0.22*max(0.0,peak-1.5));
+}
+
 vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
                 out float occlusion,out vec3 bounce) {
     occlusion=0.0;
@@ -23,7 +38,7 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
         float reach=1.0-smoothstep(34.0,72.0,-origin.z);
         if(reach<0.001) return scene;
         vec3 normal=mat3(gbufferModelView)*hnBlockNormal(material.a);
-        vec3 albedo=material.rgb*material.rgb;
+        vec3 albedo=min(material.rgb*material.rgb,vec3(0.94));
         vec2 stepUV=1.0/vec2(size);
         float focal=0.5*float(size.y)/gbufferProjectionInverse[1][1];
         float span=clamp(focal*1.35/max(-origin.z,0.1),4.0,0.104*float(size.y));
@@ -47,20 +62,37 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
             if(w<=0.0) continue;
             blocked+=w;
             contact+=w*(1.0-smoothstep(0.0025,0.076,d2));
+            #if !defined HN_OVERWORLD || HN_TRACE_GI == 0
             vec4 neighbor=texelFetch(colortex5,at,0);
+            if(!hnDiffuseDonor(neighbor)) continue;
             float send=1.0;
             if(neighbor.a>0.08) {
                 vec3 emitNormal=mat3(gbufferModelView)*hnBlockNormal(neighbor.a);
                 send=max(0.0,-dot(delta,emitNormal)*inv);
             }
-            vec3 radiance=texelFetch(opaque,at,0).rgb;
-            // Nearby dyed surfaces can return a strong hue. Compress all
-            // channels together and bound very saturated emissive donors.
-            float peak=max(radiance.r,max(radiance.g,radiance.b));
-            float flux=hnLuma(radiance);
-            float color=clamp((peak-flux)/max(peak,0.001),0.0,1.0);
-            float gain=1.0+0.38*color/(1.0+1.6*d2);
-            returned+=radiance*(w*send*gain/(1.0+0.30*flux+0.10*peak));
+            if(send<=0.0) continue;
+            // A segment is straight in screen XY and hardware depth.
+            // Test its interior against the nearest opaque layer to reject
+            // transfer through foreground pillars and across floor lips.
+            ivec2 stride=at-pixel;
+            if(dot(vec2(stride),vec2(stride))>=9.0) {
+                ivec2 midPixel=(pixel+at)/2;
+                float midDepth=texelFetch(depthtex1,midPixel,0).r;
+                if(midDepth<1.0) {
+                    vec2 midUV=(vec2(midPixel)+0.5)*stepUV;
+                    float tMid=dot(vec2(midPixel-pixel),vec2(stride))/dot(vec2(stride),vec2(stride));
+                    float surfaceZ=hnViewPoint(midUV,midDepth).z;
+                    float segmentZ=hnViewPoint(midUV,mix(depth,z,tMid)).z;
+                    float bias=0.018+0.002*abs(segmentZ);
+                    send*=1.0-smoothstep(bias,bias+0.085,surfaceZ-segmentZ);
+                }
+            }
+            // Both faces must see each other. The finite patch subtends a
+            // shrinking solid angle as distance grows. Unit weights and no
+            // renormalization of misses bound a white receiver by the source.
+            vec3 flux=hnDiffuseFlux(texelFetch(opaque,at,0).rgb);
+            returned+=flux*(w*send/(1.0+1.45*d2));
+            #endif
         }
         float scale=reach/float(HN_INDIRECT_SAMPLES);
 
@@ -73,7 +105,7 @@ vec3 hnIndirect(sampler2D opaque,vec2 uv,float depth,vec3 scene,
         #if defined HN_OVERWORLD && HN_TRACE_GI >= 1
             return scene*(1.0-occlusion);
         #else
-            bounce=returned*albedo*(scale*1.34);
+            bounce=returned*albedo*scale;
             return scene*(1.0-occlusion)+bounce;
         #endif
     #else

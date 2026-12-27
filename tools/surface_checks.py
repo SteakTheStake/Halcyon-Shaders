@@ -15,7 +15,7 @@ BODY = """
 uniform int materialID;
 uniform vec3 offset;
 uniform float footprint, extent;
-uniform bool filtered, authored;
+uniform bool filtered, authored, exactEdges;
 layout(location=1) out vec4 normalData;
 void main() {
     vec2 q=gl_FragCoord.xy/256.0;
@@ -25,7 +25,12 @@ void main() {
         if(filtered) {
             // Extend one pixel past each edge and into the magenta neighbour.
             vec2 uv=vec2(0.5)+(q-0.5)*0.5625;
-            base=hnGroundColor(uv,vec2(0.5),vec2(extent),vec3(1),base,footprint);
+            if(exactEdges) {
+                vec2 local=(gl_FragCoord.xy-0.5)/255.0;
+                uv=vec2(0.5)+(local-0.5)*(2.0*extent);
+            }
+            base=hnGroundSample(uv,vec2(0.5),vec2(extent),vec3(1),base,footprint,
+                                hnContinuousFace(materialID,face));
         } else {
             vec3 p=vec3(2.0*q-1.0,-4.0)+(offset-cameraPosition);
             hnSurfaceDetail(materialID,p,face,footprint,base,n);
@@ -51,7 +56,10 @@ class TerrainTags(unittest.TestCase):
                     self.assertRegex(condition, r"^[^=]+=[^=]+$", tag)
             states[int(key[6:])] = set(tags)
         for log, bark, axis in [(115, 140, "y"), (138, 141, "x"), (139, 142, "z")]:
-            self.assertEqual(len(states[log]), 18)
+            self.assertEqual(len(states[log]), 9)
+            stripped = 144 + (115,138,139).index(log)
+            self.assertEqual({s.replace('minecraft:', 'minecraft:stripped_') for s in states[log]}, states[stripped])
+            self.assertEqual({s.replace('_log:', '_wood:') for s in states[stripped]}, states[stripped+3])
             self.assertEqual({s.replace("_log:", "_wood:") for s in states[log]}, states[bark])
             self.assertTrue(all(s.endswith(":axis="+axis) for s in states[log]))
         self.assertIn("minecraft:wheat", states[143])
@@ -67,6 +75,7 @@ class SurfaceChecks(unittest.TestCase):
         atlas[:] = (1., 0., 1., 1.)
         atlas[8:24, 8:24] = (.1, .55, 0., 1.)
         atlas[8:24, 16:24, 1] = .82
+        atlas[8, 8:24, 0] = .42  # Distinguish the upper and lower sprite borders.
         atlas[15, 15] = (1., 0., 0., .1)
         cls.atlas = ctx.texture((32, 32), 4, atlas.tobytes(), dtype="f4")
         cls.addClassCleanup(cls.atlas.release)
@@ -95,7 +104,7 @@ class SurfaceChecks(unittest.TestCase):
 
     def draw(self, kind, step=.002, detail=1, camera=(0., 0., 0.), foundry=1, missing=False, **options):
         program, vao = self.programs[detail, foundry]
-        for key, value in dict(filtered=False, authored=False, extent=.25, materialID=kind,
+        for key, value in dict(filtered=False, authored=False, exactEdges=False, extent=.25, materialID=kind,
                                footprint=step, cameraPosition=camera, gtexture=0).items():
             program[key].value = options.get(key, value)
         self.atlas.use(0)
@@ -181,6 +190,40 @@ void main() {
         np.testing.assert_allclose(c[120, 120], (.19, .3, .14), atol=1.e-5)
         self.assertGreater(len(np.unique(c[32, :, 1])), 8)
 
+    def test_continuous_faces_at_exact_sprite_edges(self):
+        # Opposing edges coincide in world space. Each exact corner averages
+        # the four in-tile corners in sRGB before conversion to linear light.
+        for kind in (110, 111, 115, 138, 140, 142, 151, 156, 159, 164):
+            with self.subTest(material=kind):
+                c, _ = self.draw(kind, filtered=True, exactEdges=True)
+                np.testing.assert_allclose(c[0], c[-1], atol=2.e-6)
+                np.testing.assert_allclose(c[:, 0], c[:, -1], atol=2.e-6)
+                rim = np.concatenate((c[0], c[:, 0]))
+                # Magenta neighbours and the cutout fallback both contain blue.
+                np.testing.assert_allclose(rim[:, 2], 0., atol=1.e-6)
+                self.assertGreater(rim[:, 1].min(), .25)
+                expected = ((np.array([.26, .685])+.055)/1.055)**2.4
+                np.testing.assert_allclose(c[0, 0, :2], expected, atol=2.e-6)
+        # Cut log ends and bricks keep separate borders without atlas bleed.
+        for kind in (139, 137):
+            c, _ = self.draw(kind, filtered=True, exactEdges=True)
+            self.assertGreater(c[0, -1, 1]-c[0, 0, 1], .2)
+            self.assertGreater(c[0, 0, 0]-c[-1, 0, 0], .1)
+            np.testing.assert_allclose(c[[0, -1], :, 2], 0., atol=1.e-6)
+
+    def test_bark_relief_vs_stripped_timber(self):
+        for bark, stripped, across in ((115, 144, 0), (138, 145, 1),
+                                        (140, 147, 0), (141, 148, 1)):
+            with self.subTest(bark=bark):
+                outer, rough = self.draw(bark)
+                inner, smooth = self.draw(stripped)
+                # A ridge changes the normal across its width. Rotating the
+                # trunk must rotate the dominant normal component as well.
+                strength = rough[:, :, across].std()
+                self.assertGreater(strength, 2.*rough[:, :, 1-across].std())
+                self.assertGreater(strength, 1.35*smooth[:, :, across].std())
+                self.assertGreater(outer[:, :, 1].std(), 1.25*inner[:, :, 1].std())
+
     def test_material_exclusions(self):
         for args in (dict(kind=110, authored=True), dict(kind=110, extent=.5),
                      dict(kind=101), dict(kind=105), dict(kind=107), dict(kind=117)):
@@ -189,7 +232,7 @@ void main() {
             self.assertEqual(n[:, :, 2].min(), 1.)
 
     def test_geometry_and_falloff(self):
-        for kind in (110, 111, 112, 114, 115, 126, 127, 128, 129, 135, 136, 137, 138, 139):
+        for kind in (110, 111, 112, 114, 115, 126, 127, 128, 129, *range(135, 143), *range(144, 165)):
             color, shape = self.draw(kind)
             self.assertGreater(shape[:, :, :2].std(), .015, kind)
             self.assertGreater(color[:, :, 1].std(), .006, kind)

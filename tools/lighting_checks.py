@@ -122,6 +122,21 @@ class LightingChecks(unittest.TestCase):
         unlit = self.sample(view=WALL,sun=(0,0.4,1),light=CLOSED)[0]
         np.testing.assert_allclose(unlit,self.sample(view=WALL,sun=(0,0.4,-1),light=CLOSED)[0],atol=2e-6)
 
+    def test_directional_sky_redistributes_ambient(self):
+        # In full shade, swapping the key's azimuth must preserve the
+        # mean of two opposed walls. Rain erases the directional contrast.
+        def wall(sun, rain=0):
+            return self.sample(view=WALL, sun=sun, visibility=0, rain=rain)[0]
+
+        forward = (0, 0.6, 0.8)
+        backward = (0, 0.6, -0.8)
+        across = (0.8, 0.6, 0)
+        np.testing.assert_allclose(0.5*(wall(forward)+wall(backward)), wall(across), atol=2e-6)
+        np.testing.assert_allclose(wall(forward, 1), wall(backward, 1), atol=2e-6)
+        self.assertGreater(luma(wall(forward)), luma(wall(across)))
+        patches = [self.sample(light=(0, sky), visibility=0)[0] for sky in (0, 0.1, 0.5, 0.9, 1)]
+        self.assertTrue(np.all(np.diff(patches, axis=0) > 0))
+
     def test_horizon(self):
         # Keep the wall facing the rising sun through the light-direction swap.
         def wall(y):

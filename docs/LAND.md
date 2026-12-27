@@ -1,10 +1,12 @@
-# Light on land · Preview 23
+# Light on land · Preview 25
+
+Use the [matched comparison](../out/Grounded.html) first. Choose Bark and roots to see ordinary oak beside stripped oak. Use At the sand line to follow changes in one continuous border. The [depth comparison](../out/GroundedDetail.html) keeps the build and scene fixed and changes Surface Depth alone.
 
 [Compare Preview 22 and 23](../out/Realism.html) in the quarry, below the canopy, underground, in the basalt delta and in the End. Use the split control on the post beside the lantern, then on the cut end of the horizontal log.
 
 ## Reading the surface
 
-[Foundry Materials](FOUNDRY.md) selects the terrain source. **Baked** uses the original offline fields in the pack for close relief. **Procedural** restores the Preview 23 terrain math. Both settings share the same treatment of plant sprites, lava and authored blocks.
+[Foundry Materials](FOUNDRY.md) selects the terrain source. **Baked** uses the original offline fields in the pack for close relief. **Procedural** uses the analytic fine detail from Preview 23 with the current pigment, bark and lighting. Both settings share the same treatment of plant sprites, lava and authored blocks.
 
 [Terrain Microstructure](../shaders/lib/surface.glsl) works with **Procedural Terrain Relief**. Off keeps the block texels. Natural blends adjacent opaque texels on eligible 16-pixel faces and supplies the missing fine scale with material-specific normals and color. Fine adds a smaller grain when the camera is close enough. Larger tiles keep their existing sampling. The reconstruction checks the apparent sprite extent, so a cropped model face can fall outside the supported set. The original LabPBR material takes priority wherever the pack reports an authored surface.
 
@@ -13,6 +15,37 @@
 - **Grass and flowers** keep their biome tint. Short crossing strokes break up the ground. Near the camera, the terrain and shadow passes reconstruct the same 16-pixel cutout contour. This step fades out at 12 blocks, skips crops and seagrass and is disabled with LabPBR. A custom 16-pixel sprite on an eligible plant still goes through it. Flowers remain intersecting game meshes.
 - **Nether** channels break through darker crust and harden into stationary seams on magma. With Procedural Terrain Relief and Terrain Microstructure enabled, the lava pattern varies inside the block grid. The grid control still applies to water.
 - **End** light falls off toward the dark side of the giant. Compare the rings as they cross the disk, open sky and the shadow. The rounded cube remains the default. The spherical option uses the same illumination model.
+
+### Surface Depth
+
+The normal, parallax and displacement options share the [coarse height field](../shaders/lib/height.glsl). The [material shader](../shaders/lib/generated.glsl) derives a matching slope and cavity term. Finer detail comes from the selected Foundry path. Colored inclusions change roughness independently of the matrix. Exposed bark has deeper shaded fissures and larger slopes across the grain than stripped wood. Snow retains its separate optical treatment.
+
+| Mode | Geometry | What to look for |
+| --- | --- | --- |
+| Normals | Original faces | Grain responds to light without a view-dependent offset. |
+| Parallax Occlusion | Original faces | A seven-layer intersection with linear refinement moves procedural pigment and slopes together. LabPBR retains its own texture-height march. |
+| Mesh Displacement | Overworld solid faces | The nearby mesh uses up to eight edge divisions, four and then two with distance. The height tapers out between four and ten blocks. Flowers and grass keep the original cutout geometry. |
+
+Select **Procedural Terrain Relief** and **Terrain Microstructure** for native surfaces. A measured 16-pixel extent gates generated materials. A larger square authored normal atlas can supply mesh height from alpha. The shader pins the outside edges of the sprite and uses the original face for directional shadow lookup. Mesh displacement does not change collision, shadow caster geometry or distant terrain. A partial face with unusual UVs can be misclassified. On hardware without optional tessellation the solid pass uses the original geometry.
+
+The generated values feed the same shading inputs as the LabPBR decoder. These include dielectric reflectance, perceptual roughness, occlusion, porosity and scattering. They are estimates for material families. They do not write resource pack files. A resource pack with authored channels takes priority. Test a custom atlas with LabPBR turned on before comparing the two paths.
+
+### Natural Borders
+
+A 64 × 32 × 64 camera-relative volume stores nearby material tags and grass tints from the shadow pass. The allocation costs 512 KiB. Only level top faces blend into sand or neighboring stone. Two groups of leaning grass blades cast short approximate shadows over the stone. Their shadows use a fixed offset. These are shaded details on the surface.
+
+Upright unstripped trunks over dirt or turf flare at the bottom, up to 0.15 blocks per axis. The bottom sinks up to 0.034 blocks. An unmeshed support can qualify when a second log stands above and two neighboring soil blocks are visible. A player-built post in this arrangement can also qualify. The soil collar and branching roots are surface shading. Roots and flare switch off in LabPBR mode. Missing or culled surfaces can interrupt the transition. The effect fades before the edge of the material volume.
+
+## Specialist review
+
+Give each reviewer the same archive, scene pair and camera settings. Ask for one visible improvement, the remaining defect and a test that would expose a regression. Keep release routing, integration and the final archive with a single owner.
+
+| Specialty | Assignment | Evidence |
+| --- | --- | --- |
+| Botanical materials and alpha coverage | Trace the finest grass blade and flower stem through the sprite and its shadow. Restore the individual petal contour and pigment without widening the stem. Examine tall grass where the two halves meet. | Compare Wildflowers, Summer rain and Bark and roots. Run `botanical_checks.py` and `flora_checks.py`. |
+| Terrain geometry and materials | Compare stripped and natural timber on all three axes. Follow the grain across a join. Check the edge of a displaced face at a grazing angle and the fallback when authored maps are present. | Inspect Stacked bark and Across the ground. Check the meadow query and run `terrain_mesh_checks.py`, `surface_checks.py` and `generated_checks.py`. |
+| Shadow sampling and ground contact | Vary the blocker distance at a fixed sun size, then change the angular size alone. Check the ground around a trunk and grass crossing a stone border. Look for detached shadows, stair steps and repetition. | Compare At the sand line and Spruce and stone. Measure 10–90% edge width in `shadow_checks.py` and test the neighborhood in `ground_edges_checks.py`. |
+| Diffuse transport and local emitters | Hold exposure fixed. Replace a red donor with a black one, then block the path. Check that a warm light does not pass through the pillar and that torch removal clears the color. | Compare Torch by the pool with Torch removed. Check `transport_checks.py`, `lighting_checks.py` and `lamp_checks.py`. |
 
 ## Other scenes
 

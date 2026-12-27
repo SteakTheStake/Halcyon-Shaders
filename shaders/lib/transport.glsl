@@ -57,15 +57,16 @@ vec3 hnTransportRay(sampler2D opaque,vec3 start,vec3 direction,vec2 focal,ivec2 
         float thickness=0.08+0.004*abs(donor.z)+0.2*(hi-lo);
         if(along<max(0.16,lo-thickness) || along>hi+thickness || error>2.0*thickness) break;
         vec4 material=texelFetch(colortex5,hitPixel,0);
-        if(material.a>0.08) {
+        if(!hnDiffuseDonor(material)) break;
+        if(material.a>=0.08) {
             vec3 n=mat3(gbufferModelView)*hnBlockNormal(material.a);
             if(dot(n,-direction)<0.025) break;
         }
         float border=min(min(hitUV.x,hitUV.y),1.0-max(hitUV.x,hitUV.y));
         float trust=smoothstep(0.0,0.045,border)*(1.0-smoothstep(thickness,2.0*thickness,error));
         // Compress isolated bright donors and fade the finite trace radius.
-        vec3 incoming=max(texelFetch(opaque,hitPixel,0).rgb,vec3(0.0));
-        return incoming*(trust*(1.0-smoothstep(4.0,6.5,along))/(1.0+0.48*hnLuma(incoming)));
+        vec3 incoming=hnDiffuseFlux(texelFetch(opaque,hitPixel,0).rgb);
+        return incoming*(trust*(1.0-smoothstep(4.0,6.5,along)));
     }
     return vec3(0.0);
 }
@@ -98,5 +99,7 @@ vec3 hnTransport(sampler2D opaque,vec2 uv,float depth) {
         total+=hnTransportRay(opaque,origin+normal*0.055,ray,focal,size);
         around=turn*around;
     }
-    return total*(material.rgb*material.rgb)*(fade*0.36/float(rayCount));
+    // The sky and block-light terms already supply low-frequency fill.
+    // Trace the same fraction of the incident field as the multi-hit modes.
+    return total*min(material.rgb*material.rgb,vec3(0.94))*(fade*0.52/float(rayCount));
 }

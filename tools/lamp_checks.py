@@ -15,10 +15,23 @@ class LampChecks(unittest.TestCase):
         self.addCleanup(ctx.release)
         source = """#version 330 core
 uniform vec3 cameraPosition;
+uniform bool edgeProbe;
 #define HN_SHADOW_SAMPLES 9
 out vec4 color;
 """ + expand(ROOT / 'shaders/lib/local_light.glsl') + """
 void main() {
+    if (edgeProbe) {
+        // The shadow boundary of x=1 at z=3 projects to x=1.5 at
+        // z=5.5 and x=1.1 at z=3.5. Keep the blocker fixed in space.
+        float dx=(gl_FragCoord.y-8.0)*0.03;
+        vec3 farSide=vec3(1.5+dx,0.5,5.5);
+        vec3 nearSide=vec3(1.1+dx,0.5,3.5);
+        color=vec4(hnLampVisibility(farSide,vec3(0.5),0.26),
+                   hnLampVisibility(farSide,vec3(0.5),0.072),
+                   hnLampVisibility(nearSide,vec3(0.5),0.26),
+                   hnLampVisibility(farSide,vec3(0.5)));
+        return;
+    }
     int side = int(gl_FragCoord.x);
     vec3 axis = vec3(0.0);
     axis[side / 2] = side % 2 == 0 ? -1.0 : 1.0;
@@ -71,6 +84,19 @@ void main() {
             np.testing.assert_allclose(opened[:, index], open_air[:, index])
             np.testing.assert_array_equal(np.delete(opened, index, axis=1), 0)
             self.occupancy[tuple(at)] = 3
+
+    def test_penumbra_follows_emitter_and_separation(self):
+        self.occupancy[34, 16, 33:] = 3
+        self.pg["edgeProbe"].value = True
+        edge = self.draw()[:, 0]
+        np.testing.assert_allclose(edge[:, 0], edge[:, 3])
+        self.assertTrue(np.all(np.diff(edge, axis=0) <= 0))
+        np.testing.assert_array_equal(edge[0], 1)
+        np.testing.assert_array_equal(edge[-1], 0)
+        width = ((edge > 0) & (edge < 1)).sum(axis=0)
+        self.assertGreater(width[0], width[1])
+        self.assertGreater(width[0], width[2])
+        self.assertGreater(width[1], 0)
 
     def test_packed_color_and_stale_bin(self):
         self.pg['cameraPosition'].value = (-1.75, 0.70, -4.25)

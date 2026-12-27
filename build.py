@@ -28,6 +28,12 @@ def programs():
                       composite2=('screen','temporal','TEMPORAL'),
                       final=('screen','display','DISPLAY'))
         if dimension=='OVERWORLD':
+            # The shader loader reads optional feature flags from the raw
+            # properties. Gate the sibling program instead of the flag.
+            passes['gbuffers_terrain_solid']=passes['gbuffers_terrain']
+            for suffix,stage in (('tcs','tesc'),('tes','tese')):
+                shader=f'#version 430 compatibility\n#define HN_OVERWORLD 1\n#define HN_TERRAIN 1\n#include "/program/terrain.{stage}.glsl"\n'
+                yield f'shaders/{directory}/gbuffers_terrain_solid.{suffix}',shader.encode()
             passes['dh_terrain']=('horizon','horizon','FAR_TERRAIN')
             passes['dh_water']=('horizon','horizon','FAR_WATER')
             passes['deferred6']=passes['deferred']

@@ -143,13 +143,41 @@ void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,flo
                 float width=1.0-smoothstep(0.31,0.5,abs(u));
                 float fold=clamp(5.0*u,-1.0,1.0)*width;
                 rib=(1.0-smoothstep(0.025,0.18,abs(u)))*fine;
-                // Hairline striations also give pale petals a fine texture
-                // without shifting their hue toward the color of the stem.
+                // Break up each grass blade into a central keel and two
+                // finer longitudinal ridges. The high frequencies disappear
+                // first. A flower's non-green tissue keeps its own markings
+                // and a shallow cup, independent of the stem's parallel ribs.
                 float fiber=sin(19.0*u+blade*6.28+h*3.1)*fine*width;
-                float tissue=mix(0.47,1.0,green);
-                base*=1.0+tissue*(detail*width*(0.22*(blade-0.5)-0.078*fold)
-                               +0.094*rib+0.043*fiber);
-                n=normalize(n+tangent*(detail*tissue*(0.19*fold+0.046*fiber)));
+                float tissue=(kind==120 || tall) ? green : 1.0;
+                float groove=smoothstep(0.34,0.5,abs(u))*detail;
+                float filament=sin(35.0*u+1.2*fiber+7.8*blade);
+                float silk=smoothstep(0.58,1.0,filament)*fine*width;
+                float glint=0.22*rib+0.103*fiber+0.13*silk;
+                base*=1.0+tissue*(detail*width*(0.27*(blade-0.5)-0.095*fold)
+                               +glint-0.15*groove);
+                float pleat=detail*(0.29*fold+0.085*fiber+0.057*silk);
+                float cup=detail*tip*clamp(1.2*x,-0.32,0.32);
+                float lift=0.0;
+                if(tissue<1.0) {
+                    // Open the folds like a fan. Their lean and spacing
+                    // change with the plant, and their veins fork gently
+                    // as they travel outward. Preserve the pigment ratios.
+                    float reach=h-(tall ? 0.63 : 0.47);
+                    float side=x+(seed-0.5)*0.052;
+                    float spread=1.0/(0.22+abs(reach));
+                    float fan=side*spread+0.14*reach*sin(14.0*side+seed*6.28);
+                    float phase=fan*(23.0+seed*8.0)+0.74*sin(9.0*fan+3.4*seed);
+                    float ridge=sin(phase);
+                    float fork=sin(phase*2.63+0.92*ridge+13.0*reach);
+                    float vein=smoothstep(0.26,1.0,fork)*fine;
+                    float hollow=smoothstep(0.55,1.0,ridge);
+                    float gain=1.0-tissue;
+                    base*=1.0+gain*(detail*(0.11*cos(phase)-0.18*hollow)+0.12*vein);
+                    cup+=detail*(0.17*ridge+0.057*fork*fine);
+                    lift=gain*detail*(0.084*cos(phase)-0.14*side*ridge*spread);
+                    transmission+=gain*(0.042*vein-0.034*hollow*detail);
+                }
+                n=normalize(n+tangent*mix(cup,pleat,tissue)+vec3(0.0,lift,0.0));
                 dry=smoothstep(0.64,0.96,blade)*width*detail*(0.24+0.76*h*h);
             }
             ao*=mix(0.79,1.0,smoothstep(0.0,0.64,h));

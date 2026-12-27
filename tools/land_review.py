@@ -10,12 +10,16 @@ from review import capture, load_run, preview_name, study_options
 
 
 SCENES = {
+    "samples": ("Material study", "Look across each row for the change from polished stone to ore, ribbed bark to wool, and gravel to concrete."),
     "quarry": ("Spruce and stone", "Trace the bark on the posts and the end grain of the fallen log. Compare sand in sun and shade."),
     "ledge": ("Snow shelf", "Look for the edge of each snow layer against the rock. Check the grain on the vertical and horizontal faces."),
     "wildflowers": ("Wildflowers", "Compare the color of the petals, the grass between them and the light on the far trunks."),
     "woodland": ("Under the trees", "Look through the gap between the crowns. Check the edges of the ferns and the light reaching the moss."),
     "glade": ("Last light", "The camera stays beneath the same trees at dusk. Look for points of light near the low vegetation and detail in the shaded trunks."),
     "shower": ("Summer rain", "Return to the meadow in rain. Compare the nearest leaves with the more distant canopy and the sky behind it."),
+    "verge": ("At the sand line", "Compare the border where the sand meets turf on the left and the grass overlaps stone on the right."),
+    "roots": ("Bark and roots", "The left trunk has bark. The right one is stripped. Follow each base down to the soil and check the flowers in front."),
+    "raking": ("Across the ground", "Inspect the surface from a shallow angle. Look for pinholes, stretched edges and broken silhouettes."),
     "glasshouse": ("West windows", "Follow the light from three stained windows onto white quartz. Check the shadows between the windows."),
     "sunpatch": ("Across the floor", "The panes run from light blue through yellow to red, left to right. Compare each patch on the floor with the shade beside it."),
     "vault": ("Torch by the pool", "Trace the torchlight over the water to the sculk and amethyst. Check that the far ledges remain visible."),
@@ -29,6 +33,12 @@ SCENES = {
 
 # Centers are in original capture pixels, followed by the shared magnification.
 DETAILS = {
+    "roots": [("Base", 550, 627, 2), ("Stacked bark", 553, 405, 3),
+              ("Upper join", 553, 136, 3.5), ("Stripped", 1300, 479, 2.5)],
+    "sunpatch": [("Pillar foot", 1028, 417, 3), ("Red window", 1350, 536, 3),
+                 ("Shaded corner", 614, 273, 3)],
+    "verge": [("Sand", 367, 424, 3), ("Grass fringe", 1108, 593, 3), ("Poppy", 924, 276, 3)],
+    "samples": [("Inclusions", 623, 195, 2.6), ("Cloth", 977, 441, 2.6)],
     "quarry": [("Bark", 347, 197, 2.4), ("End grain", 410, 575, 2.8),
                ("Stone", 1320, 379, 2.6), ("Sand", 872, 748, 3)],
     "wildflowers": [("Shaded turf", 691, 762, 3), ("Sunlit turf", 1252, 756, 3),
@@ -67,8 +77,10 @@ def event_page(number):
 
 
 def inspect(number):
-    root, report, times = load_run(number, True, [(key,) for key in LAND_FRAMES])
-    if (not report.get("land_study") or tuple(report["poses"]) != LAND_FRAMES
+    original = tuple(k for k in LAND_FRAMES if k not in ("verge", "roots", "raking", "samples"))
+    root, report, times = load_run(number, True, [(key,) for key in original])
+    if (not report.get("land_study") or tuple(report["poses"]) not in (original, LAND_FRAMES)
+            or not set(report["poses"]).issubset(report["frames"])
             or tuple(times) != LAND_TIMINGS or any(n != report["chunks"] for n, _ in times.values())):
         raise ValueError(f"Missing land study poses or timings in {root}")
     label = preview_name(root, report)
@@ -104,6 +116,12 @@ def compare(before, current, name, scenes, control=False, linked=False):
         if not changed or left["land_detail"] or not right["land_detail"]:
             raise ValueError("Use the standard run first, then a control with different settings")
         base, label = "Standard", "Control"
+        if changed == ["HN_DEPTH_MODE"] and y["HN_DEPTH_MODE"] == "2":
+            if right.get("tess_evaluations") == 0 or left.get("tess_evaluations",0) != 0:
+                raise ValueError("The measured tessellation stages disagree with the requested modes")
+            base, label = ("Parallax" if x["HN_DEPTH_MODE"] == "1" else "Normals"), "Mesh"
+        if changed == ["HN_INDIRECT_SAMPLES"] and y["HN_INDIRECT_SAMPLES"] == "0":
+            base, label = "Local bounce and occlusion", "Both off"
         description = "Changed controls · " + " · ".join(
             f"{escape(k)} {escape(x[k])} → {escape(y[k])}" for k in changed)
         name = name or "LandDetail"
@@ -117,7 +135,10 @@ def compare(before, current, name, scenes, control=False, linked=False):
         description = "Shared settings match. Each build uses its own defaults for newly introduced options."
         name = name or "Land"
     pairs = []
-    for key in scenes or LAND_FRAMES:
+    if not scenes and "roots" in left["poses"]:
+        first = ("roots", "verge", "wildflowers", "quarry", "raking", "samples")
+        scenes = first + tuple(k for k in left["poses"] if k not in first)
+    for key in scenes or left["poses"]:
         title, note = SCENES[key]
         pair = dict(name=title, note=note, off=frame(a, key), on=frame(b, key))
         if key in DETAILS:

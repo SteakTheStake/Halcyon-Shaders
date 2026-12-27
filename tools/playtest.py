@@ -15,7 +15,7 @@ PRISM = Path(os.environ['APPDATA'])/'PrismLauncher'
 LAB = PRISM/'instances/MintRay-Lab/minecraft'
 JAVA = PRISM/'java/eclipse_temurin_jre21.0.10+7/bin/java.exe'
 
-LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','glasshouse','sunpatch',
+LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','glasshouse','sunpatch',
              'vault','embers','caldera','crust','archipelago','eclipse')
 LAND_TIMINGS=('wildflowers','vault','caldera')
 LAND_EVENTS=('sunlit','ingress','totality','egress','dunes','dawnFrost','emptyHand','firelight','soulLight','bothHands')
@@ -381,6 +381,10 @@ if __name__=='__main__':
     sha=hashlib.sha256((work/'shaderpacks/Halcyon-Native.zip').read_bytes()).hexdigest()
     driver=hashlib.sha256((ROOT/'tools/NativeScene.java').read_bytes()).hexdigest()
     summary={'pack_sha256':sha,'driver_sha256':driver,'shaders':not args.vanilla,'frames':sorted(frames),'timings':times}
+    evaluations=re.search(r'NATIVE_TESS_EVALUATIONS (\d+)',output)
+    if evaluations:
+        summary['tess_evaluations']=int(evaluations[1])
+        print('Tessellation evaluations in the meadow probe:',evaluations[1])
     if options: summary['overrides']=options
     if args.dh: summary['dh']=dh
     if args.lamplight is not None: summary['lamplight_override']=args.lamplight

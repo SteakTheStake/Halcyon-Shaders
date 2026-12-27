@@ -31,18 +31,22 @@ bool hnLampRay(vec3 origin, vec3 target) {
 
 // Samples are tied to the emitter block. No view-dependent basis switch
 // can turn a shadow edge by ninety degrees as the receiver moves.
-float hnLampVisibility(vec3 start,vec3 center) {
-    const vec3 a = vec3(0.135,0.135,0.135);
-    const vec3 b = vec3(-0.135,-0.135,0.135);
-    const vec3 c = vec3(-0.135,0.135,-0.135);
-    const vec3 d = vec3(0.135,-0.135,-0.135);
+float hnLampVisibility(vec3 start,vec3 center,float radius) {
+    // Vary the source footprint with the same radius as the specular lobe.
+    // Rays converge at the receiver. A blocker resting on it has almost
+    // no penumbra, while a separated one covers a fraction of the source.
+    float width=radius*mix(0.48,1.0,smoothstep(1.0,6.0,length(center-start)));
+    vec3 a=width*vec3( 0.68, 0.51, 0.49);
+    vec3 b=width*vec3(-0.49,-0.68, 0.51);
+    vec3 c=width*vec3(-0.68, 0.68,-0.49);
+    vec3 d=width*vec3( 0.49,-0.51,-0.51);
     float hits = float(hnLampRay(start,center+a))+float(hnLampRay(start,center+b))
                + float(hnLampRay(start,center+c))+float(hnLampRay(start,center+d));
     #if HN_SHADOW_SAMPLES >= 9
         // Resolve partially covered emitters with the opposite tetrahedron.
         // The oblique offsets give intermediate levels even on axial walls.
         if (hits>0.0 && hits<4.0) {
-            const vec3 narrow = vec3(0.080,0.080,0.080);
+            vec3 narrow=width*vec3(0.31,0.22,0.36);
             hits += float(hnLampRay(start,center-narrow))
                   + float(hnLampRay(start,center+narrow*vec3(1,1,-1)))
                   + float(hnLampRay(start,center+narrow*vec3(1,-1,1)))
@@ -51,6 +55,10 @@ float hnLampVisibility(vec3 start,vec3 center) {
         }
     #endif
     return hits*0.25;
+}
+
+float hnLampVisibility(vec3 start,vec3 center) {
+    return hnLampVisibility(start,center,0.26);
 }
 
 // Convolve the microfacet slope width with the angular size of a lamp.
@@ -110,13 +118,12 @@ vec3 hnLocalBlockLight(vec3 relative, vec3 normal, float level, vec3 fallback,
         float cosine = max(0.0,dot(normal,direction));
         if (cosine <= 0.001) continue;
         vec3 start = receiver+normal*0.006;
-        float visibility = hnLampVisibility(start,center);
+        float radius=typeCode==2u ? 0.072 : (typeCode==3u ? 0.14 : 0.26);
+        float visibility = hnLampVisibility(start,center,radius);
         if(visibility<=0.0) continue;
         vec3 emission=typeCode==1u ? vec3(0.21,1.22,1.64) : vec3(2.28,1.07,0.405);
-        float radius=0.26;
         if(typeCode>=2u) {
             bool candle=typeCode==2u;
-            radius=candle ? 0.072 : 0.14;
             emission*=hnFlamePulse(floor(cameraPosition)+center,seconds,candle);
             if(candle) emission*=vec3(0.39,0.31,0.21);
         }

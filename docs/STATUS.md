@@ -1,3 +1,42 @@
+# Halcyon Native Preview 25
+
+[Compare 18 scenes](../out/Grounded.html) · [Compare parallax and mesh](../out/GroundedDetail.html) · [Controls and limits](LAND.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Tested ZIP](../out/previous/preview25c.zip)
+
+The 232-file, 4,077,211-byte native archive has SHA-256 `14ae57566143c0077f6815c838388da712e1ac2bd6b65229a540f02844da5a30`. Evidence under `out/` is local. High retains the 16 × 16 water grid, rounded cube sky, baked Foundry fields and Natural microstructure. Surface Depth starts on Parallax Occlusion. Select Mesh Displacement for geometric relief on nearby solid Overworld terrain.
+
+## Reading the captures
+
+The isolated Minecraft 1.21.11 client ran Iris 1.10.6-vibris.3 and Sodium on the RTX 3070. [Preview 24](../out/play-131/results.json), [Preview 25 parallax](../out/play-136/results.json) and [Preview 25 mesh](../out/play-135/results.json) used the same driver, poses, eight chunks, fixed exposure and Daylight film. Weather commands match, animation phases can differ. All three local viewers passed a scripted check of scene selection, original image paths, zoom controls and split states.
+
+- [Bark and roots](../out/play-136/frames/roots.png) shows a darker ridged oak widening at its foot. The stripped post stays straight. Compare the two horizontal joins on the [old oak](../out/play-131/frames/roots.png). The strongest mean absolute row differences dropped from 5.16 and 7.74 to 1.52 and 2.19 on a scale of 0–255. Nearby median differences stayed close at 1.22 and 1.56 before, 1.29 and 1.63 after. This checks those two seams only. To repeat, take display RGB luma with weights (0.2126, 0.7152, 0.0722), x = 450 through 649 and rows within 12 pixels of y = 136 − round(0.018 × (x − 450)) and 410 + round(0.015 × (x − 450)). Average each absolute adjacent-row difference over x.
+- [Wildflowers](../out/play-136/frames/wildflowers.png) shows sharper tips, intact stems and separated poppy edges. Some daisies have conspicuously square centers. Close flowers still reveal their crossed cards. Both terrain and shadow draws use the sprite contour.
+- [At the sand line](../out/play-136/frames/verge.png) shows grass breaking across stone and sand mixing into turf. The 512 KiB material volume needs nearby surfaces in the shadow pass. Some straight edges still show regular tufts. Roots and edge blades are surface shading. The trunk flare changes vertices and can also affect a constructed post on soil. LabPBR disables the flare and root traces.
+- [Material study](../out/play-136/frames/samples.png) includes mineral inclusions, textiles and natural ground. The new families estimate surface parameters. Coverage is incomplete and custom sprite layouts can defeat the defaults.
+- In the first mesh trial the program compiled but the client reported zero evaluations. A dedicated Overworld solid pass fixed routing. [An intermediate build](../out/play-134/frames/quarry.png) showed diagonal shadow bands. Recovering the original plane for shadow lookup removed them in the [final mesh run](../out/play-135/frames/quarry.png). The meadow probe counted 280,353 tessellation evaluations in mesh mode and zero in parallax. The geometry keeps shared tile edges fixed. Shadow casters and collision still use the game surface.
+
+## Light and validation
+
+Directional filtering uses blocker separation and apparent source size to soften edges. Near contact keeps a narrow antialiasing filter. Ambient fill follows surface orientation. Diffuse transport limits bright samples, accounts for the reflecting surfaces and checks for occlusion. Mapped local lights and held lights retain approximate visibility. Offscreen tests exercise a colored donor, a dark surface and an intervening wall. Small lamps have a separate emission marker from lava. The old lamp fixture expected zero in all four channels and was corrected to check zero RGB and the new tag.
+
+The pack passed 11 archive checks. The Iris parser and NVIDIA driver linked 2,884 program instances across 56 cases, with 1,045 unique programs across all five quality tiers, three dimensions and branch extremes. Both mesh cases linked all four terrain stages. A separate default Distant Horizons configuration linked 51 programs. These link tests do not cover in-game behavior of every configuration. The [driver logs](../out/matrix28.log) and [Distant Horizons log](../out/matrix28-basic.log) are local.
+
+All [208 regression tests](../out/full28.log) passed, including the original open-water mesh checks and a separate four-test [terrain mesh suite](../out/terrain_mesh28.log). The [High shadow probe](../out/shadow28.log) measured a transition from 10% to 90% in 1.25, 2.44 and 2.88 shadow texels at blocker gaps of 0.25, 3 and 7.5 blocks. The [offscreen studies](../out/study28.log), [cascade sweep](../out/cascade28.log) and [atmosphere benchmark](../out/bench28.log) completed. The isolated sky and terrain samples reported zero optical depth differences for sea, pine and alpine air.
+
+The [lighting control](../out/GroundedLight.html) changes only the local indirect sample count from 14 to zero in the [same build](../out/play-137/results.json). This switches off both local bounce and its contact occlusion. In Across the floor, the 28 × 10 area at (1018, 418) beside the pillar averaged RGB (64.38, 77.53, 94.15) with the pass and (67.86, 81.71, 99.27) without it. A patch of the same size on open floor at (1018, 580) changed by at most 0.06 of 255 in any mean channel. This demonstrates local darkening in the capture. The isolated transport test checks the color return separately.
+
+## Stationary cost on the RTX 3070
+
+GPU milliseconds for the median / 95th percentile over 96 stationary 2,560 × 1,440 draws after 24 warm-ups. These are individual sessions. The 1,600 × 900 stills are a separate capture.
+
+| Scene | Preview 24 | Preview 25 parallax | Preview 25 mesh |
+| --- | ---: | ---: | ---: |
+| Wildflowers | 7.135 / 9.517 | 8.702 / 11.238 | 9.734 / 12.282 |
+| Vault | 5.922 / 7.879 | 7.288 / 9.440 | 7.856 / 10.431 |
+| Caldera | 5.021 / 7.849 | 6.032 / 8.048 | 6.184 / 8.010 |
+
+With local indirect samples at zero, medians were 8.355, 7.266 and 6.197 ms respectively. The differences change sign across runs, so these figures cannot establish the pass cost on their own. The default has a measurable cost over Preview 24 in all three scenes. Repeat in reverse order, then isolate shadow filtering and the material volume before increasing sample counts. Still open are a mixed-resolution authored LabPBR walk and a long moving grazing-angle test. The stationary scenes cannot establish temporal stability.
+
+---
 # Halcyon Native Preview 24
 
 [Compare 14 scenes](../out/Foundry.html) · [Foundry source and controls](FOUNDRY.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Native ZIP](../out/previous/preview24final.zip)

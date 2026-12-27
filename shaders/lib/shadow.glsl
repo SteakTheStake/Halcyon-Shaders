@@ -57,9 +57,20 @@ vec2 hnShadowPlane(vec3 normal) {
     return clamp(-n.xy*(shadowProjection[2][2]/zoom)/divisor,vec2(-3.0),vec2(3.0));
 }
 
+// Convert the receiver/blocker separation from orthographic depth to
+// world units, then project the apparent light radius into shadow texels.
+// Keep the contact reconstruction width independent of source size.
 float hnPenumbra(float separation, float worldTexel, float depthScale) {
-    float height=2.0*separation/max(depthScale,1e-6);
-    return clamp(0.88 + 0.024*height/max(worldTexel,1e-5),0.88,5.5);
+    float gap=2.0*max(separation,0.0)/max(depthScale,1e-6);
+    float angularRadius=0.043;
+    #ifdef HN_SKY_GLSL
+        if(hnSunWorld().y<0.0) angularRadius=0.040;
+    #endif
+    #ifdef HN_ORB_SIZE
+        angularRadius*=HN_ORB_SIZE;
+    #endif
+    float spread=gap*angularRadius/max(worldTexel,1e-5);
+    return 0.88+spread*inversesqrt(1.0+spread*spread/(4.62*4.62));
 }
 
 vec3 hnVisibilityRGB(vec3 pos,vec3 normal,vec3 lightDir) {
@@ -69,92 +80,99 @@ vec3 hnVisibilityRGB(vec3 pos,vec3 normal,vec3 lightDir) {
     float nl=dot(normal,lightDir);
     vec3 forward=nl<0.0 ? -normal : normal;
     float worldTexel=2.0*texel/abs(shadowProjection[0][0]);
-    vec3 s=hnShadowCoords(pos+forward*worldTexel*(0.24+0.44*(1.0-abs(nl)))+lightDir*0.012);
+    #if HN_SHADOW_SAMPLES >= 5
+        // Receiver-plane correction below already protects sloping faces.
+        // Keep the remaining bias in world texels so a thin contact does
+        // not float when the depth range changes.
+        float lift=0.09+0.56*(1.0-clamp(abs(nl),0.0,1.0));
+        vec3 s=hnShadowCoords(pos+worldTexel*(forward*lift+lightDir*0.10));
+    #else
+        vec3 s=hnShadowCoords(pos+forward*worldTexel*(0.24+0.44*(1.0-abs(nl)))+lightDir*0.012);
+        s.z-=0.32*texel;
+    #endif
     float edge=max(max(abs(s.x-0.5),abs(s.y-0.5)),abs(s.z-0.5));
     if (edge>=0.495) return vec3(1.0);
-    s.z-=0.32*texel;
     vec2 plane=hnShadowPlane(normal);
     float fade=max(smoothstep(0.82,1.0,reach),smoothstep(0.465,0.495,edge));
-    const mat2 turn=mat2(-0.73737,0.67549,-0.67549,-0.73737);
-    float width=1.42;
-    #if defined IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS && HN_SHADOW_SAMPLES >= 9
-        // Tiny separations appear as a sample crosses a blocker edge.
-        // Give them continuous weight so they cannot abruptly dilute the
-        // height estimate and step the penumbra across a flat receiver.
-        float blockerSum=0.0;
-        float blockers=0.0;
-        vec2 searchDirection=vec2(0.93,0.36756);
-        for (int i=0;i<8;++i) {
-            vec2 offset=texel*searchDirection*(0.62+0.92*sqrt(float(i)));
-            float depth=textureLod(shadowtex0,s.xy+offset,0.0).r;
-            float separation=s.z+dot(plane,offset)-depth;
-            float blocker=clamp(separation/texel,0.0,32.0);
-            blocker*=blocker;
-            blockerSum+=blocker*max(separation,0.0);
-            blockers+=blocker;
-            searchDirection=turn*searchDirection;
-        }
-        width=hnPenumbra(blockerSum/max(0.5,blockers),worldTexel,abs(shadowProjection[2][2]));
-    #endif
-    #if HN_SHADOW_SAMPLES >= 9
-        // Pair adjacent shadow texels analytically. A bilinear hardware
-        // comparison integrates each 2x2 group in one lookup. Both the value
-        // and slope of the weight reach zero where a texel leaves the kernel.
+    #if HN_SHADOW_SAMPLES >= 5
         #if HN_SHADOW_SAMPLES >= 16
             const int pairs=4;
-        #else
+        #elif HN_SHADOW_SAMPLES >= 9
             const int pairs=3;
+        #else
+            const int pairs=2;
         #endif
-        float spread=width-0.88;
-        #ifdef HN_ORB_SIZE
-            spread*=HN_ORB_SIZE;
+        float spread=1.0;
+        #ifdef IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS
+            // Opposite tap pairs avoid pulling the penumbra to one side.
+            // Stagger all nine projections along both axes so a thin post
+            // doesn't fall between rows. Weight weak edge hits continuously.
+            float blockerSum=0.0;
+            float blockers=0.0;
+            for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+                #if HN_SHADOW_SAMPLES < 9
+                    if(i!=0 && j!=0) continue;
+                #endif
+                vec2 offset=texel*(mat2(2.25,0.76,-0.76,2.25)*vec2(i,j));
+                float depth=textureLod(shadowtex0,s.xy+offset,0.0).r;
+                float separation=max(0.0,s.z+dot(plane,offset)-depth);
+                float blocker=min(separation/texel,32.0);
+                blocker*=blocker;
+                blockerSum+=blocker*separation;
+                blockers+=blocker;
+            }
+            spread=hnPenumbra(blockerSum/max(0.5,blockers),worldTexel,abs(shadowProjection[2][2]))-0.88;
         #endif
-        float radius=min(float(pairs),1.46+0.84*spread);
+        #if defined HN_SKY_SHAPE && HN_SKY_SHAPE == 0
+            // Equal-area separable approximation of a circular aperture.
+            spread*=0.886227;
+        #endif
         #if HN_ECLIPSE > 0 && defined HN_SKY_GLSL
             float eclipse=hnSunWorld().y>0.0 ? hnSolarCoverage() : 0.0;
         #endif
-        // A hardware lookup shares one reference depth across four texels.
-        // Cap it at the nearest receiver depth in that pair. Very thin
-        // occluders at slopes above 5:1 can still fall inside that interval.
+        // Compress very wide projections into the available footprint
+        // without a sharp width cutoff. Reserve one texel on each side
+        // for the antialiasing filter. A point light has a half-pixel core.
+        const float capacity=float((pairs-1)*(pairs-1))-0.25;
+        float radius=sqrt(0.25+capacity*spread*spread/(capacity+spread*spread));
+
+        // Limit the shared comparison depth to the nearest point on the
+        // receiver plane in each pair. This avoids acne on sloping faces.
         vec3 raw=hnShadowCoords(pos);
         float closest=raw.z+dot(plane,s.xy-raw.xy)-texel*0.01;
         vec2 sub=fract(s.xy*float(shadowMapResolution)-0.5);
         vec2 offsets[pairs], weights[pairs];
-        float total=0.0;
         for (int i=0;i<pairs;++i) {
             vec2 a=vec2(float(2*i+1-pairs))-sub;
-            vec4 d=vec4(a,a+1.0)/radius;
-            vec4 weight=max(vec4(0.0),1.0-d*d);
-            weight*=weight;
+            vec4 d=vec4(a,a+1.0);
+            // Integrate a parabolic footprint over each source interval.
+            // Value and first derivative go to zero at both support edges.
+            vec4 weight=smoothstep(-1.0,1.0,d+radius)-smoothstep(-1.0,1.0,d-radius);
+            #if HN_ECLIPSE > 0 && defined HN_SKY_GLSL
+                // Weight each texel before pairing, so a partially occluded
+                // aperture stays continuous as adjacent texels change pairs.
+                vec2 lunar=d.xz/(radius+0.38)-hnSolarOffset();
+                vec2 covered=1.0-smoothstep(0.44,1.22,lunar*lunar);
+                weight.xz*=1.0-0.98*covered*smoothstep(0.0,0.28,eclipse)*smoothstep(0.0,1.2,spread);
+            #endif
             weights[i]=weight.xy+weight.zw;
             offsets[i]=texel*(a+weight.zw/max(weights[i],vec2(1e-6)));
         }
         vec3 value=vec3(0.0);
+        float total=0.0;
         for (int j=0;j<pairs;++j) for (int i=0;i<pairs;++i) {
             vec2 uv=vec2(offsets[i].x,offsets[j].y);
             vec2 lower=(vec2(2*i+1-pairs,2*j+1-pairs)-sub+step(plane,vec2(0.0)))*texel;
             float limit=closest+dot(plane,lower);
             float reference=clamp(s.z+dot(plane,uv),limit-0.40*texel,limit);
             float weight=weights[i].x*weights[j].y;
-            #if HN_SKY_SHAPE == 0 || HN_ECLIPSE > 0
-                // The gap between actual cutout texels acts as a pinhole.
-                // Integrate over the source in the shadow camera, reducing
-                // the far corners of the separable filter for round suns.
-                vec2 disk=uv/(texel*radius);
-                #if defined HN_SKY_SHAPE && HN_SKY_SHAPE == 0
-                    weight*=1.0-smoothstep(0.54,1.16,dot(disk,disk));
-                #endif
-                #if HN_ECLIPSE > 0 && defined HN_SKY_GLSL
-                    vec2 lunar=disk-vec2(hnSolarOffset(),0.0);
-                    float covered=1.0-smoothstep(0.44,1.22,dot(lunar,lunar));
-                    weight*=1.0-0.98*covered*smoothstep(0.0,0.28,eclipse)*smoothstep(0.0,1.2,spread);
-                #endif
-            #endif
             total+=weight;
             value+=weight*hnShadowSample(vec3(s.xy+uv,reference));
         }
         return mix(clamp(value/max(total,1e-6),0.0,1.0),vec3(1.0),fade);
     #else
+    const mat2 turn=mat2(-0.73737,0.67549,-0.67549,-0.73737);
+    const float width=1.42;
     vec3 value=hnShadowSample(s);
     vec2 direction=vec2(0.92,0.39192);
     // Receiver-plane correction keeps the outer taps on a sloping surface.

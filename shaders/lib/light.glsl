@@ -88,9 +88,12 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_FLOOD_GI == 1
         vec3 propagated=hnVoxelAmbient(p,n);
         #if HN_LAMPLIGHT == 1
-            lamp+=propagated*0.27;
+            // The voxel field contains the emitting cell itself. Suppress
+            // duplicate energy in the direct beam but retain indirect fill
+            // where direct visibility ends around a corner.
+            lamp+=propagated*(0.23/(1.0+2.0*hnLuma(lamp)));
         #else
-            lamp=mix(lamp,propagated+lamp*0.26,smoothstep(0.025,0.32,hnLuma(propagated)));
+            lamp=mix(lamp,propagated,0.78*smoothstep(0.025,0.32,hnLuma(propagated)));
         #endif
     #endif
     vec3 fill=vec3(0.014,0.017,0.024)/HN_LIGHT_CONTRAST+
@@ -105,7 +108,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         vec3 key=hnDirectLight(sun,rainStrength);
         // Separate the downward sky hemisphere from broad ground return.
         // The latter cools at night and reddens together with the incident light.
-        vec3 ground=vec3(0.215,0.188,0.142)*(skyLight+key*abs(sun.y)*0.43);
+        vec3 ground=vec3(0.196,0.166,0.129)*(skyLight+key*abs(sun.y)*0.43);
         vec3 keyExposure=visibility*smoothstep(0.43,0.93,light.y);
         // When the key changes from moon to sun, its directional contribution
         // fades in with irradiance. Keep the ambient term continuous at dusk.
@@ -116,17 +119,18 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         float horizon=4.0*up*(1.0-up);
         float towards=clamp(0.5+0.5*dot(n.xz,l.xz),0.0,1.0);
         float clear=keyWeight*(1.0-rainStrength);
-        float shadeFill=mix(1.0,pow(HN_LIGHT_CONTRAST,-1.75),keyWeight);
-        vec3 skyReturn=mix(ground,skyLight,up);
-        skyReturn+=skyLight*clear*horizon*(0.36*towards*towards-0.097);
-        // Indirect illumination under a canopy loses more sky at low
-        // angles. Leave block light intact so lanterns still read in shade.
-        skyReturn*=1.0-clear*(1.0-sky)*0.18;
-        // A small, warm diffuse return reaches the underside of foliage and
-        // shaded trunks. It vanishes underground as the sky channel closes.
-        skyReturn+=ground*(0.42+1.32*(1.0-sky))*(1.0-up*up)*keyWeight;
-        vec3 skyAmbient=sky*skyReturn*shadeFill;
-        skyAmbient+=ground*(0.24*light.y*(1.0-sky)*keyWeight);
+        float shadeFill=mix(1.0,pow(HN_LIGHT_CONTRAST,-1.48),keyWeight);
+        // Project upper and lower hemispheres onto the receiver. The
+        // directional sky lobe redistributes the same energy around the
+        // horizon. Its signed azimuthal mean is zero, even at the zenith.
+        float skyView=up*(1.0-0.19*clear*(1.0-up));
+        float lobe=1.0+0.78*clear*horizon*(towards-0.5);
+        vec3 skyReturn=mix(ground,skyLight*lobe,skyView);
+        // Beneath leaves, near-vertical sky is more visible than low sky.
+        // The lower hemisphere already contains ground bounce, so account
+        // for it once. Zero sky access leaves only artificial illumination.
+        float canopy=1.0-clear*(1.0-sky)*(0.23-0.14*up);
+        vec3 skyAmbient=skyReturn*(sky*shadeFill*canopy);
         fill+=skyAmbient;
         vec3 beam=key*(mix(1.0,HN_LIGHT_CONTRAST,keyWeight)*keyExposure*(1.0+0.16*clear));
         #ifdef HN_TERRAIN
@@ -152,7 +156,10 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         if(leaves) spec*=0.34;
         // Compress only very hot subpixel highlights from the ideal point sun.
         spec=spec/(1.0+spec*0.09);
-        direct=beam*(diffuse*max(nl,0.0)+spec);
+        // Remove the light reflected at the incident interface before
+        // adding the specular lobe. Normal incidence was handled with f0.
+        float entry=1.0-pow(1.0-clamp(nl,0.0,1.0),5.0)*(1.0-rough);
+        direct=beam*(diffuse*(max(nl,0.0)*entry)+spec);
         if(leaves) {
             float forward=pow(max(0.0,dot(-v,l)),4.0);
             vec3 leaf=sqrt(max(base,vec3(0.0)));
@@ -166,8 +173,11 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         if (surfaceMaterial.z > 0.0) {
             direct+=beam*sqrt(base)*max(0.0,-nl)*surfaceMaterial.z*0.33;
         }
-        keyOnly=direct*mix(0.70,1.0,open)*(1.0-nightVision);
-        direct=direct*mix(0.70,1.0,open)+ambientSpec*open;
+        // Vertex AO approximates missing diffuse directions. The shadow
+        // map already measures direct visibility at the light.
+        direct*=mix(0.92,1.0,open);
+        keyOnly=direct*(1.0-nightVision);
+        direct+=ambientSpec*open;
     #elif defined HN_END
         #if HN_ORBIT == 1
             vec3 l=hnGiantAxis(frameTimeCounter);

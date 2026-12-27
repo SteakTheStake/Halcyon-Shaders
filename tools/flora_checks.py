@@ -127,6 +127,26 @@ class FloraChecks(unittest.TestCase):
         self.assertTrue(0.27 < stem[1] < 0.38)
         self.assertGreater(stem[2], 0.08)
 
+    def test_curved_petal_veins_and_fibrous_stems(self):
+        # Fine petal folds diverge up the card. They retain the drawn hue,
+        # vary by plant and disappear as the sampling footprint broadens.
+        options = dict(pigment=(.90, .36, .08))
+        _, color, n = self.sample(120, **options)
+        self.assertGreater(np.ptp(n[-1, :, 0]), .40)
+        self.assertGreater(color[-1, :, 0].std(), .045)
+        self.assertLess(color[-1, :, 0].std(), .17)
+        self.assertGreater(np.mean(abs(color[-1, :, 0]-color[19, :, 0])), .05)
+        alternate = self.sample(120, block=(-4, 63, -6), **options)[1]
+        self.assertGreater(np.mean(abs(color[:, :, 0]-alternate[:, :, 0])), .028)
+        moved = self.sample(120, displaced=True, rain=1., **options)[1]
+        np.testing.assert_allclose(moved, color, atol=1.e-5)
+        far_rgb = self.sample(120, footprint=.1, **options)[1]
+        self.assertLess(np.ptp(far_rgb[-1, :, 0]), 1.e-6)
+        stem = self.sample(120)[2]
+        self.assertGreater(np.max(np.abs(np.diff(stem[-1, :, 0]))), .04)
+        far = self.sample(120, footprint=.1, pigment=(.90, .36, .08))[2]
+        self.assertLess(np.ptp(far[-1, :, 0]), 1.e-6)
+
     def test_surface_stays_on_the_moving_card(self):
         for kind in (105, 117, 118, 119, 120, 130, 131, 132):
             _, base, normal = self.sample(kind)

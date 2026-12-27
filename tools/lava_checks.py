@@ -119,9 +119,12 @@ layout(location=1) out vec4 receiverOut;
 
     def test_other_materials_and_atlas(self):
         render=self.fixture()
-        for block in (104,108):
+        # Lamps can donate to diffuse GI, but cannot receive it or be
+        # mistaken for molten radiance (RGB with zero alpha).
+        for block in (104,108,122,123):
             _,tag=render(block)
-            self.assertTrue(np.all(tag==0))
+            np.testing.assert_array_equal(tag[:,:,:3],0.0)
+            np.testing.assert_allclose(tag[:,:,3],0.04,atol=1e-6)
         _,stone=render(110)
         self.assertTrue(np.all(stone[:,:,3]==0.5))
         _,blue=render(rgb=(0.04,0.21,0.9))

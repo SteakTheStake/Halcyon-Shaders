@@ -28,6 +28,18 @@ public final class NativeScene implements FabricClientGameTest {
                 win.method_35642(2560);
                 win.method_35643(1440);
                 fb.method_1234(2560,1440);
+                // Count a separate untimed draw to detect a driver silently
+                // using the non-tessellated program for a mesh comparison.
+                if(label.equals("wildflowers") && org.lwjgl.opengl.GL.getCapabilities().GL_ARB_pipeline_statistics_query) {
+                    int target=org.lwjgl.opengl.ARBPipelineStatisticsQuery.GL_TESS_EVALUATION_SHADER_INVOCATIONS_ARB;
+                    int query=glGenQueries();
+                    try {
+                        glBeginQuery(target,query);
+                        try { mc.field_1773.method_3192(class_9779.field_51955,true); }
+                        finally { glEndQuery(target); }
+                        System.out.println("NATIVE_TESS_EVALUATIONS "+glGetQueryObjectui64(query,GL_QUERY_RESULT));
+                    } finally { glDeleteQueries(query); }
+                }
                 for (int i=0;i<=n;i++) times[i]=glGenQueries();
                 for (int i=-24;i<=n;i++) {
                     if (i>=0) glQueryCounter(times[i],GL_TIMESTAMP);
@@ -977,6 +989,33 @@ public final class NativeScene implements FabricClientGameTest {
         server.runCommand("time set 9600");
         server.runCommand("weather rain");
         landFrame(ctx,server,"shower",125,8.3,64.8,10.4,87,11);
+
+        // Level ground makes cracks and isolated grid outlines easy to see.
+        // The paired trunks have identical lighting but only one has bark.
+        for(String cmd:new String[]{
+            "weather clear","time set 8150","fill 24 62 -10 42 63 10 dirt",
+            "fill 24 64 -10 42 64 10 grass_block","fill 24 64 1 32 64 10 sand",
+            "fill 33 64 1 42 64 10 stone","fill 32 64 2 33 64 3 grass_block",
+            "fill 32 65 -2 32 70 -2 oak_log","fill 35 65 -2 35 70 -2 stripped_oak_log",
+            "fill 30 70 -4 34 71 0 oak_leaves[persistent=true]",
+            "setblock 31 65 0 short_grass","setblock 33 65 -1 poppy",
+            "setblock 34 65 0 oxeye_daisy","setblock 30 65 0 dandelion",
+            "fill 27 65 -5 40 68 -5 stone_bricks"
+        }) server.runCommand(cmd);
+        landFrame(ctx,server,"verge",100,32.75,65.55,3.7,176,39);
+        landFrame(ctx,server,"roots",30,33.65,64.7,1.15,176,12);
+        landFrame(ctx,server,"raking",30,29.8,63.96,1.62,-87,6);
+
+        // Compare the same lighting across an ore vein, masonry, cloth,
+        // a horizontal log, fired clay and polished dielectric surfaces.
+        String[] panel={"polished_andesite","gold_ore","deepslate_diamond_ore","cut_sandstone",
+                        "orange_terracotta","spruce_log[axis=x]","red_wool","smooth_quartz",
+                        "gravel","moss_block","raw_copper_block","light_blue_concrete"};
+        for (int i=0;i<panel.length;i++) {
+            int x=30+i%4, y=67-i/4;
+            server.runCommand("setblock "+x+" "+y+" 6 "+panel[i]);
+        }
+        landFrame(ctx,server,"samples",50,31.65,64.99,9.55,-180,2);
 
         // Side-lit gallery. Narrow stone piers separate three panes from one
         // another. The unbroken west wall below them provides a shadow control.

@@ -54,6 +54,8 @@
 const int shadowMapResolution = 4096; // [1024 2048 3072 4096 6144 8192]
 const float shadowDistance = 128.0; // [64.0 96.0 128.0 160.0]
 const float sunPathRotation = -25.0;
+#define HN_DEPTH_MODE 1 // [0 1 2]
+#define HN_GROUND_EDGES 1 // [0 1]
 #define HN_FOUNDRY 1 // [0 1]
 #define HN_SURFACE_DETAIL 1 // [0 1 2]
 #define HN_PATINA 1 // [0 1 2]
@@ -69,8 +71,14 @@ const float sunPathRotation = -25.0;
 #define HN_SCOTOPIC 1 // [0 1]
 bool hnCanopy(int m) { return m>=117 && m<=119; }
 bool hnMetal(int m) { return m==107 || m==134; }
-bool hnTimberBlock(int m) { return m==115 || (m>=138 && m<=142); }
+bool hnBark(int m) { return m==115 || (m>=138 && m<=142); }
+bool hnTimberBlock(int m) { return hnBark(m) || (m>=144 && m<=149); }
+bool hnLogEnd(int m) { return m==115 || m==138 || m==139 || (m>=144 && m<=146); }
+bool hnGroundMaterial(int id) {
+    return (id>=110 && id<=112) || id==114 || id==115 ||
+           (id>=126 && id<=129) || (id>=135 && id<=142) || (id>=144 && id<=164);
+}
 vec3 hnTrunkAxis(int m) {
-    return m==138 || m==141 ? vec3(1,0,0) : (m==139 || m==142 ? vec3(0,0,1) : vec3(0,1,0));
+    return m==138 || m==141 || m==145 || m==148 ? vec3(1,0,0) : (m==139 || m==142 || m==146 || m==149 ? vec3(0,0,1) : vec3(0,1,0));
 }
 bool hnFoliage(int m) { return m==105 || m==143 || (m>=117 && m<=121) || (m>=130 && m<=132); }

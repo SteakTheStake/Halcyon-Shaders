@@ -4,6 +4,17 @@
 
 ## Material realism
 
+### Preview 25
+
+Use [Preview 24 against 25](../out/Grounded.html) for bark, flowers and grass. Then use [parallax against displacement](../out/GroundedDetail.html) to isolate the change in depth. The [land guide](LAND.md) describes each control.
+
+- [x] Separate stripped timber from ridged bark, keep plant and shadow silhouettes in agreement, and reduce seams between adjacent natural tiles. Measure two joins on the upright oak.
+- [x] Compare sand beside turf, grass beside rock and upright bark beside stripped timber. Verify base widening on soil. Check traces on the neighboring surface.
+- [x] Extend the generated material families. Verify near mesh displacement in the running client and zero tessellation evaluations in the default mode. Test shared mesh edges and the original shadow plane.
+- [x] Measure directional penumbra growth, limit returned light at both surfaces and test an intervening wall with a colored donor.
+- [ ] Refine the square pollen centers on daisies and the last regular tufts along straight stone. Check thin stems against both sky and dark grass.
+- [ ] Walk the edge of the material volume, a partly buried trunk, a player-built post and a grazing cliff. Compare the same scenes with mixed authored and vanilla sprites. Check temporal stability and the cost of the High preset.
+
 Preview 24 introduces [Foundry Materials and Fields](FOUNDRY.md). Blood generates one reusable field per material family. The shader reads bounded slope, pigment and mask data for nearby rock, wood, grass and sediment. Compare [the 14 matched views](../out/Foundry.html) with Preview 23. Check the two axes of the log, then the grass and the sunlit sand. Keep the [Preview 23 comparison](../out/Realism.html) for the earlier foliage, lava and orbit changes.
 
 ### Foundry acceptance
@@ -52,7 +63,7 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 
 **Transport follow-up.** Review the [fixed-camera cave measurements](STATUS.md) and [matched wall captures](../out/Cave.html). Move into a corridor with a lamp that switches off as a door passes the camera. Hold exposure, render size and shadow settings fixed. Compare four bounces and reservoir replay at a matched GPU cost. Preserve the first-frame response when a wall becomes visible.
 
-**Preview 21 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
+**Preview 25 is the current implementation.** Start with [the verified builds](STATUS.md). Keep High, rounded cubes and the 16×16 grid. Use [the transport study](TRANSPORT.md) to decide which high-cost options to compare. Make a matched test before moving any of those options into a preset.
 
 | ID | Current implementation | Next check or change |
 | --- | --- | --- |

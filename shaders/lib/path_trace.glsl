@@ -86,10 +86,10 @@ vec3 hnPathRadiance(vec3 start,vec4 material,vec2 seed,out float trust) {
         float w=hnPathHit(start+mat3(gbufferModelView)*axis*0.038,dir,focal,size,hit,next);
         if(w<=0.0) break;
         vec4 donor=texelFetch(colortex5,hit,0);
-        if(donor.a<0.01 && dot(donor.rgb,donor.rgb)==0.0) break;
+        if(!hnDiffuseDonor(donor)) break;
         if(donor.a>=0.08 && dot(dir,mat3(gbufferModelView)*hnBlockNormal(donor.a))>=-0.018) break;
         if(k==0) trust=w;
-        vec3 light=max(texelFetch(colortex0,hit,0).rgb,vec3(0));
+        vec3 light=hnDiffuseFlux(texelFetch(colortex0,hit,0).rgb);
         vec3 reflectance=min(material.rgb*material.rgb,vec3(0.94));
         #if HN_TRACE_GI == 4
             // Store the incoming bounce directly. Only the first receiver
@@ -97,7 +97,7 @@ vec3 hnPathRadiance(vec3 start,vec4 material,vec2 seed,out float trust) {
             if(k==0) reflectance=vec3(1.0);
         #endif
         throughput*=reflectance*(0.52*w);
-        total+=throughput*light/(1.0+0.38*hnLuma(light));
+        total+=throughput*light;
         if(donor.a<0.08 || max(max(throughput.r,throughput.g),throughput.b)<0.007) break;
         material=donor;
         start=next;

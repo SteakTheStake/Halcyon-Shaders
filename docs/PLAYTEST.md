@@ -258,6 +258,19 @@ python -B tools/ocean_reel.py 76
 ```
 ## Land and light
 
+For Preview 25, use four fresh run numbers. Use the same camera driver in all four. The first pair compares the same 18 views across releases. The controls change only depth mode or the local indirect sample count. The land route uses `--land-option HN_INDIRECT_SAMPLES=0` for the equivalent of the general route's `--indirect 0`. This turns off both local diffuse return and the occlusion estimated in that pass.
+
+```powershell
+python -B tools/playtest.py 321 --land-study --archive out/previous/preview24final.zip
+python -B tools/playtest.py 322 --land-study --archive out/Halcyon-Native.zip
+python -B tools/playtest.py 323 --land-study --land-detail --land-option HN_DEPTH_MODE=2 --archive out/Halcyon-Native.zip
+python -B tools/playtest.py 324 --land-study --land-detail --land-option HN_INDIRECT_SAMPLES=0 --archive out/Halcyon-Native.zip
+python -B tools/land_review.py 321 322 --detail 323 --name Grounded --linked
+python -B tools/land_review.py 322 324 --name GroundedLight --linked
+```
+
+Check the meadow tessellation counter in the standard and displaced runs when pipeline statistics are available. Expect zero for parallax and a positive count for mesh. Inspect the snowy quarry for diagonal shadow bands and the grazing view for cracks. Compare the vertical post with stripped oak and the horizontal log on the sample wall. Inspect edges with Natural Borders off if a seam appears. The four focused probes are `terrain_mesh_checks.py`, `surface_checks.py`, `generated_checks.py` and `ground_edges_checks.py` under `tools`.
+
 For the Preview 24 comparison, use a new pair of numbers and keep both frame folders beside the linked page. Omit `--linked` for a larger, standalone HTML file. Keep exactly the same driver and camera settings.
 
 ```powershell

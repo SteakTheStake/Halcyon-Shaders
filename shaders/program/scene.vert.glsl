@@ -1,11 +1,19 @@
 #include "/lib/settings.glsl"
 uniform mat4 gbufferModelViewInverse;
-#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_GROUND_EDGES == 1 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0 && HN_LABPBR == 0
+    #define HN_GROUND_VERTEX
+#endif
+#if defined HN_OVERWORLD && defined HN_TERRAIN && (HN_VEGETATION > 0 || defined HN_GROUND_VERTEX)
     uniform mat4 gbufferModelView;
     uniform vec3 cameraPosition;
+    in vec4 at_midBlock;
+#endif
+#ifdef HN_GROUND_VERTEX
+    #include "/lib/ground_edges.glsl"
+#endif
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
     uniform float frameTimeCounter;
     uniform float rainStrength;
-    in vec4 at_midBlock;
     out vec3 plantLocal;
     #include "/lib/flora.glsl"
 #endif
@@ -33,6 +41,9 @@ uniform mat4 gbufferModelViewInverse;
     #define HN_READ_ID
     in vec2 mc_Entity;
 #endif
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
+    out float meshOffset;
+#endif
 out vec2 atlas;
 out vec2 illumination;
 out vec4 tint;
@@ -40,6 +51,9 @@ out vec3 relativePos;
 out vec3 faceNormal;
 flat out int material;
 void main() {
+    #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
+        meshOffset=0.0;
+    #endif
     vec4 eye=gl_ModelViewMatrix*gl_Vertex;
     gl_Position=gl_ProjectionMatrix*eye;
     relativePos=(gbufferModelViewInverse*eye).xyz;
@@ -72,6 +86,13 @@ void main() {
         if(material==112) material=111;
     #else
         material=0;
+    #endif
+    #ifdef HN_GROUND_VERTEX
+        if(hnUprightBark(material) && at_midBlock.y>31.0) {
+            vec3 flare=hnRootFlare(relativePos,at_midBlock.xyz/64.0);
+            relativePos+=flare;
+            gl_Position=gl_ProjectionMatrix*(eye+gbufferModelView*vec4(flare,0.0));
+        }
     #endif
     #if defined HN_OVERWORLD && defined HN_TRANSLUCENT && HN_WAVE_MESH > 0
         waveSlope=vec4(0.0);

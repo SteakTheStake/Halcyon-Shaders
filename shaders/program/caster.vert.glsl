@@ -18,7 +18,11 @@ out vec3 casterTint;
     uniform float rainStrength;
     #include "/lib/flora.glsl"
 #endif
-#if HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
+#if defined HN_OVERWORLD && HN_GROUND_EDGES == 1 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
+    #define HN_SOIL_WRITE
+    layout(r32ui) uniform uimage3D hnSoil;
+#endif
+#if defined HN_SOIL_WRITE || HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
     uniform int renderStage;
     layout(r32ui) uniform uimage3D hnCells;
     #if HN_LAMPLIGHT == 1
@@ -51,6 +55,22 @@ out vec3 casterTint;
         ivec3 cell = ivec3(floor(center)) + ivec3(32,16,32);
         if (any(lessThan(cell,ivec3(0))) || any(greaterThanEqual(cell,ivec3(64,32,64)))) return;
         int id = int(mc_Entity.x + 0.5);
+        #ifdef HN_SOIL_WRITE
+            // Keep the brightest turf tint submitted for this cell. A solid
+            // sentinel distinguishes known foundations from unmeshed soil.
+            if (!liquid) {
+                bool selected=id==110 || id==111 || id==156 || id==135 ||
+                              id==136 || id==115 || id==140;
+                if (selected || renderStage==MC_RENDER_STAGE_TERRAIN_SOLID) {
+                    uint soil=uint(selected ? id : 1)<<24u;
+                    if(id==135 && max(gl_Color.r,gl_Color.g)-gl_Color.b>0.045) {
+                        uvec3 rgb=uvec3(clamp(gl_Color.rgb,0.0,1.0)*255.0+0.5);
+                        soil|=(rgb.g<<16u)|(rgb.r<<8u)|rgb.b;
+                    }
+                    imageAtomicMax(hnSoil,cell,soil);
+                }
+            }
+        #endif
         // Max picks the highest submitted corner regardless of draw order.
         // Zero is unknown. Water takes precedence over waterlogged cutouts.
         bool emitter = id == 104 || id == 108 || id == 122 || id == 123;
@@ -70,7 +90,7 @@ out vec3 casterTint;
 #endif
 out vec2 atlas;
 void main() {
-    #if HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
+    #if defined HN_SOIL_WRITE || HN_CURRENT >= 2 || HN_WAVE_MESH > 0 || HN_LAMPLIGHT == 1 || HN_FLOOD_GI == 1 || HN_LOCAL_REFLECTIONS == 1
         hnRecord();
     #endif
     atlas=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;

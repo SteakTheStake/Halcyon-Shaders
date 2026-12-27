@@ -35,6 +35,11 @@ uniform sampler2D gtexture;
     #include "/lib/relief.glsl"
     #if HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
         #include "/lib/surface.glsl"
+        #include "/lib/height.glsl"
+        #include "/lib/generated.glsl"
+        #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
+            #include "/lib/ground_edges.glsl"
+        #endif
         #if defined HN_OVERWORLD && HN_VEGETATION > 0 && HN_LABPBR == 0
             #include "/lib/botanical.glsl"
         #endif
@@ -73,6 +78,9 @@ in vec4 tint;
 in vec3 relativePos;
 in vec3 faceNormal;
 flat in int material;
+#if defined HN_OVERWORLD && defined HN_TERRAIN && HN_DEPTH_MODE == 2
+    in float meshOffset;
+#endif
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0
     in vec3 plantLocal;
     #include "/lib/flora.glsl"
@@ -124,10 +132,13 @@ void main() {
     #ifdef HN_LAB_READER
         vec2 uvDX=dFdx(atlas),uvDY=dFdy(atlas);
         mat3 frame=hnSurfaceFrame(n,relativePos,atlas);
-        #ifdef HN_TERRAIN
+        #if defined HN_TERRAIN && HN_DEPTH_MODE == 1
             vec3 eye=transpose(frame)*(-relativePos*inversesqrt(max(1e-6,dot(relativePos,relativePos))));
             materialUV=hnRelief(atlas,atlasMidpoint,atlasHalfTile,eye,uvDX,uvDY);
         #endif
+    #endif
+    #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0 && HN_DEPTH_MODE == 1
+        vec2 pigmentDX=dFdx(atlas),pigmentDY=dFdy(atlas);
     #endif
     #ifdef HN_BASIC
         vec4 texel=vec4(1.0);
@@ -165,8 +176,15 @@ void main() {
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
         bool nativeSurface=!authored && alpha>0.99 && hnGroundMaterial(material)
                           && hnLowResolutionTile(atlasHalfTile);
+        vec3 detailPos=relativePos;
+        #if HN_DEPTH_MODE == 1
+            if(nativeSurface && materialFootprint<0.022)
+                detailPos=hnParallax(material,relativePos,geometryNormal,materialFootprint,atlasMidpoint,atlasHalfTile,
+                                     dpdx,dpdy,pigmentDX,pigmentDY,materialUV);
+        #endif
         if((nativeSurface || (material==113 && !authored && hnLowResolutionTile(atlasHalfTile))) && materialFootprint<0.075)
-            base=hnGroundColor(materialUV,atlasMidpoint,atlasHalfTile,tint.rgb,base,materialFootprint);
+            base=hnGroundSample(materialUV,atlasMidpoint,atlasHalfTile,tint.rgb,base,materialFootprint,
+                                hnContinuousFace(material,geometryNormal));
     #endif
     #if defined HN_TERRAIN || defined HN_TRANSLUCENT
         if(hnMolten(material)) {
@@ -199,8 +217,13 @@ void main() {
         #endif
     #endif
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
-        if(nativeSurface)
-            hnSurfaceDetail(material,relativePos,geometryNormal,materialFootprint,base,n);
+        if(nativeSurface) {
+            hnSurfaceDetail(material,detailPos,geometryNormal,materialFootprint,base,n);
+            hnGeneratedMaterial(material,detailPos,geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
+            #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
+                hnGroundEdges(material,relativePos,geometryNormal,materialFootprint,base,n);
+            #endif
+        }
     #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
         if(!authored && hnFoliage(material))
@@ -218,7 +241,13 @@ void main() {
     vec3 visibility=vec3(1.0);
     #if defined HN_OVERWORLD && (defined HN_TERRAIN || defined HN_ENTITY || defined HN_TRANSLUCENT || defined HN_BLOCK)
         if(illumination.y>0.39) {
-            visibility=hnVisibilityRGB(relativePos,geometryNormal,sun.y>=0.0 ? sun : -sun);
+            // The shadow atlas stores the original solid face. Comparing
+            // a trough to that plane creates diagonal self-shadow bands.
+            vec3 receiverPos=relativePos;
+            #if defined HN_TERRAIN && HN_DEPTH_MODE == 2
+                receiverPos-=meshOffset*geometryNormal;
+            #endif
+            visibility=hnVisibilityRGB(receiverPos,geometryNormal,sun.y>=0.0 ? sun : -sun);
             #if HN_DIAGNOSTIC != 5
                 visibility*=hnCloudVisibility(relativePos,sun,rainStrength,frameTimeCounter);
             #endif
@@ -331,12 +360,12 @@ void main() {
         #if defined HN_OVERWORLD && HN_TRACE_GI >= 2
             #ifdef HN_TERRAIN
                 if(hnFoliage(material)) receiver=vec4(0.0);
-                if(material==104 || material==108 || material==122 || material==123) receiver=vec4(0.0,0.0,0.0,0.04);
             #else
                 receiver=vec4(0.0);
             #endif
         #endif
         #ifdef HN_TERRAIN
+            if(material==104 || material==108 || material==122 || material==123) receiver=vec4(0.0,0.0,0.0,0.04);
             if(hnMolten(material)) receiver=vec4(sqrt(clamp(moltenRadiance/8.0,0.0,1.0)),0.0);
         #endif
         gl_FragData[1]=receiver;

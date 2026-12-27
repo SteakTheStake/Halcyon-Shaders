@@ -41,7 +41,7 @@ class PackTests(unittest.TestCase):
             for child in re.findall(r'^\s*#include\s+"([^"]+)"', self.files[name].decode(), re.M):
                 self.assertTrue(child.startswith("/") and ".." not in child)
                 visit("shaders"+child, stack+[name])
-        stages={p for p in self.files if p.endswith((".vsh",".fsh",".csh"))}
+        stages={p for p in self.files if p.endswith((".vsh",".fsh",".csh",".tcs",".tes"))}
         self.assertEqual({p[:-4] for p in stages if p.endswith(".vsh")},
                          {p[:-4] for p in stages if p.endswith(".fsh")})
         # Voxy injects these two fragment callbacks into its own programs.
@@ -51,6 +51,20 @@ class PackTests(unittest.TestCase):
         for dimension in ("world0","world1","world-1"):
             for name in ("gbuffers_terrain","gbuffers_water","deferred","final"):
                 self.assertIn(f"shaders/{dimension}/{name}.fsh", stages)
+
+    def test_mesh_route(self):
+        # Iris extracts feature flags from the raw properties but reads
+        # program conditions from the preprocessed properties.
+        props=self.files['shaders/shaders.properties'].decode()
+        flags=re.findall(r'^iris.features.optional=(.*)$',props,re.M)
+        self.assertEqual(len(flags),1)
+        self.assertIn('TESSELLATION_SHADERS',flags[0].split())
+        self.assertRegex(props, r'#if HN_DEPTH_MODE != 2[^\n]*\nprogram\.world0/gbuffers_terrain_solid\.enabled=false')
+        for suffix in ('vsh','fsh','tcs','tes'):
+            self.assertIn('shaders/world0/gbuffers_terrain_solid.'+suffix,self.files)
+        for suffix in ('tes','tcs'):
+            self.assertNotIn('shaders/world0/gbuffers_terrain.'+suffix,self.files)
+        self.assertIn('receiverPos-=meshOffset*geometryNormal',self.files['shaders/program/scene.frag.glsl'].decode())
 
     def test_foundry_texture(self):
         name="shaders/textures/foundry.bin"
