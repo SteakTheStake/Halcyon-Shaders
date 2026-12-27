@@ -36,13 +36,6 @@ vec3 hnGroundColor(vec2 uv,vec2 center,vec2 halfTile,vec3 tintColor,vec3 fallbac
     return hnGroundSample(uv,center,halfTile,tintColor,fallback,pixel,false);
 }
 
-bool hnContinuousFace(int id,vec3 face) {
-    if(hnTimberBlock(id)) return !hnLogEnd(id) || abs(dot(face,hnTrunkAxis(id)))<0.5;
-    if(id==135) return face.y>0.99;
-    return id==110 || id==111 || id==114 || id==136 || (id>=151 && id<=153)
-        || (id>=155 && id<=157) || id==159 || id==164;
-}
-
 // Offset long fissures around uneven flakes. The two lips have opposite
 // slopes, so the illuminated side changes with the sun, even on laid logs.
 void hnBarkRelief(int id,vec2 uv,vec3 u,vec3 v,float pixel,inout vec3 base,inout vec3 n) {

@@ -4,6 +4,11 @@
 
 ## Material realism
 
+### Preview 26
+
+- [x] Remove the bright horizontal weathering stripe across stacked logs. Use [Bark and roots](../out/Woodgrain.html) and select **Stripped join**. Test the width of the bright band as well as the sharp discontinuities measured in Preview 25.
+- [ ] Recheck wear in motion on all three log axes, especially where cut ends meet boards and under low evening light.
+
 ### Preview 25
 
 Use [Preview 24 against 25](../out/Grounded.html) for bark, flowers and grass. Then use [parallax against displacement](../out/GroundedDetail.html) to isolate the change in depth. The [land guide](LAND.md) describes each control.

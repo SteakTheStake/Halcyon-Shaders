@@ -54,10 +54,14 @@ void hnWeatherSurface(int id,vec3 relative,vec3 face,float pixel,float sky,float
     }
     float dust=top*smoothstep(0.2,0.86,stain)*(0.095+0.32*dry+0.14*(1.0-sky))
               *(1.0-rainStrength*sky);
-    // Restrict abrasion to broken segments, avoiding a grid around every tile.
-    vec2 boundary=abs(fract(uv)-0.5);
-    float polish=smoothstep(0.467,0.499,max(boundary.x,boundary.y))*fine
-                *smoothstep(0.48,0.8,stain)*contact;
+    // A tile boundary through continuous grain is not an exposed edge.
+    // Keep the stain and fibre variation across the join without a bright rim.
+    float polish=0.0;
+    if(!hnContinuousFace(id,face)) {
+        vec2 boundary=abs(fract(uv)-0.5);
+        polish=smoothstep(0.467,0.499,max(boundary.x,boundary.y))*fine
+              *smoothstep(0.48,0.8,stain)*contact;
+    }
     albedo=mix(albedo*tint,vec3(0.43,0.323,0.20),dust)*shape+albedo*(1.0-shape);
     albedo=clamp(albedo*(1.0+0.23*polish),0.0,1.0);
     vec3 slope=u*relief.x+v*relief.y;

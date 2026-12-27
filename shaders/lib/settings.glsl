@@ -81,4 +81,12 @@ bool hnGroundMaterial(int id) {
 vec3 hnTrunkAxis(int m) {
     return m==138 || m==141 || m==145 || m==148 ? vec3(1,0,0) : (m==139 || m==142 || m==146 || m==149 ? vec3(0,0,1) : vec3(0,1,0));
 }
+// Atlas wrapping and weathering must agree about which joins are continuous.
+bool hnContinuousFace(int id,vec3 face) {
+    if(hnTimberBlock(id)) return !hnLogEnd(id) || abs(dot(face,hnTrunkAxis(id)))<0.5;
+    if(id==135) return face.y>0.99;
+    return id==110 || id==111 || id==114 || id==136 || (id>=151 && id<=153)
+        || (id>=155 && id<=157) || id==159 || id==164;
+}
+
 bool hnFoliage(int m) { return m==105 || m==143 || (m>=117 && m<=121) || (m>=130 && m<=132); }

@@ -34,7 +34,8 @@ SCENES = {
 # Centers are in original capture pixels, followed by the shared magnification.
 DETAILS = {
     "roots": [("Base", 550, 627, 2), ("Stacked bark", 553, 405, 3),
-              ("Upper join", 553, 136, 3.5), ("Stripped", 1300, 479, 2.5)],
+              ("Upper join", 553, 136, 3.5), ("Stripped", 1300, 479, 2.5),
+              ("Stripped join", 1360, 116, 3.8)],
     "sunpatch": [("Pillar foot", 1028, 417, 3), ("Red window", 1350, 536, 3),
                  ("Shaded corner", 614, 273, 3)],
     "verge": [("Sand", 367, 424, 3), ("Grass fringe", 1108, 593, 3), ("Poppy", 924, 276, 3)],

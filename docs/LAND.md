@@ -1,4 +1,4 @@
-# Light on land · Preview 25
+# Light on land · Preview 26
 
 Use the [matched comparison](../out/Grounded.html) first. Choose Bark and roots to see ordinary oak beside stripped oak. Use At the sand line to follow changes in one continuous border. The [depth comparison](../out/GroundedDetail.html) keeps the build and scene fixed and changes Surface Depth alone.
 
@@ -77,7 +77,7 @@ These are effects in the renderer. A passing image cannot establish that a proce
 | 03 | Exposed wood pales | Skylight weights broad, position-dependent bleaching. The apparent age stays fixed. |
 | 04 | Metal reflects along a brushed axis | The half-vector highlight has different widths along the two tangents. |
 | 05 | Unwaxed copper picks up green patches | A dedicated ID and warm-texel mask exclude iron, gold and waxed copper. No block state changes. |
-| 06 | Some edges look rubbed smooth | Break up the abrasion mask along block edges to avoid outlining the grid. |
+| 06 | Some edges look rubbed smooth | Keep abrasion on cut ends and constructed surfaces. Skip artificial edges on faces with continuous grain. |
 | 07 | Stone carries damp streaks and warmer deposits | Broad changes follow world coordinates across the original strata. |
 | 08 | Humid rock grows darker and greener | Pine and marsh weights select patchy moss on illuminated stone. |
 | 09 | Dust accumulates on ledges and recedes in rain | Face direction, contact and exposure control the deposit. |

@@ -1,3 +1,18 @@
+# Halcyon Native Preview 26
+
+[Inspect the join](../out/Woodgrain.html) · [Fixed frame](../out/play-138/frames/roots.png) · [Preview 25 frame](../out/play-136/frames/roots.png) · [Tested ZIP](../out/previous/preview26.zip)
+
+A pale horizontal stripe crossed the stripped oak on the right of **Bark and roots**. Choose **Stripped join** to see it. The old wear mask brightened every block boundary under a broad stain by as much as 23% in linear albedo. The stripe survived the mesh and zero-indirect controls. The surface sampler and weathering pass now use the same continuity rule. Log sides, stone and sand skip the artificial rim. Cut ends and boards retain edge wear. The fix leaves lighting, film, texture filtering and the depth modes unchanged.
+
+At Y = 67 the isolated [GPU test](../tools/land_surface_checks.py) reproduced a 22.1% excess on stripped oak before the change. The test samples a solid face across a join with full access to the sky. It checks bark and stripped wood on all three axes and checks that grain contrast survives.
+
+In the 1,600 × 900 client image, compare the five-pixel strip around y = 119 − round(8 × (x − 1254) / 332) for x = 1254 through 1553 against strips 13 pixels above and below. The mean display luma at the join went from 75.25 against 67.60 nearby to 68.24 against 67.39. The local excess fell from 11.32% to 1.25%. These numbers describe this view in display space. The remaining gentle brightness variation follows the underlying wood and light.
+
+The 232-file ZIP has SHA-256 `4feea9402cd2d4c26b343e60942208eabe216a818d409ab110a5f66b834eb92c`. The [isolated client](../out/play-138/results.json) completed 18 shots in three dimensions with the same camera driver, exposure and Daylight stock as run 136. The viewer passed its scene, zoom and split checks. The findings cover stationary images. Animated foliage, weather and particles can differ between runs.
+
+All 11 archive checks and [210 regression tests](../out/full26final.log) passed. The [Iris and driver checks](../out/matrix26final.log) parsed 58 configurations. The driver linked all programs for the default and the affected terrain and continuity consumers in the remaining cases, covering 222 program instances and 151 unique links. The default Distant Horizons case linked 51 programs separately. The non-default configurations were checked offscreen. Evidence under `out/` is local.
+
+---
 # Halcyon Native Preview 25
 
 [Compare 18 scenes](../out/Grounded.html) · [Compare parallax and mesh](../out/GroundedDetail.html) · [Controls and limits](LAND.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Tested ZIP](../out/previous/preview25c.zip)

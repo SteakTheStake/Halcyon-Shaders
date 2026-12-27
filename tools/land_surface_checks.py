@@ -33,6 +33,20 @@ void main() {
 }
 """
 
+JOINS = """
+uniform int kind;
+uniform vec3 joint, along, across;
+void main() {
+    // A solid front face spans the join. The 256 rows run along the trunk.
+    vec2 q=gl_FragCoord.xy/256.0-0.5;
+    vec3 p=joint+q.x*across+q.y*along;
+    vec3 face=abs(cross(across,along));
+    vec3 base=vec3(0.40,0.29,0.19), n=face;
+    hnWeatherSurface(kind,p-cameraPosition,face,1.0/256.0,1.0,1.0,base,n);
+    result=vec4(base,1.0);
+}
+"""
+
 PARTICLES = """
 uniform float limitZ;
 uniform vec3 lightAxis;
@@ -79,6 +93,7 @@ class LandSurfaceChecks(unittest.TestCase):
         cls.targets = {}
         cls.probes = {
             "wear": (256, 2, ("relief", "patina"), SURFACE),
+            "joins": (256, 1, ("relief", "patina"), JOINS),
             "air": (513, 1, ("motes",), PARTICLES),
             "sun": (1, 1, (), ECLIPSE),
             "ridge": (256, 1, ("uplands",), HIGHLANDS),
@@ -192,6 +207,44 @@ class LandSurfaceChecks(unittest.TestCase):
         self.assertGreater(sample(1.), .15)
         for hidden in (sample(.9), sample(1.,distance=10.), sample(1.,rain=1.)):
             self.assertEqual(hidden, 0.)
+
+    def join_profile(self, kind, axis, tangent, center):
+        image, = self.draw("joins", {}, dict(
+            kind=kind, joint=center, along=tuple(axis), across=tuple(tangent),
+            cameraPosition=(33.625, 66.375, 1.125), rainStrength=0.0,
+            hnMarshAir=0., hnDustAir=0.))
+        # Compare the join with two parallel strips 0.047 blocks away.
+        # A linear gradient cancels. A regular bright collar does not.
+        grain = image[:, 24:-24, 0]
+        profile = grain.mean(axis=1)
+        band = profile[126:130].mean()
+        sides = 0.5*(profile[114:118].mean()+profile[138:142].mean())
+        return band/sides-1.0, grain.std(axis=1).mean()
+
+    def test_wood_grain_crosses_full_block_joins(self):
+        # First fixture is the stripped oak in the Roots scene at y=67.
+        x, y, z = np.eye(3, dtype="f4")
+        for axis, tangent, center, kinds in (
+            (y, x, (35.5, 67., -1.), (144, 115)),
+            (x, y, (36., 67.5, -1.), (145, 138)),
+            (z, y, (35., 67.5, -1.), (146, 139)),
+        ):
+            for kind in kinds:
+                with self.subTest(kind=kind):
+                    excess, contrast = self.join_profile(kind, axis, tangent, center)
+                    self.assertLess(abs(excess), 0.015)
+                    self.assertGreater(contrast, 0.01)
+
+    def test_edge_wear_is_selective(self):
+        # Same spot and stain as the upright log. Sand and stone are continuous.
+        # Boards, masonry and end grain retain the exposed-edge treatment.
+        for kind in (110, 111, 128, 129, 139, 146):
+            with self.subTest(kind=kind):
+                excess, _ = self.join_profile(kind, (0, 1, 0), (1, 0, 0), (35.5, 67., -1.))
+                if kind in (110, 111):
+                    self.assertLess(abs(excess), 0.015)
+                else:
+                    self.assertGreater(excess, 0.15)
 
     def test_fixed_world_grain_and_distance_fade(self):
         for kind in (107, 110, 111, 115, 128, 129):

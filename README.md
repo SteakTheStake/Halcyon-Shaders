@@ -1,8 +1,12 @@
 # Halcyon Native
 
-**Development Preview 25** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 26** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Preview 26
+
+The weathering pass now follows the same material boundaries as the texture sampler. Stacked logs, continuous stone and sand keep their grain across block joins. Cut ends and built surfaces retain localized edge wear.
 
 ## New in Preview 25
 
