@@ -67,6 +67,102 @@ vec3 hnTimber(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,inout vec3 base
     return (u*slope.x+v*slope.y)*fade;
 }
 
+#if HN_FOUNDRY == 1
+uniform sampler2D hnFoundry;
+
+// Sample the four quadrants as independent repeating images. The raw Iris
+// texture need not have a particular wrap or minification filter.
+vec4 hnFoundrySample(ivec2 tile,vec2 uv) {
+    vec2 p=fract(uv)*512.0-0.5;
+    ivec2 i=ivec2(floor(p));
+    ivec2 a=tile*512+(i&ivec2(511));
+    ivec2 b=tile*512+((i+ivec2(1))&ivec2(511));
+    vec2 f=fract(p);
+    vec4 lo=mix(texelFetch(hnFoundry,a,0),texelFetch(hnFoundry,ivec2(b.x,a.y),0),f.x);
+    vec4 hi=mix(texelFetch(hnFoundry,ivec2(a.x,b.y),0),texelFetch(hnFoundry,b,0),f.x);
+    return mix(lo,hi,f.y);
+}
+
+void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
+                     inout vec3 base,inout vec3 n) {
+    vec3 original=base;
+    bool wood=hnTimberBlock(id) || id==128;
+    bool earth=id==111 || id==112 || id==114 || id==136;
+    float grass=id==135 ? smoothstep(-0.013,0.024,min(base.g-0.94*base.r,base.g-1.06*base.b)) : 0.0;
+    bool turf=grass>0.0;
+    ivec2 tile=wood ? ivec2(1,0) : (turf ? ivec2(0,1) :
+               (earth || id==135 ? ivec2(1,1) : ivec2(0,0)));
+    float body=1.0-smoothstep(0.054,0.24,pixel);
+    float mid=1.0-smoothstep(0.018,0.074,pixel);
+    float nearField=1.0-smoothstep(0.005,0.016,pixel);
+    const mat2 turn=mat2(0.8,0.6,-0.6,0.8);
+    vec3 axis=hnTrunkAxis(id);
+    bool endGrain=wood && id!=128 && id<140 && abs(dot(face,axis))>0.5;
+    bool swap=wood && (id==128 || abs(dot(u,axis))>0.5);
+    vec2 q=wood ? (swap ? uv.yx : uv) : turn*uv;
+    // The slow modulation is in world space and independent of the atlas
+    // period. Use the original tangent frame for cut ends and laid logs.
+    float bank=hnNoise(q*(wood ? vec2(1.55,0.46) : vec2(0.83,0.69)))-0.5;
+    vec3 flake=hnHeightSlope(q*(wood ? vec2(15.0,2.4) : vec2(8.0,9.7))+bank);
+    vec2 relief=(flake.yz*vec2(0.115,wood ? 0.018 : 0.115))*mid;
+    vec2 radial=vec2(1.0,0.0);
+    if(endGrain) {
+        vec2 ring=fract(q)-vec2(0.432,0.527);
+        float radius=length(ring);
+        radial=ring/max(radius,0.001);
+        q=vec2(radius,dot(q,vec2(0.7,0.4)));
+        float phase=112.0*radius+4.3*bank+1.2*flake.x+1.8*sin(23.0*radius+bank);
+        // Short radial checks start at the rim. Their width grows with
+        // the footprint while their contrast falls away.
+        float split=abs(dot(ring,vec2(0.83,-0.56))+0.026*(flake.x-0.5));
+        float cut=(1.0-smoothstep(0.0,0.005+pixel,split))*smoothstep(0.15,0.39,radius);
+        base*=1.0+0.21*mid*sin(phase)-0.52*nearField*cut;
+        relief=radial*0.13*mid*cos(phase);
+    }
+    float strength=1.0;
+    if(id==114) strength=0.32;
+    if(id==111 || id==128) strength=0.74;
+    if(id==129 || id==137) strength=0.54;
+    if(wood) {
+        base*=mix(vec3(0.73,0.65,0.59),vec3(1.01,1.04,1.11),bank+0.5);
+    } else if(turf) {
+        vec3 olive=mix(vec3(1.13,0.68,0.95),vec3(1.52,0.90,0.74),0.5+bank);
+        base=mix(base,mix(base*olive,vec3(hnLuma(base)),0.095),grass);
+    }
+    base*=1.0+strength*(0.22*bank+0.38*mid*(flake.x-0.5));
+    if(nearField>0.0) {
+        vec2 scale=wood ? vec2(0.61,0.49) : (turf ? vec2(0.38) : vec2(0.40));
+        vec2 warp=bank*(wood ? vec2(0.035,0.06) : vec2(0.082,-0.057));
+        vec4 detail=hnFoundrySample(tile,q*scale+warp);
+        vec2 slope=(detail.rg-0.5)*2.0;
+        // Center each channel on its measured tile mean so the transition
+        // preserves the average albedo and the original biome tint.
+        bool rock=tile==ivec2(0,0);
+        float pigment=detail.b-(rock ? 0.512 : (wood ? 0.466 : 0.459));
+        float mask=detail.a-(rock ? 0.352 : (wood ? 0.442 : 0.518));
+        vec3 stain=wood ? vec3(0.19,0.04,-0.11) : vec3(0.14,0.02,-0.13);
+        if(turf) stain=vec3(0.47,0.09,-0.30)*grass;
+        if(endGrain) slope=radial*slope.x;
+        else if(wood) pigment-=0.12*(1.0-smoothstep(0.04,0.24,detail.b));
+        #if HN_SURFACE_DETAIL == 2
+            float fine=1.0-smoothstep(0.003,0.009,pixel);
+            if(fine>0.0) {
+                vec4 grit=hnFoundrySample(ivec2(1,1),turn*q*0.92+warp);
+                slope+=transpose(turn)*(grit.rg-0.5)*(fine*0.67);
+                pigment+=(grit.b-0.46)*0.43*fine;
+            }
+        #endif
+        relief+=nearField*slope*(wood ? 0.88 : (turf ? 0.53 : 0.78));
+        base*=max(vec3(0.21),1.0+nearField*strength*(pigment*1.43+stain*mask));
+    }
+    if(!wood) relief=transpose(turn)*relief;
+    if(swap) relief=relief.yx;
+    vec3 slope=strength*(u*relief.x+v*relief.y);
+    base=mix(original,clamp(base,0.0,1.0),body);
+    n=normalize(n-body*(slope-face*dot(slope,face)));
+}
+#endif
+
 void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,inout vec3 n) {
     if(pixel>=0.24) return;
     vec3 u=abs(face.x)>0.5 ? vec3(0,0,1) : vec3(1,0,0);
@@ -80,6 +176,12 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
     vec2 uv=vec2(dot(p,u),dot(p,v));
     u*=dot(t,u)<=0.0 ? 1.0 : -1.0;
     v*=dot(t,v)<=0.0 ? 1.0 : -1.0;
+    #if HN_FOUNDRY == 1
+        if(all(equal(textureSize(hnFoundry,0),ivec2(1024)))) {
+            hnFoundryDetail(id,uv,u,v,face,pixel,base,n);
+            return;
+        }
+    #endif
     float body=1.0-smoothstep(0.054,0.24,pixel);
     float fine=1.0-smoothstep(0.008,0.032,pixel);
     float grit=1.0-smoothstep(0.004,0.016,pixel);

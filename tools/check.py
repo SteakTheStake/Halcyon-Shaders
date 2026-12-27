@@ -52,6 +52,44 @@ class PackTests(unittest.TestCase):
             for name in ("gbuffers_terrain","gbuffers_water","deferred","final"):
                 self.assertIn(f"shaders/{dimension}/{name}.fsh", stages)
 
+    def test_foundry_texture(self):
+        name="shaders/textures/foundry.bin"
+        props=self.files["shaders/shaders.properties"].decode()
+        declarations=re.findall(r"^\s*customTexture\.hnFoundry\s*=(.*)$",props,re.M)
+        expected="textures/foundry.bin TEXTURE_2D RGBA8 1024 1024 RGBA UNSIGNED_BYTE"
+        self.assertEqual([value.split() for value in declarations],[expected.split()])
+        self.assertEqual(len(self.files[name]), 1024*1024*4)
+        self.assertEqual(self.files[name], (ROOT/name).read_bytes())
+        self.assertEqual([p for p in self.files if p.startswith("shaders/textures/")], [name])
+
+    def test_foundry_channel_ranges(self):
+        # A wrong tile order or a biased slope can be the right file size.
+        # These are the pigment and mask centers used by hnFoundryDetail.
+        data=self.files["shaders/textures/foundry.bin"]
+        for tile,(pigment,mask) in enumerate(((.512,.352),(.466,.442),(.459,.518),(.459,.518))):
+            start=(tile//2*1024+tile%2)*512*4
+            raw=b"".join(data[ix:ix+2048] for ix in range(start,start+512*4096,4096))
+            for channel,mean in enumerate((.5,.5,pigment,mask)):
+                values=raw[channel::4]
+                with self.subTest(tile=tile,channel=channel):
+                    self.assertAlmostEqual(sum(values)/(255*len(values)),mean,delta=.006)
+                    self.assertGreater(max(values)-min(values),30)
+                    if channel<2:
+                        self.assertLess(values.count(0)+values.count(255),.02*len(values))
+
+    def test_foundry_invalid_input(self):
+        with TemporaryDirectory() as temp:
+            source=Path(temp).resolve()
+            path=source/"textures/foundry.bin"
+            path.parent.mkdir()
+            with self.assertRaisesRegex(ValueError, r"Missing .*foundry\.bin"):
+                build.read_foundry(source)
+            for size in (4194303,4194305):
+                with path.open("wb") as f:
+                    f.truncate(size)
+                with self.assertRaisesRegex(ValueError, f"expected 4194304 bytes .*got {size}"):
+                    build.read_foundry(source)
+
     def test_presets(self):
         quality={"HN_CLOUD_STEPS","HN_WAVE_LAYERS","HN_SHADOW_SAMPLES",
                  "HN_REFLECT_STEPS","HN_INDIRECT_SAMPLES","HN_AIR_SAMPLES","shadowDistance","shadowMapResolution"}
@@ -152,6 +190,8 @@ class PackTests(unittest.TestCase):
                 with ZipFile(pack) as archive:
                     self.assertIsNone(archive.testzip())
                     self.assertEqual({k:archive.read(k) for k in archive.namelist()},self.files)
+                atlas="shaders/textures/foundry.bin"
+                self.assertEqual((build.OUT/"preview"/atlas).read_bytes(),self.files[atlas])
                 dest=Path(temp)/"shaderpacks"
                 dest.mkdir()
                 prior=dest/build.PACK
@@ -162,7 +202,12 @@ class PackTests(unittest.TestCase):
                 build.install(pack,dest)
                 self.assertEqual(prior.read_bytes(),first)
                 self.assertEqual(unrelated.read_bytes(),b"preserve")
-                self.assertEqual([p.read_bytes() for p in (build.OUT/"previous").glob("*")],[b"older native"])
+                backups=list((build.OUT/"previous").glob("*.zip"))
+                self.assertEqual([p.read_bytes() for p in backups],[b"older native"])
+                build.install(backups[0],dest)
+                self.assertEqual(prior.read_bytes(),b"older native")
+                restored,=(p for p in (build.OUT/"previous").glob("*.zip") if p!=backups[0])
+                self.assertEqual(restored.read_bytes(),first)
                 with self.assertRaises(ValueError):
                     build.install(pack,Path(temp))
             finally:

@@ -1,0 +1,14 @@
+namespace foundry
+
+test "each material repeats in both directions" {
+    for tile in 0..4 {
+        for n in 0..64 {
+            let x = n.to_f64() / 64.0
+            let a = sample(tile, x, 0.125)
+            let b = sample(tile, x - 1.0, 1.125)
+            assert (a.height - b.height).abs() < 0.000001
+            assert (a.pigment - b.pigment).abs() < 0.000001
+            assert (a.mask - b.mask).abs() < 0.000001
+        }
+    }
+}

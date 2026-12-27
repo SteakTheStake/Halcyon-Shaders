@@ -8,6 +8,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
 from tools.study import TRIANGLE, expand, gl
+from tools.surface_fixture import foundry_texture
 
 
 VERT = TRIANGLE.replace("void main()", """
@@ -36,6 +37,8 @@ class LavaChecks(unittest.TestCase):
     def setUpClass(cls):
         cls.ctx=gl.create_standalone_context(require=430)
         cls.addClassCleanup(cls.ctx.release)
+        cls.foundry=foundry_texture(cls.ctx)
+        cls.addClassCleanup(cls.foundry.release)
 
     def fixture(self, detail=2, grid=16, diagnostic=0, intensity=1.0, surface=1):
         src=expand(ROOT/"shaders/program/scene.frag.glsl")
@@ -56,6 +59,9 @@ layout(location=1) out vec4 receiverOut;
         target=self.ctx.framebuffer((a,b))
         texture=self.ctx.texture((1,1),4,dtype="f4")
         texture.use(0)
+        if "hnFoundry" in p:
+            p["hnFoundry"].value=1
+            self.foundry.use(1)
         for item in (p,vao,a,b,target,texture):
             self.addCleanup(item.release)
 

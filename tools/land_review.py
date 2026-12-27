@@ -27,6 +27,15 @@ SCENES = {
 }
 
 
+# Centers are in original capture pixels, followed by the shared magnification.
+DETAILS = {
+    "quarry": [("Bark", 347, 197, 2.4), ("End grain", 410, 575, 2.8),
+               ("Stone", 1320, 379, 2.6), ("Sand", 872, 748, 3)],
+    "wildflowers": [("Shaded turf", 691, 762, 3), ("Sunlit turf", 1252, 756, 3),
+                    ("Petals", 548, 496, 2.4)],
+}
+
+
 EVENT_PAIRS = (
     ("sunlit", "ingress", "First contact", "The camera holds still as the approaching disk cuts into the afternoon side of the sun."),
     ("ingress", "totality", "Lights out", "Watch the uncovered arc disappear and look for a fine corona and the first stars."),
@@ -111,6 +120,8 @@ def compare(before, current, name, scenes, control=False, linked=False):
     for key in scenes or LAND_FRAMES:
         title, note = SCENES[key]
         pair = dict(name=title, note=note, off=frame(a, key), on=frame(b, key))
+        if key in DETAILS:
+            pair["details"] = DETAILS[key]
         if key in ta:
             pair["times"] = [left["chunks"], tb[key][1], ta[key][1]]
         pairs.append(pair)

@@ -1,11 +1,11 @@
 """Time close terrain detail alone at 1440p. This is not a game frame."""
 from pathlib import Path
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
 from tools.study import TRIANGLE, expand, gl
+from tools.surface_fixture import foundry_texture, surface_variant
 import numpy as np
 
 
@@ -43,18 +43,23 @@ def measure():
     data[:, :, 3] = 255
     atlas = ctx.texture((16, 16), 4, data.tobytes())
     atlas.filter = gl.NEAREST, gl.NEAREST
+    foundry = foundry_texture(ctx)
+    foundry.use(1)
     atlas.use(0)
     src = "#version 330 core\n#define HN_OVERWORLD 1\nuniform sampler2D gtexture;\n"
     src += "\n".join(expand(ROOT / "shaders/lib" / (lib + ".glsl"))
                      for lib in ("settings", "environment", "relief", "surface", "botanical"))
     variants = []
-    for level in (0, 1, 2):
-        fs = re.sub(r"^#define HN_SURFACE_DETAIL \d+", "#define HN_SURFACE_DETAIL "+str(level), src, flags=re.M)
+    for level, enabled in ((1, 0), (1, 1), (2, 1)):
+        fs = surface_variant(src, level, enabled)
         program = ctx.program(vertex_shader=TRIANGLE, fragment_shader=fs+BODY)
+        program["gtexture"].value = 0
+        if enabled:
+            program["hnFoundry"].value = 1
         variants.append((program, ctx.vertex_array(program, [])))
     print(ctx.info["GL_RENDERER"], "2560x1440, single material, median ms, 96 draws each")
-    print("scene       off    natural   fine   natural-off  fine-off")
-    for label, kind in (("granite", 110), ("timber", 115), ("turf", 135), ("petals", 120)):
+    print("scene     Preview23 Natural   Fine    Natural-P23  Fine-P23")
+    for label, kind in (("granite", 110), ("timber", 115), ("turf", 135), ("sand", 111), ("petals", 120)):
         for program, vao in variants:
             if "kind" in program:
                 program["kind"].value = kind
@@ -71,11 +76,12 @@ def measure():
         ns = np.array([[q.elapsed for q in qs] for qs in queries])
         if np.any((ns <= 0) | (ns >= 0xffffffff)):
             raise RuntimeError("Invalid GPU timestamps")
-        off, natural, fine = np.median(ns, axis=1)/1e6
-        print(f"{label:10s} {off:.4f}  {natural:.4f}  {fine:.4f}    {natural-off:+.4f}   {fine-off:+.4f}")
+        legacy, natural, fine = np.median(ns, axis=1)/1e6
+        print(f"{label:10s} {legacy:.4f}  {natural:.4f}  {fine:.4f}    {natural-legacy:+.4f}   {fine-legacy:+.4f}")
     for program, vao in variants:
         vao.release()
         program.release()
+    foundry.release()
     atlas.release()
     fb.release()
     ctx.release()

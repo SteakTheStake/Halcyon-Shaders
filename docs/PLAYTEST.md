@@ -258,15 +258,17 @@ python -B tools/ocean_reel.py 76
 ```
 ## Land and light
 
-For the Preview 23 regression comparison, use a new pair of numbers and keep both frame folders beside the linked page. Omit `--linked` for a larger, standalone HTML file. Keep exactly the same driver and camera settings.
+For the Preview 24 comparison, use a new pair of numbers and keep both frame folders beside the linked page. Omit `--linked` for a larger, standalone HTML file. Keep exactly the same driver and camera settings.
 
 ```powershell
-python -B tools/playtest.py 211 --land-study --archive out/previous/preview22.zip
-python -B tools/playtest.py 212 --land-study --archive out/previous/preview23final.zip
-python -B tools/land_review.py 211 212 --name Realism --linked
+python -B tools/playtest.py 211 --land-study --archive out/previous/preview23final.zip
+python -B tools/playtest.py 212 --land-study --archive out/previous/preview24final.zip
+python -B tools/land_review.py 211 212 --name Foundry --linked
 ```
 
-Inspect the log for block-state parsing warnings as well as compiler errors. Run `tools/surface_checks.py` for the synthetic atlas, wood state filters and distant camera, `tools/botanical_checks.py` for plant coverage, `tools/heat_checks.py` and `tools/lava_checks.py` for thermal detail and `tools/space_checks.py` for the sky. The full discovery command includes these tests. Run `python -B tools/surface_bench.py` separately for a paired GPU timing of close-up pigment and relief. The three detail levels alternate order in batches. The independent draw uses a synthetic 16 × 16 sprite and fills a 2560 × 1440 framebuffer with one surface. It excludes scene geometry, shadows, motion and post-processing.
+In the viewer, choose Spruce and stone or Wildflowers for synchronized close-ups. Drag the divider across the grain or the turf at the same scale. Full frame returns to the whole capture. Switching scenes resets the framing.
+
+Inspect the log for block-state parsing warnings as well as compiler errors. Run `tools/surface_checks.py` for the synthetic atlas, wood state filters and distant camera, `tools/botanical_checks.py` for plant coverage, `tools/heat_checks.py` and `tools/lava_checks.py` for thermal detail and `tools/space_checks.py` for the sky. The full discovery command includes these tests. Run `python -B tools/surface_bench.py` separately for a paired GPU timing of close-up pigment and relief. The Preview 23 procedural path and Foundry Natural and Fine alternate order in batches. To isolate the new texture in game, repeat the 212 command with a fresh number and add `--land-detail --land-option HN_FOUNDRY=0`. Pass that number to `land_review.py` with `--detail`. The independent draw uses a synthetic 16 × 16 sprite and fills a 2560 × 1440 framebuffer with one surface. It excludes scene geometry, shadows, motion and post-processing.
 
 Use fresh run numbers. The first two archives in these examples live under the local `out/previous` directory. Replace their paths if needed. A comparator requires matching scene-driver hashes. Capture both sides with the same checkout. The land route freezes game time, sets Daylight film and fixed exposure, and leaves the default 16 × 16 grid intact. Each run uses a fresh single-player test world. The events route switches its disposable test player to Creative to equip items.
 

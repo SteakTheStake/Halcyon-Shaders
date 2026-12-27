@@ -15,7 +15,8 @@ small,.tag,.meta,#index,.railhead{font:12px/1.35 Consolas,monospace;text-transfo
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:24px}
 #photo{position:relative;aspect-ratio:16/9;background:#182126;overflow:hidden;border-radius:5px;--split:28%;isolation:isolate}
 #photo img,#slide{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0}
-#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#photo img{transform-origin:0 0;transform:var(--zoom,none)}
+#leftFrame{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
 #line{position:absolute;left:var(--split);height:100%;width:2px;background:#fff;transform:translate(-50%);box-shadow:0 0 4px #1117}
 #line:after{content:'‹  ›';position:absolute;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;font:24px/39px Georgia;text-align:center;color:#122329;white-space:pre;background:white;box-shadow:0 2px 10px #121b2340}
 #slide{opacity:0;cursor:ew-resize}#photo:focus-within{outline:2px solid var(--mint);outline-offset:3px}
@@ -26,6 +27,10 @@ button{appearance:none;border:none;background:none;font:inherit;color:inherit;cu
 .actions{gap:0;background:#192225;border:1px solid var(--line);border-radius:4px;overflow:hidden;flex-shrink:0}
 .actions button{font-size:13px;padding:6px 16px;color:#c2cfd2}.actions button:hover,nav button:hover{background:#253336}
 .actions button[aria-pressed=true]{color:var(--mint);background:#27423e}
+#focus:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:10px}
+#focus button{font-size:13px;border-radius:4px;padding:6px 10px;color:#c2cfd2}
+#focus button:hover{background:#253336}
+#focus button[aria-pressed=true]{color:var(--mint);background:#27423e}
 .caption{padding:18px 0;gap:18px;align-items:flex-start}h2{font-size:27px;letter-spacing:-.4px}
 p{margin:6px 0 0;color:#c1cdd0;max-width:69ch}#times{text-align:right;white-space:nowrap;color:#d9e5e4;font-size:13px;line-height:1.75}
 #times b{color:var(--mint);font-weight:500}
@@ -64,7 +69,7 @@ main{width:94vw}header{padding:15px 0;margin-bottom:13px}.identity{gap:9px}.iden
 <div class="layout">
 <section>
 <div id="photo">
-<img id="right" alt=""><img id="left" alt="">
+<img id="right" alt=""><div id="leftFrame"><img id="left" alt=""></div>
 <span class="tag" id="base">@@BASE@@</span><span class="tag" id="pack">@@CURRENT@@</span>
 <div aria-hidden="true" id="line"></div>
 <input id="slide" aria-label="Percentage of image with @@BASE@@" type="range" min="0" max="100" value="36">
@@ -73,6 +78,7 @@ main{width:94vw}header{padding:15px 0;margin-bottom:13px}.identity{gap:9px}.iden
 <span id="index"></span><small>Drag to compare</small>
 <div class="actions"><button data-x="100">@@BASE@@</button><button data-x="50">Split</button><button data-x="0">@@CURRENT@@</button></div>
 </div>
+<div id="focus" role="group" aria-label="Inspect material details" hidden></div>
 <div class="caption" aria-live="polite"><div><h2 id="title"></h2><p id="note"></p></div><div id="times"></div></div>
 <div class="key" @@KEY@@>
 <strong>@@CURRENT@@ arrows point downstream</strong>
@@ -124,8 +130,30 @@ function showAir(v){
   el("now").setAttribute("points",line(response));
   el("cursor").setAttribute("d","M"+(1000*v.tick/last)+",0V100");
 }
+function showDetails(details){
+  const group=el("focus"), photo=el("photo");
+  group.replaceChildren();
+  group.hidden=!details;
+  photo.style.setProperty("--zoom","none");
+  if(!details)return;
+  // Both captures are 1600 by 900. Keep the clipping edge on the frame
+  // and transform both images together, independent of the wipe position.
+  const offset=(center,scale)=>Math.max(1-scale,Math.min(0,0.5-center*scale))*100;
+  for(const [label,x,y,scale] of [["Full frame",800,450,1],...details]){
+    const btn=document.createElement("button");
+    btn.textContent=label;
+    btn.setAttribute("aria-pressed",scale===1);
+    btn.onclick=()=>{
+      const a=offset(x/1600,scale), b=offset(y/900,scale);
+      photo.style.setProperty("--zoom",scale===1?"none":"translate("+a+"%,"+b+"%) scale("+scale+")");
+      Array.from(group.children).forEach(node=>node.setAttribute("aria-pressed",node===btn));
+    };
+    group.append(btn);
+  }
+}
 function show(i){
   const v=views[i];
+  showDetails(v.details);
   el("left").src=v.off;el("right").src=v.on;
   el("left").alt=v.name+" with @@BASE@@";el("right").alt=v.name+" with @@CURRENT@@";
   el("title").textContent=v.name;el("note").textContent=v.note;

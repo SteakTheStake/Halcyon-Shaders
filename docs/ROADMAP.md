@@ -4,9 +4,16 @@
 
 ## Material realism
 
-Preview 23 targets the difference between a flat block texture and a surface that catches the light. Use [the paired views](../out/Realism.html) and [surface controls](LAND.md#reading-the-surface). Start with the post and its end grain, then look across the meadow in rain, across the darker lava rafts and toward the shadow on the rings.
+Preview 24 introduces [Foundry Materials and Fields](FOUNDRY.md). Blood generates one reusable field per material family. The shader reads bounded slope, pigment and mask data for nearby rock, wood, grass and sediment. Compare [the 14 matched views](../out/Foundry.html) with Preview 23. Check the two axes of the log, then the grass and the sunlit sand. Keep the [Preview 23 comparison](../out/Realism.html) for the earlier foliage, lava and orbit changes.
 
-The next visual review needs a walk past a tree at the 12-block transition, a grazing pass along grass and a real resource pack with 16-pixel plants and higher-resolution rock. Repeat that walk with Natural, Fine and Off. Check for boiling along shallow slopes, sliding markings, a floating contact shadow and ragged alpha coverage. Also inspect a large continuous cliff across the mirrored detail boundary. A synthetic distant-camera test cannot measure temporal shimmer in play.
+### Foundry acceptance
+
+- [x] Repeat the bake with Blood, verify the checked-in bytes, validate tile wrap on the GPU and preserve the procedural setting.
+- [x] Remove the visible weave from the first turf experiment and break up the cellular outlines on rock. Compare both versions in the quarry and meadow. Benchmark both detail settings against the procedural path.
+- [ ] Test a walk at grazing angles, including the distant transition and a long cliff. Check for flicker at the edge of the close detail band before widening it.
+- [ ] Compare mixed 16-pixel and high-resolution resource packs with authored LabPBR normals. Verify that original block colors and surface maps win whenever the material is authored.
+
+Walk past a tree at the 12-block foliage transition with Natural, Fine and Off. Check for boiling along shallow slopes, sliding markings, a floating contact shadow and ragged alpha coverage. Also inspect a large continuous cliff across the mirrored detail boundary. A synthetic distant-camera test cannot measure temporal shimmer in play.
 
 ## Land, light and photography
 

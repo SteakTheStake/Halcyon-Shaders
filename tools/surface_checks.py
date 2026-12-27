@@ -1,11 +1,13 @@
-"""Close-up terrain probes. Use the production shader on a synthetic atlas."""
+"""Close-up terrain probes with synthetic sprites and the production detail atlas."""
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
 from tools.study import TRIANGLE, expand, gl
+from tools.surface_fixture import FOUNDRY, foundry_texture, surface_variant
 import numpy as np
 
 
@@ -68,6 +70,8 @@ class SurfaceChecks(unittest.TestCase):
         atlas[15, 15] = (1., 0., 0., .1)
         cls.atlas = ctx.texture((32, 32), 4, atlas.tobytes(), dtype="f4")
         cls.addClassCleanup(cls.atlas.release)
+        cls.foundry = foundry_texture(ctx)
+        cls.addClassCleanup(cls.foundry.release)
         cls.targets = [ctx.texture((256, 256), 4, dtype="f4") for _ in range(2)]
         for target in cls.targets:
             cls.addClassCleanup(target.release)
@@ -78,20 +82,24 @@ class SurfaceChecks(unittest.TestCase):
         src += "layout(location=0) out vec4 result;\n"
         src += "\n".join(expand(ROOT / "shaders/lib" / (name+".glsl"))
                          for name in ("settings", "environment", "relief", "surface"))
-        for detail in (1, 2):
-            frag = src.replace("#define HN_SURFACE_DETAIL 1", "#define HN_SURFACE_DETAIL "+str(detail))
+        cls.source = src
+        for detail, enabled in ((1, 0), (1, 1), (2, 1)):
+            frag = surface_variant(src, detail, enabled)
             pg = ctx.program(vertex_shader=TRIANGLE, fragment_shader=frag+BODY)
+            if enabled:
+                pg["hnFoundry"].value = 1
             vao = ctx.vertex_array(pg, [])
-            cls.programs[detail] = pg, vao
+            cls.programs[detail, enabled] = pg, vao
             cls.addClassCleanup(pg.release)
             cls.addClassCleanup(vao.release)
 
-    def draw(self, kind, step=.002, detail=1, camera=(0., 0., 0.), **options):
-        program, vao = self.programs[detail]
+    def draw(self, kind, step=.002, detail=1, camera=(0., 0., 0.), foundry=1, missing=False, **options):
+        program, vao = self.programs[detail, foundry]
         for key, value in dict(filtered=False, authored=False, extent=.25, materialID=kind,
                                footprint=step, cameraPosition=camera, gtexture=0).items():
             program[key].value = options.get(key, value)
         self.atlas.use(0)
+        (self.atlas if missing else self.foundry).use(1)
         self.fb.use()
         vao.render(vertices=3)
         c, n = [np.frombuffer(t.read(), "f4").reshape(256, 256, 4) for t in self.targets]
@@ -99,6 +107,72 @@ class SurfaceChecks(unittest.TestCase):
         np.testing.assert_allclose(n[:, :, 3], 1., atol=2.e-6)
         self.assertTrue((n[:, :, 2] > 0).all())
         return c[:, :, :3], n[:, :, :3]
+
+    def test_foundry_layout_and_wrapping(self):
+        # Cross both seams of each tile, with one axis beyond 1 and one below 0.
+        frag = surface_variant(self.source, 1, 1) + """
+uniform ivec2 tile;
+uniform float shift;
+void main() {
+    vec2 uv=(gl_FragCoord.xy-128.0-shift)/512.0+vec2(1,0);
+    result=hnFoundrySample(tile,uv);
+}
+"""
+        pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=frag)
+        self.addCleanup(pg.release)
+        vao = self.ctx.vertex_array(pg, [])
+        self.addCleanup(vao.release)
+        self.foundry.use(1)
+        pg["hnFoundry"].value = 1
+        self.fb.use()
+        data = np.frombuffer(FOUNDRY.read_bytes(), "u1").reshape(1024, 1024, 4)
+        i = np.arange(-128, 128)
+        for x, y in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            pg["tile"].value = (x, y)
+            tile = data[y*512:(y+1)*512, x*512:(x+1)*512]
+            for shift in (0., .5):
+                pg["shift"].value = shift
+                vao.render(vertices=3)
+                actual = np.frombuffer(self.targets[0].read(), "f4").reshape(256, 256, 4)
+                # A sample on the corner averages four texels from the same quadrant.
+                offsets = (0, -1) if shift else (0,)
+                taps = [tile[np.ix_((i+dy)%512, (i+dx)%512)] for dy in offsets for dx in offsets]
+                expected = np.mean(taps, axis=0) / 255.
+                np.testing.assert_allclose(actual, expected, atol=1.e-6, err_msg=str((x, y, shift)))
+
+    def test_foundry_changes_relief_and_preserves_fallback(self):
+        for kind in (110, 111, 115, 135):
+            old = self.draw(kind, foundry=0)
+            fallback = self.draw(kind, missing=True)
+            current = self.draw(kind)
+            for baseline, absent in zip(old, fallback):
+                np.testing.assert_allclose(absent, baseline, atol=2.e-6, err_msg=str(kind))
+            self.assertGreater(np.mean(abs(current[1]-old[1])), .001, kind)
+
+    def test_foundry_footprint_fade(self):
+        # Invert only the detail atlas to isolate its contribution from the
+        # broad relief that should still be visible past 0.016 blocks/pixel.
+        inverted = np.bitwise_not(np.frombuffer(FOUNDRY.read_bytes(), "u1"))
+        other = self.ctx.texture((1024, 1024), 4, inverted.tobytes(), dtype="f1")
+        self.addCleanup(other.release)
+        for detail in (1, 2):
+            for step in (.009, .013, .0159, .016, .024):
+                with self.subTest(detail=detail, footprint=step):
+                    original = self.draw(110, step, detail)
+                    with patch.object(self, "foundry", other):
+                        changed = self.draw(110, step, detail)
+                    # Bound the largest color or normal jump, even on a single pixel.
+                    peak = max(np.max(abs(a-b)) for a, b in zip(original, changed))
+                    if step == .009:
+                        near = peak
+                        self.assertGreater(peak, .01)
+                    elif step == .013:
+                        self.assertLess(peak, .8*near)
+                        self.assertGreater(peak, .1*near)
+                    elif step < .016:
+                        self.assertLess(peak, .001)
+                    else:
+                        self.assertLess(peak, 2.e-6)
 
     def test_atlas_border_and_cutout(self):
         c, _ = self.draw(110, filtered=True)
@@ -131,7 +205,7 @@ class SurfaceChecks(unittest.TestCase):
         c, n = self.draw(139)
         bark, _ = self.draw(142)
         self.assertGreater(np.mean(abs(c-bark)), .013)
-        program, _ = self.programs[1]
+        program, _ = self.programs[1, 1]
         program["offset"].value = (131072., -131072., 0.)
         try:
             distant = self.draw(139, camera=(131072., -131072., 0.))

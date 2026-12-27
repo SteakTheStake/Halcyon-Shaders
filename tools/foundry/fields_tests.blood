@@ -1,0 +1,8 @@
+namespace foundry
+
+test "noise closes on both seams even at negative coordinates" {
+    let a = noise(-0.125, 0.625, 31, 17, 9)
+    assert a == noise(0.875, -0.375, 31, 17, 9)
+    assert a != noise(0.875, -0.375, 31, 17, 11)
+    assert ramp(0.0, 0.8, 2.0) == 1.0
+}

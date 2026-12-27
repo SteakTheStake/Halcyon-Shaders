@@ -54,6 +54,7 @@
 const int shadowMapResolution = 4096; // [1024 2048 3072 4096 6144 8192]
 const float shadowDistance = 128.0; // [64.0 96.0 128.0 160.0]
 const float sunPathRotation = -25.0;
+#define HN_FOUNDRY 1 // [0 1]
 #define HN_SURFACE_DETAIL 1 // [0 1 2]
 #define HN_PATINA 1 // [0 1 2]
 #define HN_VEGETATION 1 // [0 1 2]

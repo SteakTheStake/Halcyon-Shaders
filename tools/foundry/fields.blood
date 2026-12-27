@@ -1,0 +1,72 @@
+namespace foundry
+
+// One unit is one tile. Every octave closes on an integer cell count.
+priv fn unit(x: f64) -> f64 {
+    std.num.clamp(x, 0.0, 1.0)
+}
+
+priv fn fade(x: f64) -> f64 {
+    x * x * (3.0 - 2.0 * x)
+}
+
+priv fn ramp(low: f64, high: f64, x: f64) -> f64 {
+    fade(unit((x - low) / (high - low)))
+}
+
+priv fn blend(a: f64, b: f64, t: f64) -> f64 {
+    a + t * (b - a)
+}
+
+// Deterministic lattice jitter. Only this mixer wraps on overflow.
+@overflow(wrap)
+priv fn jitter(x: u64, y: u64, seed: u64) -> f64 {
+    let h = x * 26370157 + y * 54187751 + seed * 92581631
+    h = (h ^ (h >> 15)) * 84737473
+    h = (h ^ (h >> 23)) * 61083649
+    ((h ^ (h >> 31)) % 65536).to_f64() / 65536.0
+}
+
+priv fn noise(x: f64, y: f64, nx: u64, ny: u64, seed: u64) -> f64 {
+    let a = (x - x.floor()) * nx.to_f64()
+    let b = (y - y.floor()) * ny.to_f64()
+    let i = a.floor().to_u64() % nx
+    let j = b.floor().to_u64() % ny
+    let k = (i + 1) % nx
+    let l = (j + 1) % ny
+    let t = fade(a - a.floor())
+    blend(blend(jitter(i, j, seed), jitter(k, j, seed), t),
+          blend(jitter(i, l, seed), jitter(k, l, seed), t), fade(b - b.floor()))
+}
+@derive(Copy)
+priv struct Cell {
+    priv radius: f64,
+    priv gap: f64,
+    priv tone: f64,
+}
+
+// Two nearest sites distinguish the dark seam between flakes from the
+// rounded center of a grain. Wrap the seed, never the distance vector.
+priv fn cells(x: f64, y: f64, nx: u64, ny: u64, seed: u64) -> Cell {
+    let a = (x - x.floor()) * nx.to_f64()
+    let b = (y - y.floor()) * ny.to_f64()
+    let first = 9.0
+    let second = 9.0
+    let tone = 0.0
+    for v in 0..3 {
+        let j = (b.floor().to_u64() + ny + v - 1) % ny
+        for u in 0..3 {
+            let i = (a.floor().to_u64() + nx + u - 1) % nx
+            let dx = u.to_f64() - 0.85 + 0.70 * jitter(i, j, seed) - (a - a.floor())
+            let dy = v.to_f64() - 0.85 + 0.70 * jitter(i, j, seed + 1) - (b - b.floor())
+            let d = dx * dx + dy * dy
+            if d < first {
+                second = first
+                first = d
+                tone = jitter(i, j, seed + 2)
+            } else if d < second {
+                second = d
+            }
+        }
+    }
+    Cell { radius: first.sqrt(), gap: second.sqrt() - first.sqrt(), tone }
+}

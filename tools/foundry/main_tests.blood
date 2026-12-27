@@ -1,0 +1,14 @@
+namespace foundry
+
+test "derivatives never cross a tile boundary" {
+    assert neighbor(0, 511) == 511
+    assert neighbor(511, 1) == 0
+    assert neighbor(512, 511) == 1023
+    assert neighbor(1023, 1) == 512
+}
+
+test "byte encoding clips extremes and rounds to nearest" {
+    assert encode(-0.15) == 0
+    assert encode(0.5) == 128
+    assert encode(1.25) == 255
+}

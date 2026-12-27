@@ -1,0 +1,108 @@
+namespace foundry
+
+@derive(Copy)
+priv struct Surface {
+    priv height: f64,
+    priv pigment: f64,
+    priv mask: f64,
+}
+
+priv fn stone(x: f64, y: f64) -> Surface {
+    let bed = noise(x, y, 5, 9, 21) - 0.5
+    let chips = noise(x, y, 31, 43, 33) - 0.5
+    let crystal = noise(x, y, 181, 177, 3) - 0.5
+    let u = x + 0.066 * bed + 0.017 * chips + 0.005 * crystal
+    let v = y + 0.042 * noise(x, y, 7, 5, 92) + 0.011 * chips
+    let slab = cells(u, v, 8, 13, 51)
+    let dust = cells(u, v, 85, 91, 14)
+    let exposed = ramp(0.38, 0.76, noise(x, y, 11, 13, 42) + crystal * 0.47 + chips * 0.42)
+    let joint = (1.0 - ramp(0.008, 0.084, slab.gap)) * exposed
+    let face = (slab.tone - 0.5) * ramp(0.01, 0.21, slab.gap)
+    let mica = (dust.tone - 0.5) * ramp(0.0, 0.32, dust.gap)
+    let relief = 0.5 + 0.28 * bed + 0.28 * face + 0.26 * chips + 0.23 * mica - 0.23 * joint
+    Surface {
+        height: relief + 0.15 * crystal,
+        pigment: relief + 0.20 * mica + 0.19 * crystal,
+        mask: 0.32 + 0.54 * bed + 0.60 * mica - 0.22 * joint,
+    }
+}
+
+// A partial split can run much farther along a fibre than across it.
+// Displace all scales around the same inclusions so the fibres bend together.
+priv fn timber(x: f64, y: f64) -> Surface {
+    let burl = cells(x, y, 4, 3, 91)
+    let knot = (1.0 - ramp(0.02, 0.34, burl.radius)) * ramp(0.45, 0.87, burl.tone)
+    let u = x + 0.044 * (noise(x, y, 7, 4, 27) - 0.5) + 0.022 * knot
+    let core = noise(u, y, 25, 5, 88) - 0.5
+    let q = u + 0.009 * core + 0.003 * noise(u, y, 57, 9, 89)
+    let fibre = noise(q, y, 83, 14, 13) - 0.5
+    let trace = noise(q, y, 212, 39, 91) - 0.5
+    let split = ramp(0.19, 0.46, -fibre + 0.34 * trace - 0.31 * core)
+    let check = ramp(0.15, 0.42, trace + fibre * 0.37 - core * 0.2) * ramp(0.30, 0.56, noise(q, y, 81, 31, 10))
+    let h = 0.54 + 0.25 * core + 0.36 * fibre + 0.21 * trace - 0.24 * split - 0.26 * check
+    Surface { height: h, pigment: h - 0.28 * knot, mask: 0.50 + core - 0.27 * split }
+}
+
+// Place blades at jittered sites and project each point into its own
+// leaf frame. Vary bearing, arc and length within a tuft. The widest
+// possible footprint fits inside the one-cell border of this search.
+priv fn blades(x: f64, y: f64, seed: u64, lean: f64) -> f64 {
+    let a = (x - x.floor()) * 57.0
+    let b = (y - y.floor()) * 57.0
+    let ridge = 0.0
+    for v in 0..3 {
+        let j = (b.floor().to_u64() + 56 + v) % 57
+        for u in 0..3 {
+            let i = (a.floor().to_u64() + 56 + u) % 57
+            let dx = a - a.floor() + 0.9 - u.to_f64() - 0.80 * jitter(i, j, seed)
+            let dy = b - b.floor() + 0.9 - v.to_f64() - 0.80 * jitter(i, j, seed + 1)
+            let nx = jitter(i, j, seed + 2) - 0.5 + lean * 0.55
+            let ny = jitter(i, j, seed + 3) - 0.44
+            let length = (nx * nx + ny * ny + 0.000001).sqrt()
+            let t = (dx * nx + dy * ny) / length / (0.83 + 1.0 * jitter(i, j, seed + 4)) + 0.5
+            if t > 0.0 && t < 1.0 {
+                let arc = (jitter(i, j, seed + 5) - 0.5) * (t * (1.0 - t) - 0.12)
+                let d = ((dy * nx - dx * ny) / length + arc).abs()
+                let w = 0.15 - 0.10 * t
+                let edge = (1.0 - ramp(w * 0.19, w, d)) * ramp(0.0, 0.21, t) * (1.0 - ramp(0.68, 1.0, t))
+                ridge = std.num.max(ridge, edge * (0.66 + 0.34 * jitter(i, j, seed + 6)))
+            }
+        }
+    }
+    ridge
+}
+
+priv fn turf(x: f64, y: f64) -> Surface {
+    let tuft = noise(x, y, 17, 16, 12) - 0.5
+    let q = x + 0.013 * tuft
+    let fresh = std.num.max(blades(q, y, 71, tuft), blades(q, y, 122, tuft))
+    let dry = std.num.max(blades(x, y, 38, tuft), blades(x, y, 12, tuft))
+    let roots = noise(q, y, 137, 151, 19) - 0.5
+    let h = 0.30 + tuft * 0.30 + 0.51 * fresh + 0.36 * dry + 0.19 * roots
+    Surface { height: h, pigment: h + roots * 0.12, mask: 0.49 + 0.53 * dry - 0.38 * fresh + 0.61 * tuft }
+}
+
+priv fn sediment(x: f64, y: f64) -> Surface {
+    let bank = noise(x, y, 11, 13, 13) - 0.5
+    let fine = noise(x, y, 235, 237, 6) - 0.5
+    let silt = noise(x, y, 55, 61, 11) - 0.5
+    let grain = cells(x, y, 154, 149, 34)
+    let chip = cells(x + silt * 0.006, y, 39, 45, 55)
+    let stone = (1.0 - ramp(0.15, 0.38, chip.radius)) * ramp(0.55, 0.88, chip.tone + bank * 0.38)
+    let bead = (1.0 - ramp(0.08, 0.48, grain.radius)) * (0.4 + 0.6 * grain.tone)
+    let h = 0.41 + bank * 0.21 + silt * 0.23 + fine * 0.18 + bead * 0.29 + stone * 0.24
+    Surface {
+        height: h,
+        pigment: h + 0.36 * (grain.tone - 0.5) * ramp(0.0, 0.27, grain.gap) - 0.40 * stone,
+        mask: 0.48 + 0.46 * bank + 0.36 * silt + 0.40 * stone,
+    }
+}
+
+priv fn sample(tile: u64, x: f64, y: f64) -> Surface {
+    match tile {
+        0 => stone(x, y),
+        1 => timber(x, y),
+        2 => turf(x, y),
+        _ => sediment(x, y),
+    }
+}

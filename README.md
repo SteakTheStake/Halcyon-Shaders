@@ -1,12 +1,16 @@
 # Halcyon Native
 
-**Development Preview 23** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 24** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
-## New in Preview 23
+## New in Preview 24
 
-Look closely at cut logs, sand, snow and rock in sunlight. **Terrain Microstructure** reconstructs full 16-pixel faces and gives them material-specific relief. Natural is the default. Fine adds smaller grains. Off restores the original texel edges. The effect requires Natural Relief and skips authored LabPBR materials.
+**Foundry Materials** adds chipped rock, split wood fibres, overlapping turf and fine sediment to close terrain. Try a stripped log beside an ordinary log and follow the grain around the cut. Under Materials, switch Baked to Procedural for the Preview 23 treatment. Procedural Terrain Relief and Terrain Microstructure control both paths. The shader ZIP includes the [original texture](docs/FOUNDRY.md). Only artists rebuilding it need Blood.
+
+## Preview 23
+
+Look closely at cut logs, sand, snow and rock in sunlight. **Terrain Microstructure** reconstructs full 16-pixel faces and gives them material-specific relief. Natural is the default. Fine adds smaller grains. Off restores the original texel edges. The effect requires Procedural Terrain Relief and skips authored LabPBR materials.
 
 Daylight color now protects neutral highlights and controls very saturated foliage. The Nether has cooling lava rafts with thin incandescent breaks. In the End, look for the dark limb of the planet through translucent rings.
 

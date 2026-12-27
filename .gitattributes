@@ -1,2 +1,3 @@
 # The pack builder embeds README.md byte for byte.
 * text=auto eol=lf
+shaders/textures/foundry.bin binary

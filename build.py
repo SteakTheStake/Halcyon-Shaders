@@ -8,6 +8,8 @@ ROOT=Path(__file__).resolve().parent
 SOURCE=ROOT/'shaders'
 OUT=ROOT/'out'
 PACK='Halcyon-Native.zip'
+FOUNDRY='textures/foundry.bin'
+FOUNDRY_BYTES=1024*1024*4  # Headerless RGBA8, no mip chain on disk.
 WORLDS={'world0':'OVERWORLD','world1':'END','world-1':'NETHER'}
 GEOMETRY={
     'basic':'BASIC UNLIT','textured':'UNLIT','textured_lit':'PARTICLE',
@@ -47,12 +49,27 @@ def programs():
             for suffix,template,stage in [('vsh',vert,'vert'),('fsh',frag,'frag')]:
                 yield f'shaders/{directory}/{name}.{suffix}',(header+f'#include "/program/{template}.{stage}.glsl"\n').encode()
 
+def check_source(path, source):
+    if path.is_symlink() or not path.resolve().is_relative_to(source):
+        raise ValueError(f'Unexpected external input {path}')
+
+def read_foundry(source):
+    path=source/FOUNDRY
+    check_source(path,source)
+    if not path.is_file():
+        raise ValueError(f'Missing required Foundry terrain atlas: {path}')
+    data=path.read_bytes()
+    if len(data)!=FOUNDRY_BYTES:
+        raise ValueError(f'{path}: expected {FOUNDRY_BYTES} bytes (1024x1024 RGBA8), got {len(data)}')
+    return data
+
 def content():
     files=dict(programs())
+    # Keep the binary allowlist separate from UTF-8 newline normalization.
+    files['shaders/'+FOUNDRY]=read_foundry(SOURCE)
     for pattern in ['lib/*.glsl','program/*.glsl','voxy/*.glsl','world0/voxy*.glsl','world0/voxy.json','lang/*.lang','particle.properties','item.properties','block.properties','shaders.properties']:
         for p in sorted(SOURCE.glob(pattern)):
-            if p.is_symlink() or not p.resolve().is_relative_to(SOURCE):
-                raise ValueError(f'Unexpected external input {p}')
+            check_source(p,SOURCE)
             files[p.relative_to(ROOT).as_posix()]=p.read_text(encoding='utf8').encode()
     files['README.md']=(ROOT/'README.md').read_bytes()
     return files

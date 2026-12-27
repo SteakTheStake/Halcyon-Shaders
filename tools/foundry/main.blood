@@ -1,0 +1,51 @@
+namespace foundry
+
+priv fn encode(x: f64) -> u8 {
+    (unit(x) * 255.0 + 0.5).floor().to_u8()
+}
+
+// Wrap derivatives within each tile even at the central four-way junction.
+priv fn neighbor(index: u64, offset: u64) -> u64 {
+    index / 512 * 512 + (index + offset) % 512
+}
+
+priv fn bake() -> Vec<u8> {
+    let plane = Vec.with_capacity<Surface>(1048576)
+    for y in 0..1024 {
+        for x in 0..1024 {
+            let u = ((x % 512).to_f64() + 0.5) / 512.0
+            let v = ((y % 512).to_f64() + 0.5) / 512.0
+            plane.push(sample(x / 512 + 2 * (y / 512), u, v))
+        }
+    }
+    let raw = Vec.with_capacity<u8>(4194304)
+    for y in 0..1024 {
+        let row = 1024 * y
+        let below = 1024 * neighbor(y, 511)
+        let above = 1024 * neighbor(y, 1)
+        for x in 0..1024 {
+            let dx = plane[row + neighbor(x, 1)].height - plane[row + neighbor(x, 511)].height
+            let dy = plane[above + x].height - plane[below + x].height
+            // Crossing blades have much steeper edges than rock and silt.
+            let scale = if x < 512 && y >= 512 { 0.75 } else { 1.30 }
+            raw.push(encode(0.5 + dx * scale))
+            raw.push(encode(0.5 + dy * scale))
+            raw.push(encode(plane[row + x].pigment))
+            raw.push(encode(plane[row + x].mask))
+        }
+    }
+    raw
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.write_out("Usage: foundry OUTPUT.bin\n")?
+            return 2
+        }
+        let pixels = bake()
+        std.sys.Fs.write(args[0], pixels)?
+        0
+    }
+}

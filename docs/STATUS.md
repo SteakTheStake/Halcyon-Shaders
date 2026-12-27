@@ -1,3 +1,49 @@
+# Halcyon Native Preview 24
+
+[Compare 14 scenes](../out/Foundry.html) · [Foundry source and controls](FOUNDRY.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Native ZIP](../out/previous/preview24final.zip)
+
+The 223-file archive has SHA-256 `304ffa381263ad2d3532d572c4b02a7c4c6e752db28182b134178b8481ad93a9`. Preview 24 ships a 1,024 × 1,024 RGBA8 atlas of original terrain fields. Baked is the new default for **Foundry Materials**. The Procedural option keeps the Preview 23 path. High, Natural microstructure, the 16 × 16 grid, rounded cube planet, water and clouds are unchanged. Blood runs only at authoring time. The toolchain stays outside the 4,061,334-byte ZIP. Evidence under `out/` is local.
+
+## What changed in game
+
+The isolated Iris client used matching camera positions, weather commands, eight chunks, fixed exposure and Daylight film. The [Preview 23 baseline](../out/play-125/results.json) and [Preview 24 run](../out/play-127/results.json) share the same scene driver. The viewer checked the match and a script exercised all 14 scene buttons and three split settings. Chrome loaded both original frames and kept all seven close-ups aligned at 1,440 × 950 and 390 × 844. Individual animation phases can differ.
+
+- In the quarry, compare the [old logs and stone](../out/play-125/frames/quarry.png) with the [new ones](../out/play-127/frames/quarry.png). Timber carries longer splits, cut faces retain growth rings, and stone has broken joints with small chips. The upper edge of the upright post and the pixelated lantern still give away the block geometry.
+- The [first bake](../out/play-126/frames/wildflowers.png) had a woven pattern on sunlit grass. Independent leaf bearings and curvature replaced it in the [second bake](../out/play-127/frames/wildflowers.png). The flowers retain their crossed mesh. The [first quarry](../out/play-126/frames/quarry.png) also showed regular polygons, so the second bake interrupts more of the seams.
+- In the [fixed display regions](../out/regions24.log), average RGB over the right stone face changed from (132.6, 133.2, 129.9) to (132.7, 133.2, 129.9). The 95th percentile of adjacent horizontal luminance differences rose from 8.00 to 13.72 on stone and 4.86 to 6.00 on sand. This measures local contrast. Visual quality still needs judging in motion.
+
+The [same ZIP with Foundry set to Procedural](../out/play-128/results.json) completed the full route. [Compare the setting](../out/FoundryDetail.html) with Baked on the left and Procedural on the right. The [mean absolute differences](../out/control24.log) between Preview 23 and this control were 0.95–1.23 RGB levels in the three quarry regions and 1.08–2.56 on the two turf patches, on a scale of 0–255. These are separate sessions. The synthetic missing-texture test isolates the fallback without animation or game noise.
+
+## Cost on the RTX 3070
+
+The [isolated surface test](../out/surface-bench27.log) fills a 2,560 × 1,440 target with one material and alternates treatment order. Values are median GPU milliseconds over 96 draws per setting. It excludes geometry, shadows and post-processing. The first column runs the procedural code path compiled into Preview 24.
+
+| Surface | Procedural | Baked Natural | Baked Fine |
+| --- | ---: | ---: | ---: |
+| Granite | 0.3062 | 0.2796 | 0.3041 |
+| Timber | 0.3574 | 0.2744 | 0.3011 |
+| Turf | 0.3430 | 0.2765 | 0.3011 |
+| Sand | 0.2949 | 0.2714 | 0.2939 |
+| Petals, unchanged control | 0.1234 | 0.1280 | 0.1224 |
+
+In-game stationary GPU measurements below show median / 95th / 99th percentile in milliseconds after 24 warm-ups and 96 timed draws at 2,560 × 1,440.
+
+| Scene | Preview 23, run 125 | Preview 24, run 127 |
+| --- | --- | --- |
+| Wildflowers | 7.917 / 10.078 / 12.248 | 6.524 / 8.755 / 9.310 |
+| Vault | 6.011 / 8.362 / 10.720 | 5.762 / 8.153 / 9.029 |
+| Caldera | 5.210 / 7.136 / 8.190 | 4.901 / 7.071 / 8.130 |
+
+The integrated server logged tick delays. The sessions ran sequentially and system load varied. These measurements cannot establish a general frame rate improvement. The extra raw texture costs 4 MiB before any driver overhead.
+
+## Verification
+
+[Blood](../out/blood24.log) passed four tests, check, lint and release compilation. Two fresh bakes matched the checked-in file byte for byte. All [185 regression tests](../out/full27.log) and [10 pack checks](../out/pack24final.log) passed. [Terrain probes](../out/surface27.log) checked tile isolation, fallback, axis orientation, distant camera stability and the end of the detail fade. The focused lighting, material, sky and optical suites passed separately. [Offscreen studies](../out/study27.log), [cascade tests](../out/cascade27.log) and [atmospheric comparisons](../out/bench27.log) completed.
+
+[Hardware checks](../out/matrix26.log) passed 53 cases with 2,735 program instances and 1,034 unique driver links. The five quality levels, Foundry Off and Fine, LabPBR and relief bypass were included. The [Distant Horizons default](../out/matrix26-basic.log) linked 51 programs. The captures used ordinary terrain. A true mixed-resolution resource pack, a long continuous cliff and a moving grazing-angle pass remain open tests.
+
+The staged tree rebuilt the exact tested ZIP. The MintRay-Lab installer verified the installed archive and [backed up Preview 23](../out/previous/2026-12-27_12-50-46_554556838265.zip). Iris selection and saved options stayed unchanged.
+
 # Halcyon Native Preview 23
 
 [Compare the 14 scenes](../out/Realism.html) · [Surface controls](LAND.md) · [Repeat the run](PLAYTEST.md#land-and-light) · [Native ZIP](../out/previous/preview23final.zip)
