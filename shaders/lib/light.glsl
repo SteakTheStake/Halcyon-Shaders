@@ -50,6 +50,20 @@ vec3 hnVoxelAmbient(vec3 relative, vec3 normal) {
 }
 #endif
 
+#ifdef HN_NETHER
+// The block map reports the strongest source at a corner. A single torch
+// radius makes whole lava lakes go dark a few blocks from the bank. Model
+// that unresolved field with a broader core and a weak, diffuse return.
+// Both terms go to zero at the same boundary as the game's light field.
+vec3 hnNetherBlockLight(float level) {
+    float distanceInBlocks=15.0*(1.0-clamp(level,0.0,1.0));
+    float d2=distanceInBlocks*distanceInBlocks;
+    vec3 nearField=vec3(1.40,0.635,0.242)/(1.0+0.117*d2);
+    vec3 returnLight=vec3(0.224,0.156,0.112)/(1.0+0.023*d2);
+    return (nearField+returnLight)*smoothstep(0.0,0.54,level);
+}
+#endif
+
 vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 sun,
                      vec3 visibility,vec4 optical,vec4 surfaceMaterial,out vec3 keyOnly) {
     keyOnly=vec3(0.0);
@@ -82,7 +96,11 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
     if(metal) diffuse*=optical.a>=0.0 ? 0.0 : 0.17;
     else diffuse*=1.0-f0;
     vec3 glint=vec3(0.0);
-    vec3 lamp=hnBlockLight(light.x);
+    #ifdef HN_NETHER
+        vec3 lamp=hnNetherBlockLight(light.x);
+    #else
+        vec3 lamp=hnBlockLight(light.x);
+    #endif
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_LAMPLIGHT == 1
         if (light.x > 0.0) lamp = hnLocalBlockLight(p,n,light.x,lamp,v,rough,f0,frameTimeCounter,glint);
     #endif
@@ -198,14 +216,33 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         #endif
         fill+=islandSky;
         localIncident+=islandSky;
-    #else
-        vec3 furnace=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),up);
-        vec3 haze=hnLinear(fogColor)*0.29;
-        fill+=furnace+haze;
-        float reflectionUp=0.5+0.5*reflect(-v,n).y;
-        localIncident+=mix(vec3(0.24,0.045,0.011),vec3(0.076,0.057,0.055),reflectionUp)+haze;
-        if(!metal && surfaceMaterial.z>0.0)
-            fill+=vec3(0.24,0.045,0.011)*(0.18*up*surfaceMaterial.z);
+    #elif defined HN_NETHER
+        // A cool ceiling of suspended ash and a warm lower hemisphere.
+        // A slight tilt separates perpendicular walls. Keep it fixed in
+        // world space so the fill stays put when the player turns.
+        vec3 axis=vec3(-0.29,0.907,0.305);
+        vec3 mistColor=hnLinear(fogColor);
+        vec3 haze=mistColor*(0.104/(1.0+2.0*hnLuma(mistColor)));
+        vec3 roof=vec3(0.136,0.189,0.269)+haze;
+        vec3 bed=vec3(0.119,0.059,0.033)+haze;
+        float projection=clamp(0.5+0.5*dot(n,axis),0.0,1.0);
+        vec3 ambient=mix(bed,roof,projection);
+        if(!metal && surfaceMaterial.z>0.0) {
+            // Part of the irradiance arrives through the far face.
+            ambient=mix(ambient,mix(roof,bed,projection),0.29*surfaceMaterial.z);
+        }
+        fill+=ambient;
+        // Use the reflected hemisphere for gloss. Rough finishes average
+        // the two lobes. Keep the metal response on its shared path.
+        float polish=1.0-rough;
+        float reflected=0.5+0.5*dot(reflect(-v,n),axis)*(1.0-rough*rough);
+        vec3 env=mix(bed,roof,clamp(reflected,0.0,1.0));
+        localIncident+=env;
+        if(!metal && (!hnGlowing(kind) || surfaceMaterial.w>0.0)) {
+            float edge=pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)*polish;
+            vec3 rim=mix(f0,vec3(1.0),edge);
+            direct+=env*rim*(0.15+0.67*polish*polish)*open;
+        }
     #endif
     if(metal) {
         float edge=pow(1.0-clamp(dot(n,v),0.0,1.0),5.0)*(1.0-rough);

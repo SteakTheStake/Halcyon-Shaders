@@ -64,6 +64,7 @@ const float sunPathRotation = -25.0;
 #define HN_MOTES 1 // [0 1 2]
 #define HN_CAVERNS 1 // [0 1]
 #define HN_TERRAIN_AIR 1 // [0 1]
+#define HN_NETHER_LIGHT 2 // [0 1 2]
 #define HN_THERMAL 1 // [0 1 2]
 #define HN_ORBIT 1 // [0 1]
 #define HN_ECLIPSE 0 // [0 1 2 3]

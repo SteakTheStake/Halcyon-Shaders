@@ -1,4 +1,12 @@
-# Light on land · Preview 28
+# Light on land · Preview 29
+
+## Fire and basalt
+
+The [Nether viewer](../out/Nether.html) compares the same lake, falls and two-lantern chamber. Select **Moving crust** and drag the time slider to follow the edges of the hot channels between the plates. **Materials → Lava Surface** selects the pack texture, Convection or Fractured Crust. **Lava Radiance** scales the heat from molten rock and magma, including the local light cast on nearby terrain. Start at 1.0. The 0.5 setting leaves more detail in bright flows and casts less light.
+
+**Lighting → Nether Light** controls a grid around the camera. **Surface and Haze** lights stone, steps and airborne haze. **Surface** skips the air samples. **Off** skips the grid and keeps the broader block light and directional ambient shading. The camera can see the effect of emitters up to eight grid steps from their source. The grid has 64 × 32 × 64 cells and fades near its edges. Only geometry submitted before the Nether lighting pass can contribute. A culled wall can leak light and a culled lamp can stop lighting the room.
+
+## Terrain and sky · Preview 28
 
 Open the [matched comparison](../out/Relief.html) and drag the split across the oak beside the poppy. Both builds use Mesh Displacement. Select **Root collar** to follow the buttresses into the turf, **Wildflower bed** for the individual flower heads and **Masonry** for the five wall finishes. The viewer links to the local capture folders.
 

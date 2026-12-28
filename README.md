@@ -1,8 +1,14 @@
 # Halcyon Native
 
-**Development Preview 28** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 29** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Preview 29
+
+Follow a lavafall down to the lake. Moving rafts split over hot pockets and short strands of molten rock pull away from the cooling edges. Choose **Lava Surface** and **Lava Radiance** under Materials. Solid magma keeps a stationary crust.
+
+**Nether Light** under Lighting supplies colored illumination to nearby surfaces and, by default, the air between them. Try a soul lantern beside basalt and compare it with a warm lantern. **Surface** skips the haze integration and **Off** disables the local volume. The volume uses compute shaders and terrain submitted by the game. Missing geometry can interrupt the light or let it leak past a wall.
 
 ## Preview 28
 

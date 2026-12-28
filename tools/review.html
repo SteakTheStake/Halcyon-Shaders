@@ -50,6 +50,9 @@ main{width:94vw}header{padding:15px 0;margin-bottom:13px}.identity{gap:9px}.iden
 .actions button{padding:7px 10px;font-size:12px}.bar small{display:none}.bar{padding:9px 0}.caption{display:block}h2{font-size:23px}
 #times{text-align:left;margin-top:9px}#times br{display:none}#times small{display:block}#times b{margin-right:10px}
 }
+#motion:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;font-size:13px;color:var(--dim)}
+#sample{flex:1;accent-color:var(--mint);min-width:130px;cursor:pointer}
+#stamp{font-variant-numeric:tabular-nums}
 #route{border-top:1px solid var(--line);padding:20px 0 15px}
 .routehead,#stops,.scale{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .routehead{justify-content:space-between}#legend{font-size:13px}
@@ -77,6 +80,11 @@ main{width:94vw}header{padding:15px 0;margin-bottom:13px}.identity{gap:9px}.iden
 <div class="bar">
 <span id="index"></span><small>Drag to compare</small>
 <div class="actions"><button data-x="100">@@BASE@@</button><button data-x="50">Split</button><button data-x="0">@@CURRENT@@</button></div>
+</div>
+<div id="motion" hidden>
+  <label for="sample">Lava motion</label>
+  <input id="sample" type="range" min="0" step="1" value="0" aria-label="Lava capture">
+  <output id="stamp" for="sample"></output>
 </div>
 <div id="focus" role="group" aria-label="Inspect material details" hidden></div>
 <div class="caption" aria-live="polite"><div><h2 id="title"></h2><p id="note"></p></div><div id="times"></div></div>
@@ -155,6 +163,18 @@ function show(i){
   const v=views[i];
   showDetails(v.details);
   el("left").src=v.off;el("right").src=v.on;
+  el("motion").hidden=!v.sequence;
+  if(v.sequence){
+    const control=el("sample");
+    control.max=v.sequence.length-1;
+    control.value=0;
+    control.oninput=()=>{
+      const frame=v.sequence[Number(control.value)];
+      el("left").src=frame.off;el("right").src=frame.on;
+      el("stamp").textContent=frame.label;
+    };
+    control.oninput();
+  }
   el("left").alt=v.name+" with @@BASE@@";el("right").alt=v.name+" with @@CURRENT@@";
   el("title").textContent=v.name;el("note").textContent=v.note;
   el("index").textContent=String(i+1).padStart(2,"0")+" / "+views.length;

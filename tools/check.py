@@ -50,7 +50,19 @@ class PackTests(unittest.TestCase):
         self.assertEqual(reached,stages|{p for p in self.files if p.endswith(".glsl")})
         for dimension in ("world0","world1","world-1"):
             for name in ("gbuffers_terrain","gbuffers_water","deferred","final"):
+                if dimension=="world-1" and name=="deferred":
+                    name="deferred9"
                 self.assertIn(f"shaders/{dimension}/{name}.fsh", stages)
+
+    def test_nether_volume(self):
+        props=self.files["shaders/shaders.properties"].decode()
+        for step in range(9):
+            path="world-1/deferred"+(str(step) if step else "")
+            stage=self.files[f"shaders/{path}.csh"].decode()
+            self.assertIn(f"#define HN_GLOW_STEP {step}\n",stage)
+            self.assertIn(f"program.{path}.enabled=false",props)
+        self.assertNotIn("program.world-1/deferred9.enabled",props)
+        self.assertIn(b"resolve.frag.glsl",self.files["shaders/world-1/deferred9.fsh"])
 
     def test_mesh_route(self):
         # Iris extracts feature flags from the raw properties but reads

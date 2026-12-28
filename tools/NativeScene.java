@@ -871,6 +871,7 @@ public final class NativeScene implements FabricClientGameTest {
             var biome=mc.field_1687.method_23753(block).method_40230().orElseThrow().method_29177();
             System.out.println("NATIVE_LAND "+name+" "+biome+" "+Arrays.toString(pose));
         });
+        if(Boolean.getBoolean("hn.netherStudy")) System.out.println("NATIVE_SAMPLE "+name+" "+System.nanoTime());
         fixedFrame(ctx,name,1);
     }
 
@@ -925,6 +926,89 @@ public final class NativeScene implements FabricClientGameTest {
         server.runCommand("item replace entity @a weapon.mainhand with minecraft:torch");
         landFrame(ctx,server,"bothHands",28,0.5,15,0.0,0,9);
         timeView(ctx,"bothHands");
+    }
+
+    private static void caldera(ClientGameTestContext ctx, TestServerContext server) {
+        String nether="execute in minecraft:the_nether run ";
+        server.runCommand(nether+"tp @a 0.5 50.0 0.5 0 4");
+        ctx.waitTicks(90);
+        ready(ctx,0,0);
+        fixedTarget(ctx);
+        for(String cmd:new String[]{
+            "fill -16 43 -5 16 61 34 blackstone hollow",
+            "fill -15 44 -4 15 44 33 lava","fill -8 45 -4 10 46 2 basalt",
+            "fill -5 45 3 5 45 4 magma_block","fill -4 46 3 2 46 3 blackstone",
+            "fill -2 45 14 2 46 17 blackstone","fill -1 47 15 1 47 16 magma_block",
+            "fill 8 45 24 14 60 29 netherrack","fill 8 46 23 10 60 23 lava",
+            "fill -8 45 8 -5 47 10 netherrack","setblock -5 48 9 fire",
+            "fillbiome -16 44 -4 15 59 31 minecraft:basalt_deltas"
+        }) server.runCommand(nether+cmd);
+        for(int[] spire:new int[][]{{6,6,51},{7,8,55},{9,9,56},{8,12,50},{-9,12,59},{-7,16,52},
+                                    {-5,18,55},{-3,21,50},{2,26,57},{4,28,53},{-10,30,60}}) {
+            int x=spire[0],z=spire[1];
+            server.runCommand(nether+"fill "+x+" 45 "+z+" "+(x+1)+" "+spire[2]+" "+(z+1)+" basalt");
+        }
+        landFrame(ctx,server,"caldera",105,0.5,47.2,1.5,0,7);
+        timeView(ctx,"caldera");
+        landFrame(ctx,server,"crust",32,1.3,45.25,6.0,-5,19);
+    }
+
+    private static void netherStudy(ClientGameTestContext ctx, TestServerContext server) {
+        server.runCommand("gamerule minecraft:advance_time false");
+        server.runCommand("gamerule minecraft:advance_weather false");
+        server.runCommand("weather clear");
+        server.runCommand("time set 9300");
+        ctx.waitTicks(30);
+        caldera(ctx,server);
+        // Revisit the same eye position. Screenshot encoding affects the elapsed
+        // time, so keep a timestamp for every sample and avoid assuming 20 FPS.
+        for(int i=1;i<=7;i++) landFrame(ctx,server,"crust"+i,4,1.3,45.25,6.0,-5,19);
+
+        String nether="execute in minecraft:the_nether run ";
+        // The rim is stepped so the same material receives light from the
+        // side and below. The waterfall spills over a ledge into the basin.
+        for(String cmd:new String[]{
+            "fill -17 43 -6 17 63 34 blackstone hollow",
+            "fill -16 44 -5 16 44 33 lava",
+            "fill -16 45 -5 12 45 1 basalt","fill -16 46 -5 -5 46 3 blackstone",
+            "fill -16 45 -5 -10 48 9 basalt","fill -13 46 9 -8 46 11 blackstone",
+            "fill -12 47 8 -11 50 9 basalt","setblock -11 51 8 soul_fire",
+            "fill 6 45 4 16 46 9 basalt","fill 8 47 6 16 48 8 blackstone",
+            "fill 10 49 7 14 53 10 basalt","fill 7 47 8 9 47 10 magma_block",
+            "fill -16 45 24 -8 62 33 netherrack","fill -13 45 19 -9 53 24 basalt",
+            "fill -10 54 24 -8 55 27 glowstone","fill -11 45 23 -10 60 23 lava",
+            "fill 2 45 24 16 62 33 netherrack","fill 4 45 20 8 48 24 blackstone",
+            "fill 3 49 23 5 62 23 lava","fill 9 45 23 9 59 23 lava",
+            "fill 2 45 19 7 48 19 lava",
+            "fill -6 45 30 0 49 33 blackstone","fill -3 50 30 -2 51 31 shroomlight",
+            "fillbiome -16 44 -4 15 59 31 minecraft:basalt_deltas"
+        }) server.runCommand(nether+cmd);
+        for(int[] spire:new int[][]{{-15,14,60},{-13,17,56},{-8,20,48},{-6,24,52},
+                                    {-4,29,56},{-2,31,61},{1,27,53},{12,18,61},{14,16,58},
+                                    {10,19,53},{8,21,50},{15,9,59},{-7,12,46},{-6,13,45}}) {
+            int x=spire[0],z=spire[1];
+            server.runCommand(nether+"fill "+x+" 45 "+z+" "+(x+1)+" "+spire[2]+" "+(z+1)+" basalt");
+        }
+        landFrame(ctx,server,"lake",75,-5.5,47.1,1.8,-16,6);
+        timeView(ctx,"lake");
+        landFrame(ctx,server,"falls",24,0.1,45.8,14.4,-31,-20);
+
+        // Identical walled chamber with and without its two point sources.
+        for(String cmd:new String[]{
+            "fill -10 42 -32 10 54 -10 blackstone hollow",
+            "fill -9 43 -31 9 43 -11 polished_basalt",
+            "fill -9 44 -16 9 44 -11 polished_blackstone_bricks",
+            "fill -8 45 -15 8 45 -11 polished_blackstone_bricks",
+            "fill -7 46 -14 7 46 -11 polished_blackstone_bricks",
+            "fill -6 47 -13 6 47 -11 chiseled_polished_blackstone",
+            "fill 0 44 -19 0 53 -18 basalt",
+            "fill -5 44 -21 -4 45 -20 basalt","fill 4 44 -21 5 45 -20 basalt",
+            "setblock -4 46 -21 lantern","setblock 4 46 -21 soul_lantern"
+        }) server.runCommand(nether+cmd);
+        landFrame(ctx,server,"litVault",45,0.5,44.2,-26.3,0,1);
+        server.runCommand(nether+"setblock -4 46 -21 air");
+        server.runCommand(nether+"setblock 4 46 -21 air");
+        landFrame(ctx,server,"darkVault",38,0.5,44.2,-26.3,0,1);
     }
 
     private static void landStudy(ClientGameTestContext ctx, TestServerContext server) {
@@ -1069,28 +1153,7 @@ public final class NativeScene implements FabricClientGameTest {
         server.runCommand("setblock 3 21 5 air");
         landFrame(ctx,server,"embers",45,0.5,20.8,0.3,0,7);
 
-        String nether="execute in minecraft:the_nether run ";
-        server.runCommand(nether+"tp @a 0.5 50.0 0.5 0 4");
-        ctx.waitTicks(90);
-        ready(ctx,0,0);
-        fixedTarget(ctx);
-        for(String cmd:new String[]{
-            "fill -16 43 -5 16 61 34 blackstone hollow",
-            "fill -15 44 -4 15 44 33 lava","fill -8 45 -4 10 46 2 basalt",
-            "fill -5 45 3 5 45 4 magma_block","fill -4 46 3 2 46 3 blackstone",
-            "fill -2 45 14 2 46 17 blackstone","fill -1 47 15 1 47 16 magma_block",
-            "fill 8 45 24 14 60 29 netherrack","fill 8 46 23 10 60 23 lava",
-            "fill -8 45 8 -5 47 10 netherrack","setblock -5 48 9 fire",
-            "fillbiome -16 44 -4 15 59 31 minecraft:basalt_deltas"
-        }) server.runCommand(nether+cmd);
-        for(int[] spire:new int[][]{{6,6,51},{7,8,55},{9,9,56},{8,12,50},{-9,12,59},{-7,16,52},
-                                    {-5,18,55},{-3,21,50},{2,26,57},{4,28,53},{-10,30,60}}) {
-            int x=spire[0],z=spire[1];
-            server.runCommand(nether+"fill "+x+" 45 "+z+" "+(x+1)+" "+spire[2]+" "+(z+1)+" basalt");
-        }
-        landFrame(ctx,server,"caldera",105,0.5,47.2,1.5,0,7);
-        timeView(ctx,"caldera");
-        landFrame(ctx,server,"crust",32,1.3,45.25,6.0,-5,19);
+        caldera(ctx,server);
 
         // Face away from the central island. A low second island and chorus
         // stems break the outline of the sky without hiding the whole planet.
@@ -1120,7 +1183,9 @@ public final class NativeScene implements FabricClientGameTest {
             TestServerContext server = world.getServer();
             ctx.runOnClient(mc -> mc.field_1690.field_1842 = true);
             server.runCommand("gamemode spectator @a");
-            if (Boolean.getBoolean("hn.landEvents")) {
+            if (Boolean.getBoolean("hn.netherStudy")) {
+                netherStudy(ctx,server);
+            } else if (Boolean.getBoolean("hn.landEvents")) {
                 landEvents(ctx,server);
             } else if (Boolean.getBoolean("hn.landStudy")) {
                 landStudy(ctx,server);

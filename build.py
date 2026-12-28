@@ -55,6 +55,13 @@ def programs():
                 yield f'shaders/{directory}/{name}.csh',shader.encode()
             yield 'shaders/world0/shadowcomp7.csh',b'#version 430 compatibility\n#include "/program/current.comp.glsl"\n'
             passes['shadow']=('caster','caster','CASTER')
+        if dimension=='NETHER':
+            # Every compute step consumes the preceding step's completed volume.
+            passes['deferred9']=passes.pop('deferred')
+            for step in range(9):
+                name='deferred'+(str(step) if step else '')
+                shader=f'#version 430 compatibility\n#define HN_NETHER 1\n#define HN_GLOW_STEP {step}\n#include "/program/glow.comp.glsl"\n'
+                yield f'shaders/{directory}/{name}.csh',shader.encode()
         for name,(vert,frag,flags) in passes.items():
             header='#version 330 compatibility\n'
             for key in [dimension,*flags.split()]:

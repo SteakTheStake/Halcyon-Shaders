@@ -1,4 +1,24 @@
+#if defined HN_NETHER && defined HN_TERRAIN
+    #extension GL_ARB_shader_image_load_store : enable
+#endif
 #include "/lib/settings.glsl"
+#if defined HN_NETHER && defined HN_TERRAIN && HN_NETHER_LIGHT > 0
+    uniform vec3 cameraPosition;
+    uniform int renderStage;
+    in vec4 at_midBlock;
+    layout(r32ui) uniform uimage3D hnCells;
+
+    // Only the deferred compute passes read these IDs, after opaque terrain.
+    // The map is cleared each frame. All corners vote for the same voxel.
+    void hnNetherCell(vec3 p,int kind) {
+        ivec3 cell=ivec3(floor(p+fract(cameraPosition)+at_midBlock.xyz/64.0))+ivec3(32,16,32);
+        if(any(lessThan(cell,ivec3(0))) || any(greaterThanEqual(cell,ivec3(64,32,64)))) return;
+        bool source=kind==102 || kind==104 || kind==108 || kind==113 ||
+                    kind==122 || kind==123 || (kind>=184 && kind<=186);
+        if(source || renderStage==MC_RENDER_STAGE_TERRAIN_SOLID)
+            imageAtomicMax(hnCells,cell,source ? uint(kind) : 1u);
+    }
+#endif
 uniform mat4 gbufferModelViewInverse;
 #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_GROUND_EDGES == 1 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0 && HN_LABPBR == 0
     #define HN_GROUND_VERTEX
@@ -84,6 +104,9 @@ void main() {
     #endif
     #ifdef HN_READ_ID
         material=int(mc_Entity.x+0.5);
+        #if defined HN_NETHER && defined HN_TERRAIN && HN_NETHER_LIGHT > 0
+            hnNetherCell(relativePos,material);
+        #endif
         // Soul sand inherits sand relief. Keep magma distinct from lava.
         if(material==112) material=111;
     #else

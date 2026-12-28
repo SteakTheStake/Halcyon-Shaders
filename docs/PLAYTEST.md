@@ -321,3 +321,16 @@ python -B tools/land_review.py 202 204 --name Particles
 * **LandDetail** compares one archive at two sets of options. Changes in plants, particles and atmospheric motion can occur even with identical camera poses. The study changes several settings at once. Use the single-switch run for particle cost.
 * **Transit** presents six pairs from a single events run. Check opposite limbs before and after noon, the corona at totality, the warm torch in the main hand and the blue soul torch in the off hand. Check `dunes.png` and `dawnFrost.png` separately in the run's frames folder. A sandstone foundation must support the sand.
 * Default timings cover `wildflowers`, `vault` and `caldera`. Events time `bothHands`. Each timing covers 96 stationary 2560 × 1440 GPU draws after warm-up. PNGs are 1600 × 900. Keep the rendering tests sequential and compare the same GPU, driver and view distance. Camera motion and real gameplay need a separate test.
+## Lava and Nether lighting
+
+Run the following on the same machine with the two saved builds. Use unused run numbers if the output directories already exist. Keep the driver link tests and both clients sequential.
+
+```powershell
+python -B tools/playtest.py 148 --nether-study --archive out/previous/preview28.zip
+python -B tools/playtest.py 150 --nether-study --archive out/previous/preview29.zip
+python -B tools/nether_review.py 148 150
+```
+
+The [split viewer](../out/Nether.html) checks the scene driver, render distance, poses and overrides. The thirteen captures cover the caldera, lake, falls, eight samples of drifting crust and the same room before and after removing two lanterns. Read the elapsed times on the slider, since each run starts at a different point in the animation. Check the cool and warm pools on the floor and verify that they disappear with their respective sources. Manual exposure and Daylight film keep the comparison consistent.
+
+Use repeated `--land-option KEY=VALUE` arguments for a separate settings check. Only compare runs with identical options in the viewer. The 96 measured draws per scene use a stationary camera at 2560 × 1440 and eight chunks by default. The PNG captures use 1600 × 900. The study creates its own world. It does not measure traversal, new chunk generation or frame pacing while flying.

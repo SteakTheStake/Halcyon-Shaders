@@ -1,3 +1,46 @@
+# Halcyon Native Preview 29
+
+[Compare Preview 28 and 29](../out/Nether.html) · [Lava lake](../out/play-150/frames/lake.png) · [Two lanterns](../out/play-150/frames/litVault.png) · [Lights removed](../out/play-150/frames/darkVault.png) · [Lighting controls](LAND.md) · [Test archive](../out/previous/preview29.zip)
+
+## What changed in the Nether
+
+In Preview 28 a soul lantern could be blue while the stone below stayed brown. The light map supplied strength but lost the color and extent of the source. Preview 29 keeps the scalar response for distance, adds cool ambient light above and a warmer return from below, and records nearby emitters and solid terrain in the vertex pass. A seed pass and eight propagation steps feed the exposed face of each block. The default haze samples the same colors along the ray up to the first opaque depth. The indirect light diagnostic includes the surface contribution.
+
+The lava surface uses moving cooling plates, pressure from expanding pockets and channels of fresh melt. Slopes carry the pattern downhill with a bounded time blend. Falls draw the crust into descending strands. Magma blocks keep their mineral pattern anchored to the rock. Run 149 exposed a mirrored stream on the return face of the rear fall and too many bright smooth bands. Run 150 varies the flow with both horizontal coordinates and interrupts the bright channels with darker fragments. The game still determines the shape and speed of the liquid blocks.
+
+## In-game evidence
+
+Runs 148 and 150 used the same constructed basalt delta, fixed camera poses, eight chunks and manual Daylight exposure. Select **Moving crust** for eight samples from each build. The time slider shows each capture's offset. The particle positions and exact phase vary across runs. On the 1600 × 900 captures, sample two floor rectangles spanning rows 650 to 759 and columns 225 to 464 or 1135 to 1374. Median display RGB values are rounded per channel.
+
+| Run | Under soul lantern | Under warm lantern | Left after removal | Right after removal |
+| --- | --- | --- | --- | --- |
+| 148 · Preview 28 | 26, 19, 19 | 49, 38, 31 | 21, 15, 17 | 23, 17, 19 |
+| 150 · Preview 29 | 41, 53, 67 | 81, 70, 64 | 28, 30, 39 | 30, 33, 43 |
+
+The blue and amber pools go away when their sources disappear. The floor pattern remains visible with both lanterns gone. In the lake view, compare the lower right basalt shelf and the vertical streaks on the left fall.
+
+| Run | Caldera median / p95, ms | Lake median / p95, ms |
+| --- | --- | --- |
+| 148 · Preview 28 | 5.273 / 7.361 | 9.882 / 11.745 |
+| 150 · Preview 29 | 5.813 / 7.801 | 5.296 / 7.807 |
+| 151 · Preview 29 with four overrides | 6.870 / 8.922 | 6.335 / 8.168 |
+
+[Run 151](../out/play-151/frames/lake.png) used Fractured Crust, 0.5 Lava Radiance, LabPBR enabled on stock resources and 22 indirect samples. The film and exposure stayed fixed. The lava retained its dark crust, the two illuminated floor samples stayed within one display level per channel of run 150, and the samples after removal matched run 150.
+
+Measurements use an RTX 3070, 96 stationary draws at 2560 × 1440 per scene after warm-up. Results vary with system load. The earlier run 149 recorded 10.799 and 10.227 ms medians during other work. These samples show that both scenes ran in real time on this machine. They cannot isolate the cost of the volume or predict frame times during traversal.
+
+## Build evidence
+
+- The [isolated client](../out/play-150/results.json) ran Minecraft Java 1.21.11 with Iris 1.10.6-vibris.3. The final 253-file archive has SHA-256 `a1a1a468fc9c99196fb48709f48cc45976c25fd0083036a241814487bff9802d`. The generated shader tree has SHA-256 `80b269309d8db739b621ca28c32090dc95bb65000bb5b5c0e407ba21d515a26d` over sorted relative paths, a zero delimiter and file bytes per entry.
+- The installed Iris parser processed 65 configurations. Each was checked for the expected program set. The NVIDIA 617.42 OpenGL driver linked all default programs, then the affected programs in the other cases, totaling 816 instances and 206 unique links. The separate Distant Horizons default check linked 61 programs. Sources were unchanged after Iris preprocessing. The driver tests cover compilation and linking. The playtests used normal terrain distances.
+- The pack passed 13 packaging checks, 253 regression tests and 39 focused script runs, with overlap between the latter two groups. Five offscreen scenes, the cascade study and the air benchmark also ran. The Overworld storm comparison with Preview 28 had zero changed display channels. The local split viewer passed a scripted test of six views, time samples, zoom and split controls.
+- [Lava checks](../tools/lava_checks.py) cover moving crust, downward motion, static magma, clock wrap, heat range and authored colors. [Lighting checks](../tools/nether_light_checks.py) cover the block ramp, ambient direction and material response. [Volume checks](../tools/nether_volume_checks.py) cover source colors, removal, open space, a wall and camera motion. The first offscreen test bound both images to the same unit. Explicit image bindings in the test separated the two buffers before repeating the checks.
+
+## Next check
+
+Record a camera turn near a portal, a warped forest and a partially hidden lavafall. Sources and walls outside the submitted terrain can disappear from the 64 × 32 × 64 volume. A portal drawn after the opaque pass may never seed the grid. Check light loss and leaks during traversal before extending the radius. No world edits, fluid simulation changes or extra block light levels are part of the shader.
+
+---
 # Halcyon Native Preview 28
 
 [Compare Preview 27 and 28](../out/Relief.html) · [LabPBR and round planet](../out/ReliefDetail.html) · [Terrain and sky guide](LAND.md) · [Test archive](../out/previous/preview28.zip)

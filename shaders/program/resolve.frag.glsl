@@ -9,6 +9,9 @@ uniform sampler2D depthtex1;
     uniform sampler2D colortex3;
 #endif
 #include "/lib/indirect.glsl"
+#if defined HN_NETHER && HN_NETHER_LIGHT > 0
+    #include "/lib/nether_light.glsl"
+#endif
 #if HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
     #include "/lib/lamps_in_hand.glsl"
 #endif
@@ -106,6 +109,11 @@ void main() {
         float occlusion;
         vec3 bounce;
         scene=hnIndirect(colortex0,texcoord,z,scene,occlusion,bounce);
+        #if defined HN_NETHER && HN_NETHER_LIGHT > 0 && (HN_DIAGNOSTIC == 0 || HN_DIAGNOSTIC == 10)
+            vec3 ambient=hnNetherDiffuse(texcoord,z,occlusion);
+            bounce+=ambient;
+            scene+=ambient;
+        #endif
         #if HN_CAVERNS == 1 && HN_DIAGNOSTIC == 0
             scene+=hnHandLight(texcoord,z)*(1.0-occlusion);
         #endif
@@ -143,6 +151,9 @@ void main() {
         #endif
         #endif
     }
+    #if defined HN_NETHER && HN_NETHER_LIGHT == 2 && HN_DIAGNOSTIC == 0
+        scene+=hnNetherHaze(texcoord,z);
+    #endif
     gl_FragData[0]=vec4(scene,1.0);
     gl_FragData[1]=vec4(scene,1.0);
 }

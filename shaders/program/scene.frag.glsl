@@ -378,6 +378,18 @@ void main() {
         #endif
         #if (defined HN_TERRAIN || defined HN_TRANSLUCENT) && (HN_DIAGNOSTIC < 5 || HN_DIAGNOSTIC > 8)
             color+=moltenRadiance;
+            #if defined HN_NETHER && defined HN_TERRAIN && HN_NETHER_LIGHT > 0 && HN_DIAGNOSTIC == 0
+                // Only the colored tips of native hyphae catch light. Leave
+                // the supporting fibers dark and preserve authored emission.
+                if(!authored && (material==185 || material==186) && surfaceMaterial.w<=0.0) {
+                    bool warped=material==185;
+                    float dye=warped ? max(base.g,base.b)-base.r : base.r-base.g;
+                    float knot=hnNoise((cameraPosition.xz+relativePos.xz)*3.8+
+                                       vec2(1.2,2.4)*(cameraPosition.y+relativePos.y));
+                    float rim=smoothstep(0.045,0.39,dye)*smoothstep(0.29,0.75,knot);
+                    color+=base*rim*(warped ? vec3(0.5,1.0,1.45) : vec3(1.22,0.65,0.56));
+                }
+            #endif
         #endif
     #endif
     #ifdef HN_TRANSLUCENT

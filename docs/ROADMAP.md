@@ -2,6 +2,13 @@
 
 **Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
 
+## Preview 29 · Lava and Nether lighting
+
+- [x] Compare the same lake and falls with fixed exposure. Separate drifting crust, hot openings and falling strands from the stationary mineral seams of magma. Use eight close-ups to inspect motion.
+- [x] Keep basalt readable at low block light. Let a soul lantern light the floor blue beside a warm lantern, then remove both and check the return to ambient light. Include a low-cost surface mode and a switch for disabling the local volume.
+- [x] Exercise the volume with multiple sources, an intervening wall, shifted camera coordinates and removal of emitters. Check the result on a live client in a constructed basalt delta. See the [Nether comparison](../out/Nether.html).
+- [ ] Turn away from a light in a natural warped forest, then cross a chunk boundary near a portal. Record the indirect light view and the final image. Check for sudden light loss on walls that stay visible. Identify which translucent or culled sources never enter the opaque pass before considering any history for the grid.
+
 ## Material realism
 
 ### Preview 28

@@ -93,6 +93,31 @@ layout(location=1) out vec4 receiverOut;
             self.assertGreater(np.abs(moved-lake).mean(),0.06)
             print(f"Detail {detail} lake red 5th and 95th percentiles {low:.3f}, {high:.3f}")
 
+    def test_thermal_range_and_clock_wrap(self):
+        # Read linear source radiance directly from the molten GI tag.
+        # Wall and lake should contain cold rafts, yellow channels and a
+        # small population of fresh, pale ruptures without losing red detail.
+        render=self.fixture(detail=1)
+        for wall in (False,True):
+            def source(t):
+                return 8.0*render(wall=wall,time=t)[1][:,:,:3]**2
+            start=source(0)
+            red,green,blue=start.transpose(2,0,1)
+            self.assertLess(red.max(),7.99)
+            self.assertGreater((red<0.22).mean(),0.08)
+            self.assertGreater((green>0.72).mean(),0.04)
+            self.assertTrue(0.002<(blue>0.33).mean()<0.09)
+            # Check both sides of Iris's hour reset. Individual folds travel
+            # freely, while the whole pool's output stays roughly balanced.
+            np.testing.assert_array_equal(start,source(3600))
+            prev=source(3599.984375)
+            nxt=source(0.015625)
+            step=np.abs(start-nxt).mean()
+            self.assertLess(np.abs(start-prev).mean(),1.5*step)
+            moved=source(0.5)
+            self.assertGreater(np.abs(start-moved).mean(),max(0.10,step*6.0))
+            self.assertLess(abs(moved.mean()/start.mean()-1.0),0.08)
+
     def test_downward_fall(self):
         render=self.fixture(grid=0)
         start,_=render(wall=True)
