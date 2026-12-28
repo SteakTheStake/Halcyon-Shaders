@@ -66,7 +66,7 @@ void main() {
     def test_inclined_receivers(self):
         # The caster follows the receiver plane, 6 shadow texels nearer
         # to the sun. Steeper than 5:1 a pair can span that entire gap.
-        for taps in (9,16):
+        for taps in (9,16,25,36):
             for slope in (2.0,3.0,4.0,5.0,-3.0,-5.0):
                 v = self.profile(taps,0.375,slope=slope)
                 with self.subTest(taps=taps, slope=slope):
@@ -79,7 +79,7 @@ void main() {
         def width(v):
             return np.count_nonzero((v>0.1)&(v<0.9))/32
 
-        for taps in (5,9,16):
+        for taps in (5,9,16,25,36):
             for shape in (0,1):
                 with self.subTest(taps=taps,shape=shape):
                     near=self.profile(taps,0.025,orb=1.5,shape=shape)
@@ -96,7 +96,7 @@ void main() {
 
     def test_diagonal_edge_sweep(self):
         # Cross stair steps and pair changes along *both* map axes.
-        for taps in (9,16):
+        for taps in (9,16,25,36):
             for gap in (0.25,3.0,7.5):
                 for shape in (0,1):
                     with self.subTest(taps=taps,gap=gap,shape=shape):
@@ -107,7 +107,7 @@ void main() {
                         self.assertLess(np.max(abs(np.diff(step))),0.013)
 
     def test_solar_edge(self):
-        for taps in [9,16]:
+        for taps in [9,16,25,36]:
             profiles = [self.profile(taps,gap) for gap in (0.25,3.0,7.5)]
             width = [np.count_nonzero((v>0.1)&(v<0.9))/32 for v in profiles]
             print(taps,"taps, 10-90% widths",width,"max step",max(np.diff(profiles[-1])))

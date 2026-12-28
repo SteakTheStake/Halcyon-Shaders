@@ -26,7 +26,7 @@ vec3 hnCurtain(vec3 color, vec3 ray, float distanceToHit, vec3 sun,
     float nearFade=1.0-smoothstep(0.60,0.94,ray.y);
     vec2 wind=hnWind(time);
     vec2 origin=hnBankOrigin(worldOrigin.xz,time);
-    int count=reflection ? 3 : min(7,2+HN_CLOUD_STEPS/2);
+    int count=reflection ? max(3,HN_CLOUD_STEPS/4) : 2+HN_CLOUD_STEPS/2;
     float stride=(limit-22.0)/float(count);
     float column=0.0;
     float edgeColumn=0.0;

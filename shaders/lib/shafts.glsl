@@ -28,7 +28,7 @@ vec3 hnLampMist(vec3 ray, float dist, float wet) {
 float hnBeamAccess(vec3 p) {
     #if HN_AIR_SAMPLES > 0 && defined HN_LENS
         float d=length(p);
-        if(d<0.70 || eyeBrightnessSmooth.y<4 || isEyeInWater!=0) return 1.0;
+        if(HN_SHAFT_STRENGTH<=0.0 || d<0.70 || eyeBrightnessSmooth.y<4 || isEyeInWater!=0) return 1.0;
         float span=min(d-0.10,shadowDistance*0.84);
         vec3 a=hnShadowCoords(vec3(0.0));
         vec3 stepRay=hnShadowCoords(p*(span/d))-a;

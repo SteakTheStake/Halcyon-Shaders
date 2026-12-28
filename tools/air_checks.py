@@ -89,6 +89,61 @@ void main() {
         self.assertGreaterEqual(pixels.min(), 0.0)
         return pixels.reshape(144,144,4)
 
+    def test_shaft_strength_and_extinction(self):
+        # Place a wall in front of the air, then behind it. The volume may
+        # brighten through the opening but must keep the same transmission.
+        shadow = self.ctx.depth_texture((16,16))
+        self.addCleanup(shadow.release)
+        shadow.compare_func = "<="
+        shadow.use(0)
+        settings = expand(ROOT/"shaders/lib/settings.glsl")
+        atmosphere = expand(ROOT/"shaders/lib/environment.glsl")
+        def trace(count, gain):
+            src = "#version 330 core\n#define HN_OVERWORLD 1\n#define HN_LENS 1\n"+settings
+            src += f"""
+#undef HN_AIR_SAMPLES
+#define HN_AIR_SAMPLES {count}
+#undef HN_SHAFT_STRENGTH
+#define HN_SHAFT_STRENGTH {gain}
+""" + atmosphere + """
+out vec4 color;
+void main() {
+    vec3 p=vec3(0,0,-48);
+    vec3 sun=normalize(vec3(0.0,0.4,-1.0));
+    vec3 black=hnAtmosphere(vec3(0),p,sun);
+    vec3 white=hnAtmosphere(vec3(1),p,sun);
+    color=vec4(white-black,hnLuma(black));
+}
+"""
+            pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=src)
+            self.addCleanup(pg.release)
+            pg["eyeBrightnessSmooth"].value=(0,240)
+            pg["cameraPosition"].value=(0,67,0)
+            pg["far"].value=256.0
+            if "shadowtex0" in pg:
+                pg["shadowModelView"].write(np.eye(4,dtype="f4").tobytes())
+                pg["shadowProjection"].write(np.diag([1,1,0.01,1]).astype("f4").tobytes())
+                pg["shadowtex0"].value=0
+            vao = self.ctx.vertex_array(pg, [])
+            self.addCleanup(vao.release)
+            samples=[]
+            for depth in (0.1,0.9):
+                shadow.write(np.full((16,16),depth,"f4"))
+                vao.render(vertices=3)
+                samples.append(np.frombuffer(self.fb.read(components=4,dtype="f4"),np.float32)[:4])
+            return np.array(samples)
+        disabled = trace(0,1.0)
+        off = trace(32,0.0)
+        standard = trace(10,1.0)
+        bright = trace(32,2.0)
+        np.testing.assert_allclose(disabled[0], disabled[1], atol=1e-6)
+        np.testing.assert_allclose(off[0], off[1], atol=1e-6)
+        for mode in (off, standard, bright):
+            np.testing.assert_allclose(mode[:,:3], disabled[:,:3], atol=2e-6)
+        self.assertGreater(standard[1,3],standard[0,3]+0.01)
+        self.assertGreater(bright[1,3],standard[1,3]+0.01)
+        self.assertLess(abs(bright[0,3]-standard[0,3]),0.001)
+
     MOON = """
     vec3 moonRay=normalize(vec3(p.x*0.064,1.0,-p.y*0.064));
     color=hnOrb(moonRay,vec3(0.0,-1.0,0.0),-moonRay.y,0.0);

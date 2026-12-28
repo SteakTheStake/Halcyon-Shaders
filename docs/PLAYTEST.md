@@ -334,3 +334,22 @@ python -B tools/nether_review.py 148 150
 The [split viewer](../out/Nether.html) checks the scene driver, render distance, poses and overrides. The thirteen captures cover the caldera, lake, falls, eight samples of drifting crust and the same room before and after removing two lanterns. Read the elapsed times on the slider, since each run starts at a different point in the animation. Check the cool and warm pools on the floor and verify that they disappear with their respective sources. Manual exposure and Daylight film keep the comparison consistent.
 
 Use repeated `--land-option KEY=VALUE` arguments for a separate settings check. Only compare runs with identical options in the viewer. The 96 measured draws per scene use a stationary camera at 2560 × 1440 and eight chunks by default. The PNG captures use 1600 × 900. The study creates its own world. It does not measure traversal, new chunk generation or frame pacing while flying.
+
+## Quality presets
+
+Use unused run numbers. Close the isolated client before starting the next one. After the build, save the tested ZIP as `out/previous/preview30.zip`. The matching Preview 29 archive supplies the High control.
+
+```powershell
+python -B tools/playtest.py 152 --quality-study HIGH --archive out/previous/preview29.zip
+python -B tools/playtest.py 157 --quality-study MAX --archive out/previous/preview30.zip
+python -B tools/playtest.py 158 --quality-study POTATO --archive out/previous/preview30.zip
+python -B tools/playtest.py 159 --quality-study MEDIUM --archive out/previous/preview30.zip
+python -B tools/playtest.py 160 --quality-study HIGH --archive out/previous/preview30.zip
+python -B tools/quality_review.py 158 159 160 157 --baseline 152
+```
+
+Each study reads its preset from the archive and checks the profile Iris reports. Manual metering fixes exposure for all four tiers. The viewer checks the saved options against their defaults and overrides, so an ignored shadow distance or invalid preset cannot quietly pass. It also checks that every tier has the same archive hash, driver, chunk distance and camera poses. The separate High baseline can use an earlier build. Keep the numbers after `quality_review.py` in Potato, Medium, High, Max order.
+
+In the [quality viewer](../out/Quality.html), compare the birch and grass under grazing light. The turf should remain matte. Check that the shaft shadows follow the trees, that the contact shadow reaches the bottom of the post, and that the coast still shows a reflected sky on Potato. Expect wave positions and foliage movement to change between runs. Check the meadow tessellation count. It should be zero in Potato and Medium, and positive in High and Max on supported hardware.
+
+The ocean and meadow each record 96 stationary GPU draws at 2560 × 1440 after warm-up. Test frame stability and memory separately when changing profiles in a live world.

@@ -29,6 +29,7 @@ vec4 hnReflectFootprint(sampler2D source,vec2 uv,float hitZ,ivec2 size) {
 // March only opaque depth. The depth tap must name a single surface,
 // independently of the sampler's magnification filter.
 vec4 hnTrace(sampler2D source,vec3 surface,vec3 reflected) {
+#if HN_REFLECT_STEPS > 0
     vec3 v=mat3(gbufferModelView)*reflected;
     vec2 focal=0.5/vec2(gbufferProjectionInverse[0][0],gbufferProjectionInverse[1][1]);
     ivec2 size=textureSize(depthtex1,0);
@@ -76,5 +77,8 @@ vec4 hnTrace(sampler2D source,vec3 surface,vec3 reflected) {
         }
         prev=travel;
     }
+#endif
+    // Zero confidence leaves each material's own environment intact,
+    // including the submerged side of the water and sheltered puddles.
     return vec4(0.0);
 }

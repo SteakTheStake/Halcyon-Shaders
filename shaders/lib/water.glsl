@@ -70,6 +70,14 @@ vec2 hnWaterSlope(vec2 p, float t, float footprint, out float crest) {
     // Crossed groups travel across slowly varying pressure and wind patches.
     // Separate anchors prevent a repeated set of parallel crests in open water.
     float patchMask=hnNoise(p*0.21+vec2(-0.048,0.027)*t);
+#if HN_WAVE_LAYERS == 1
+    // A single bent front preserves wind variation on the cheapest path.
+    vec2 k=vec2(1.39,0.91);
+    float head;
+    vec2 a=hnOrbitalBand(k,dot(p,k)+3.1*(patchMask-0.5)-1.88*t,footprint,head);
+    crest=smoothstep(0.54,0.99,head*(0.36+0.51*patchMask))*smoothstep(0.28,0.72,patchMask);
+    return (0.024+0.034*patchMask)*a*HN_WAVE_STRENGTH;
+#else
     float crosswind=hnNoise(vec2(-p.y,p.x)*0.31+vec2(0.032,0.041)*t+17.3);
     vec2 flowWarp=vec2(patchMask-0.5,crosswind-0.5)*2.4;
     vec2 q=p+flowWarp;
@@ -97,9 +105,22 @@ vec2 hnWaterSlope(vec2 p, float t, float footprint, out float crest) {
 #if HN_WAVE_LAYERS >= 6
     slope+=0.014*hnWaveBand(p-flowWarp*0.5,vec2(-21.2,16.8),-6.56*t+headA,footprint);
 #endif
+#if HN_WAVE_LAYERS >= 7
+    // Short waves gather in patches on opposing swell faces. Taper the
+    // extra bands before the screen or the selected surface grid aliases.
+    float shortWeight=1.0-smoothstep(0.028,0.045,footprint);
+    slope+=(0.007+0.008*patchMask)*shortWeight*
+           hnWaveBand(p+0.18*flowWarp,vec2(32.1,14.4),-7.48*t+headB,footprint);
+#endif
+#if HN_WAVE_LAYERS >= 8
+    float crossWeight=1.0-smoothstep(0.022,0.036,footprint);
+    slope+=(0.006+0.006*crosswind)*crossWeight*
+           hnWaveBand(p-0.13*flowWarp,vec2(-12.7,41.2),-8.31*t+headA,footprint);
+#endif
     float packet=max(headA*(0.36+0.51*patchMask),headB*(0.33+0.49*crosswind));
     crest=smoothstep(0.54,0.99,packet+0.25*chopCrest)*smoothstep(0.28,0.72,patchMask);
     return slope*HN_WAVE_STRENGTH;
+#endif
 }
 
 // Unpolarized dielectric Fresnel. eta is the incident IOR divided by
@@ -320,9 +341,11 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     vec2 tilt=meshSlope.xy+swell.xy*((1.0-meshSlope.z)*0.80*offshore*wind*exposure);
     vec2 flow = p * vec2(1.0+wall,1.0-0.65*wall);
     flow.y += time * wall * 1.35;
-    vec2 bankRipples = hnWaveBand(flow,vec2(10.32,5.11),-1.85*time,waveFilter)
-                     + hnWaveBand(flow,vec2(-7.23,14.58),-2.63*time,waveFilter);
+    vec2 bankRipples = hnWaveBand(flow,vec2(10.32,5.11),-1.85*time,waveFilter);
+#if HN_WAVE_LAYERS >= 2
+    bankRipples+=hnWaveBand(flow,vec2(-7.23,14.58),-2.63*time,waveFilter);
     bankRipples+=0.55*hnWaveBand(flow,vec2(-4.2,-8.8),-1.51*time,waveFilter);
+#endif
     float crest;
     vec2 slope = mix(0.013*HN_WAVE_STRENGTH*bankRipples,
                      hnWaterSlope(flow,time,waveFilter,crest),wind);

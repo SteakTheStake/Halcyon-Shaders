@@ -37,7 +37,7 @@ vec3 hnNetherHaze(vec2 uv,float z) {
     // A smooth fixed quadrature preserves narrow shafts in motion. The
     // final interval always ends at the first opaque surface.
     #if HN_AIR_SAMPLES >= 10
-        const int count=10;
+        const int count=HN_AIR_SAMPLES;
     #elif HN_AIR_SAMPLES >= 5
         const int count=6;
     #else

@@ -123,9 +123,14 @@ void main() {
                 lit = (sine < 0.30) & (red+blue > 0.25)
                 self.assertGreater((red[lit] > 1.3*blue[lit]).mean(), 0.08)
                 self.assertGreater((blue[lit] > 1.3*red[lit]).mean(), 0.08)
-                faster = self.render(0.0, cloud_steps=3, **opts)
-                self.assertGreater(np.abs(faster-shot).max(), 0.001)
-                self.assertLess(np.abs(faster-shot).mean(), 0.01)
+                # The dust veil should resolve differently at both ends
+                # of the sample range without changing the planet's limb.
+                for steps in (2,24):
+                    with self.subTest(cloud_steps=steps):
+                        delta=np.abs(self.render(0.0,cloud_steps=steps,**opts)-shot)
+                        self.assertGreater(delta.max(),0.001)
+                        self.assertLess(delta.mean(),0.01)
+                        self.assertLess(delta[sine > radius+0.008].max(),1e-6)
 
     def test_companions_and_comet(self):
         full = self.render(37.125)

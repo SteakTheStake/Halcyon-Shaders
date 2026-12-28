@@ -2,6 +2,13 @@
 
 **Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
 
+## Preview 30 · Quality presets
+
+- [x] Replace the five old tiers with Potato, Medium, High and Max. Keep High as the default and preserve the selected film, exposure, sky shape and surface grid when switching tiers.
+- [x] Add separate shaft brightness and sample controls. Check zero, normal and doubled strength against the same fog transmission. Extend shadow filtering to 25 and 36 paired taps, with a wider blocker search.
+- [x] Audit slider endpoints and spacing. Keep prior option values selectable. Provide small exposure steps, close focus distances, lower water displacement, more shadow resolutions and a separate shadow range in blocks.
+- [ ] Time the same four camera paths on integrated graphics and a second discrete GPU. Measure memory changes over five profile switches without restarting the game and check moving foliage with the 10K map. See [current evidence](STATUS.md).
+
 ## Preview 29 · Lava and Nether lighting
 
 - [x] Compare the same lake and falls with fixed exposure. Separate drifting crust, hot openings and falling strands from the stationary mineral seams of magma. Use eight close-ups to inspect motion.
@@ -124,7 +131,7 @@ Keep the scale and silhouettes of the blocks. Pursue photographic realism in **h
 
 1. Capture `penumbra`, `penumbraLow`, `lamps`, `lampTurn`, `lampRemoved`, `cave` and `pool` at High. Add a long smooth receiver and a six-direction aperture fixture. Lock time, camera, weather, exposure and stock. Disable grain and glow while measuring.
 2. In `shadow.glsl`, `light.glsl` and the contact resolve, isolate raw map visibility, blocker distance, filter radius, receiver bias, direct HDR, skylight, block light, AO and bounce. Compare a linear scan line with final display RGB. Locate the first banded signal before changing filtering or output precision.
-3. Stabilize the variable penumbra across cascade-free map distance and thin foliage. Apply contact rays to the direct term alone. Test 50%, 75% and 100% contact buffers at silhouettes. Compare 4096 High and 6144 Ultra before considering 8192.
+3. Stabilize the variable penumbra across cascade-free map distance and thin foliage. Apply contact rays to the direct term alone. Test 25%, 50%, 75% and 100% contact buffers at silhouettes. Compare 4096 High and 10240 Max against manual 6144 and 8192 settings.
 4. Resolve the local lamp direction and sky accessibility separately. Blend the directional estimate with the vanilla lightmap using occupancy confidence. Preserve thin-leaf transmission and material SSS. Follow the same energy through direct, flood and screen-space GI to prevent double counting.
 5. **Pass when** a known solid wall admits zero direct lamp samples, removing a lamp leaves no stale direct signal, the penumbra widens with separation and reveals no fixed terraces in a slow pan. Keep cool cave steps readable at locked exposure. Record shadow profiles and timing deltas.
 
@@ -184,7 +191,7 @@ Preview 21 connects these systems in a [coastal sequence](WEATHER_SKY_PHOTOGRAPH
 ## Session checklist
 
 - Choose one visible failure. Write the scene, hypothesis, control, hardware, exact ZIP hash and reason to roll back. Start with the earliest incorrect signal.
-- Preserve High, 16×16 anchored surface detail and rounded cubes as defaults. Ultra, High, Medium, Low and Potato change work and precision while keeping the same creative choices. New expensive paths remain opt-in until proven.
+- Preserve High, 16×16 anchored surface detail and rounded cubes as defaults. Max, High, Medium and Potato change work and precision while keeping the same creative choices. New expensive paths remain opt-in until proven.
 - Run the build checks and relevant GPU fixtures, link every tier and dimension, then compare two fresh isolated runs. Save the best frame and the worst defect. Test a pan, sprint, stop and cut before claiming stability.
 - Target High at 12.5 ms median GPU draw time on the RTX 3070 at 1440p and 16 chunks. Alternate three runs per condition when idle. Log p50, p95, p99, worst frame, per-pass cost and peak VRAM. Investigate repeatable median regressions over 5%, p95 over 1.35 times target, or growth across five reloads. An eight-chunk still run is a smoke test.
 - Update [STATUS.md](STATUS.md) with what was built, linked, rendered offscreen and observed live. Name the exact missing evidence and next task. Update this page and the design table whenever defaults or priorities change. Keep all saves, logs, experiments and captures outside the runtime ZIP.

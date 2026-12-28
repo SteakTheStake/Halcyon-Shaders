@@ -11,8 +11,15 @@ vec3 hnMaterialReflection(sampler2D opaque,vec2 uv,float depth,vec4 optical) {
     if (facing<=0.0) return vec3(0.0);
     vec3 reflected=reflect(-eye,normal);
     vec4 response=textureLod(colortex9,uv,0.0);
-    float rough=optical.w;
-    vec3 fresnel=response.rgb+(1.0-response.rgb)*pow(1.0-facing,5.0);
+    float rough=clamp(optical.w,0.0,1.0);
+    // A rough dielectric scatters the reflected sky across many directions.
+    // Its broad return is already present in diffuse skylight. Reserve the
+    // sharp sky sample for the coherent lobe and retain conductor F0.
+    float conductor=smoothstep(0.10,0.34,max(response.r,max(response.g,response.b)));
+    float lobeWeight=1.0-smoothstep(0.20,0.86,rough);
+    vec3 grazing=max(response.rgb,vec3(lobeWeight));
+    vec3 fresnel=mix(response.rgb,grazing,pow(1.0-facing,5.0));
+    fresnel*=mix(0.08+0.92*lobeWeight,1.0,conductor);
     vec3 sun=hnSunWorld();
     float skyAccess=response.a*response.a;
     vec3 ground=vec3(0.15,0.13,0.10)*hnSkyFill(sun,rainStrength);

@@ -116,7 +116,9 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     vec2 jet=vec2(-0.74*wind,1.7*folds);
     float veil=hnNoise(uv*vec2(8.3,35.1)+jet);
     vec2 shearWind=vec2(highWind,3.3*veil);
-    #if HN_CLOUD_STEPS >= 9
+    #if HN_CLOUD_STEPS >= 15
+        const int slices=HN_CLOUD_STEPS/3;
+    #elif HN_CLOUD_STEPS >= 9
         const int slices=4;
     #else
         const int slices=2;

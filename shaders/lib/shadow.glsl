@@ -91,11 +91,22 @@ vec3 hnVisibilityRGB(vec3 pos,vec3 normal,vec3 lightDir) {
         s.z-=0.32*texel;
     #endif
     float edge=max(max(abs(s.x-0.5),abs(s.y-0.5)),abs(s.z-0.5));
-    if (edge>=0.495) return vec3(1.0);
+    // Keep the outer blocker taps off the texture seam even if a small
+    // map is paired with one of the wide filters in a custom preset.
+    #if HN_SHADOW_SAMPLES >= 25
+        float border=min(0.495,0.5-6.0*texel);
+    #else
+        const float border=0.495;
+    #endif
+    if (edge>=border) return vec3(1.0);
     vec2 plane=hnShadowPlane(normal);
-    float fade=max(smoothstep(0.82,1.0,reach),smoothstep(0.465,0.495,edge));
+    float fade=max(smoothstep(0.82,1.0,reach),smoothstep(min(0.465,border-0.015),border,edge));
     #if HN_SHADOW_SAMPLES >= 5
-        #if HN_SHADOW_SAMPLES >= 16
+        #if HN_SHADOW_SAMPLES >= 36
+            const int pairs=6;
+        #elif HN_SHADOW_SAMPLES >= 25
+            const int pairs=5;
+        #elif HN_SHADOW_SAMPLES >= 16
             const int pairs=4;
         #elif HN_SHADOW_SAMPLES >= 9
             const int pairs=3;
@@ -105,15 +116,22 @@ vec3 hnVisibilityRGB(vec3 pos,vec3 normal,vec3 lightDir) {
         float spread=1.0;
         #ifdef IRIS_FEATURE_SEPARATE_HARDWARE_SAMPLERS
             // Opposite tap pairs avoid pulling the penumbra to one side.
-            // Stagger all nine projections along both axes so a thin post
-            // doesn't fall between rows. Weight weak edge hits continuously.
+            // Widen the blocker search along with the reconstruction
+            // footprint. Rotating the grid staggers thin post intersections.
+            #if HN_SHADOW_SAMPLES >= 25
+                const int search=2;
+                const mat2 lattice=mat2(1.92,0.57,-0.57,1.92);
+            #else
+                const int search=1;
+                const mat2 lattice=mat2(2.25,0.76,-0.76,2.25);
+            #endif
             float blockerSum=0.0;
             float blockers=0.0;
-            for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) {
+            for (int j=-search;j<=search;++j) for (int i=-search;i<=search;++i) {
                 #if HN_SHADOW_SAMPLES < 9
                     if(i!=0 && j!=0) continue;
                 #endif
-                vec2 offset=texel*(mat2(2.25,0.76,-0.76,2.25)*vec2(i,j));
+                vec2 offset=texel*(lattice*vec2(i,j));
                 float depth=textureLod(shadowtex0,s.xy+offset,0.0).r;
                 float separation=max(0.0,s.z+dot(plane,offset)-depth);
                 float blocker=min(separation/texel,32.0);

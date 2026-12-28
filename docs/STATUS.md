@@ -1,3 +1,45 @@
+# Halcyon Native Preview 30
+
+[Compare all four presets](../out/Quality.html) · [High and Max](../out/QualityHighMax.html) · [Previous High and current High](../out/QualityBaseline.html) · [Test archive](../out/previous/preview30.zip) · [Reproduce the study](PLAYTEST.md#quality-presets)
+
+## Presets and manual controls
+
+Iris offers Potato, Medium, High and Max. High retains the previous defaults. Each row sets the same 29 options, including the optional expensive passes, so that choosing Potato after Max clears them. Selecting any preset restores the standard spiral indirect light mode. Custom values for atmosphere, film, exposure, sky shape and the surface grid remain independent. Saved combinations outside the four rows can show up as Custom.
+
+The settings audit covered 71 existing options. It retained every listed value, revised 27 ranges, and added Light Shaft Strength. Exposure now moves by quarter stops from −3 to +3 EV. Focus spacing is finer near the camera. Long Exposure offers 1 to 60 seconds. Shadow distance advances one chunk at a time from 48 to 256 blocks. The shorter sample counts use fine steps, and long ray marches use wider steps. The [preset table](../README.md#preview-30) lists the actual budgets.
+
+**Lighting** separates the brightness of the direct light scattered in air from the sample count that resolves its shadows. **Rendering Quality** includes shadow resolution, range and filtering. At 10240² Max uses 6.25 times the texels of High. Lower the resolution if memory is limited. The 192-block shadow distance leaves more texels per block than High at 128. Only loaded chunks contribute terrain.
+
+## What the game showed
+
+Five camera poses cover open water, a quarry, a snowy ledge, a meadow and a backlit woodland. The [first Max trial](../out/play-154/frames/wildflowers.png) exposed an unwanted blue sheen. Rough turf inherited the sharp grazing reflection of a polished surface. The [correction](../out/play-157/frames/wildflowers.png) attenuates that lobe with roughness while retaining conductor reflectance. Median display RGB in columns 1200–1419, rows 480–561 changed from 79, 104, 121 to 46, 63, 46. Preview 29 High measured 47, 64, 49. The GPU fixture checks the same angle across 100 roughness values for a dielectric and a metal.
+
+The first four trials used runs 153–156. Runs 157–160 use one corrected archive. The separate control, run 152, used Preview 29 High. All runs used the same isolated Minecraft Java 1.21.11 driver, Iris 1.10.6-vibris.3, manual exposure, Daylight film and eight chunks. The single option Iris reports beyond the preset is the fixed meter. Compare 96 stationary GPU draws per scene at 2560 × 1440 on the RTX 3070. Captures are 1600 × 900.
+
+| Run and profile | Meadow median / p95 (ms) | Ocean median / p95 (ms) | Meadow tessellation evaluations |
+| --- | --- | --- | --- |
+| 152 · Previous High | 11.747 / 13.741 | 13.382 / 15.574 | 321375 |
+| 158 · Potato | 3.004 / 4.350 | 4.798 / 7.014 | 0 |
+| 159 · Medium | 7.115 / 9.048 | 9.221 / 10.997 | 0 |
+| 160 · High | 11.343 / 13.058 | 12.243 / 14.303 | 321375 |
+| 157 · Max | 26.351 / 28.425 | 31.319 / 34.525 | 321375 |
+
+The game reported the expected profile for each run. These are short, stationary tests. Animated waves, foliage and machine load vary. They do not measure travel through new chunks, full shadow range with a long view distance, or behavior on integrated graphics. High is the starting point for daily play. Max prioritizes visual detail and turns on experimental voxel light and local reflections.
+
+## Verification
+
+- The pack passed 14 build checks. The regression suite passed 256 tests. The 39 focused scripts overlap with that suite. The sky and water checks include 2–24 cloud samples, the zero-step reflection fallback, 48 reflection steps, 1–8 wave layers and 40 indirect samples. In the synthetic shadow test, the 36-tap filter widened from 1.25 texels at contact to 4.53 at the far blocker distance. Zero, normal and doubled shaft strength left optical transmission unchanged.
+- Five standalone scenes and the cascade study completed. The High storm frame matched Preview 29 across all 11,059,200 display channels. The air benchmark ran during parser work, so its timings are unsuitable for drawing performance conclusions.
+- The Iris parser caught a reserved identifier in the first reflection correction. Renaming the variable fixed that build. The tested 253-file ZIP has SHA-256 `59d71b5109ac454af7a92ff725a43dec55e7841e006d9db27fbbd538a45c9f94`.
+- The generated shader tree has SHA-256 `562b8bf9dbc53a8d71369205795284faa019bf72b7286f42c27fe5670d641a8f`. The Iris parser checked 67 configurations. The NVIDIA 617.42 driver linked 1,284 program instances with 502 unique links. These checks covered every active program for the defaults, all four presets, combined settings and three slider boundary cases. The rest focused on Overworld terrain and water, Nether terrain, resolve and compute programs. No shader source was changed after preprocessing. The separate Distant Horizons default check linked 61 programs.
+- The existing 28 saved overrides remained valid. The driver linked the saved combination and each preset with these preferences applied, totaling 321 program instances and 297 unique links. The tested Preview 30 package remains a local baseline for the follow-up style work.
+- A scripted test verified all seven comparison pages, including the five scene buttons per page, image paths, split and zoom controls.
+
+## Next checks
+
+Measure GPU memory, frame times and lighting leaks when switching from Max to Potato and back in a world with a long view distance. Repeat the low settings on integrated graphics. The natural Nether traversal from Preview 29 remains open.
+
+---
 # Halcyon Native Preview 29
 
 [Compare Preview 28 and 29](../out/Nether.html) · [Lava lake](../out/play-150/frames/lake.png) · [Two lanterns](../out/play-150/frames/litVault.png) · [Lights removed](../out/play-150/frames/darkVault.png) · [Lighting controls](LAND.md) · [Test archive](../out/previous/preview29.zip)

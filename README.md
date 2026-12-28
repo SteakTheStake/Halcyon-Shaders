@@ -1,8 +1,23 @@
 # Halcyon Native
 
-**Development Preview 29** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 30** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
+
+## Preview 30
+
+Select a profile in Iris. **High** is the default. The four profiles set the same rendering options in both directions. They preserve the camera, color treatment, resource pack selection, LabPBR switch, water clarity, wind, grid and celestial shape. Choosing a preset also restores the standard spiral indirect light mode. Select experimental diffuse rays separately afterwards.
+
+| Profile | Shadows · pixels / blocks | Filter | Shafts | Clouds | Indirect | Reflection steps | Waves | Terrain |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Potato | 512 / 48 | 1 | Off | 2 | Off | Sky only | 1 | Stock surfaces |
+| Medium | 2048 / 96 | 5 | 6 | 6 | 8 | 10 | 3 | Parallax |
+| High | 4096 / 128 | 9 | 10 | 9 | 14 | 16 | 5 | Mesh |
+| Max | 10240 / 192 | 36 | 32 | 24 | 40 | 48 | 8 | Fine mesh materials |
+
+Potato cuts the extra lighting volumes, mesh displacement, spray and material reconstruction. Medium lights Nether surfaces. High adds lit haze and natural ground edges. Max adds full-resolution contact shadows, colored Overworld light propagation, local lamps, dispersion and material reflections. The local lighting and reflection features are experimental. Max's 10240² shadow map has 6.25 times as many texels as High. Lower Shadow Resolution first if GPU memory is tight.
+
+Under **Lighting**, change **Light Shaft Strength** to adjust brightness and **Light Shaft Samples** to smooth visible steps. Under **Rendering Quality**, adjust **Shadow Range** independently of resolution. A smaller range concentrates detail nearby. A longer range spreads the same map over more terrain.
 
 ## Preview 29
 
@@ -50,7 +65,7 @@ Solar Eclipse starts off. Choose Partial or Total to preview a transit in daylig
 
 ## Light and materials
 
-High and Ultra use a continuous shadow filter. The sun casts tight shadows at contact while the sky lights the surrounding shade independently. With Local Block Light enabled, mapped lights check multiple paths to the emitter to soften shadow edges around openings.
+High and Max use a continuous shadow filter. The sun casts tight shadows at contact while the sky lights the surrounding shade independently. With Local Block Light enabled, mapped lights check multiple paths to the emitter to soften shadow edges around openings.
 
 The sky, land and water share an atmospheric sun, moon and skylight model. Watch the sun through tree cover, compare wet and dry stone, and follow a lantern reflection beneath the waterline. Local diffuse bounce and contact shading use nearby surfaces visible to the camera. Filtered shadow maps also control light scattering in the air.
 
@@ -120,10 +135,10 @@ Put the intact `Halcyon-Native.zip` in your instance's `shaderpacks` directory. 
 - **Oceans and Rivers** controls wave strength and water clarity. Water responds to biome tint, cover and depth. Crossing swells, traveling wave groups, and broken foam give open water a less repetitive surface. Water Currents adds downhill motion to ripples and foam. Surface is the default. Water Surface Displacement uses Iris custom images to move open, mapped water near the player. The waves taper at banks, under low ceilings and near a swimmer. They do not change swimming or boat physics. Voxel and Survey are experimental modes for Iris with custom image support. Light patterns move across shallow beds. Falling water carries vertical strands of spray. Splash Lighting softens nearby droplets and picks up local light. Switch it off for custom splash artwork.
 - **Sun, Moon and Planets** controls silhouette, planet size and bevel. Rounded cube planets and curved square rings are the default. The End has a warm gas giant with a swirling storm, a distant Overworld with its moon and sun, and a drifting comet. The companion system and comet have separate switches. Gas Giant Lightning starts off.
 - **Materials** offers experimental opaque reflections and optional LabPBR materials with normal maps, hardcoded metals, emissive channels, material AO, porosity, subsurface tint, and bounded parallax occlusion mapping.
-- **Lighting** includes Lighting Contrast for stronger direct light and deeper shade. High uses a 4096² shadow map, Ultra uses 6144², and 8192² is selectable. It also adds experimental voxel light propagation and screen-space contact shadows, along with Local Block Light for solid Overworld terrain. Nearby mapped sources cast directional shadows and retain their emission color. This option starts off while performance and material coverage are being tested.
+- **Lighting** includes Lighting Contrast for stronger direct light and deeper shade. High uses a 4096² shadow map and Max uses 10240². It also adds experimental voxel light propagation and screen-space contact shadows, along with Local Block Light for solid Overworld terrain. Nearby mapped sources cast directional shadows and retain their emission color. Local Block Light starts off in High.
 - **Photography** offers optional depth of field with Photographic Aperture and Focus Distance. It also includes Eye Light, Center Weighted, Adaptive, and Manual exposure plus Neutral, Daylight, Tungsten and Monochrome treatments, exposure compensation, highlight glow and grain. Silhouette Smoothing softens stair steps on leaves and angled edges while preserving the texture on flat block faces. Set it to Off for raw outlines.
 - **Diagnostics** includes White World, normals, depth and HDR luminance. Use Shadow Map Visibility for the sun shadow before clouds. Direct Sun and Moon, Sky and Ground Fill, Block Lighting, Screen-Space Occlusion, Diffuse Bounce, Contact Shadows and Block and Sky Levels isolate the opaque lighting passes before camera effects. Oceans and Rivers includes opt-in Water and Ice Dispersion.
-- **Rendering Quality** sets the contact-shadow buffer to 50%, 75%, or 100% when contact shadows are enabled. It also varies shadow range and sampling costs. Reduce Indirect Light Samples and Light Shaft Samples first on slower hardware. All five profiles preserve your selected color treatment, grid and sky shape.
+- **Rendering Quality** sets the contact-shadow buffer to 25%, 50%, 75%, or 100% when contact shadows are enabled. It also varies shadow range and sampling costs. Reduce Indirect Light Samples and Light Shaft Samples first on slower hardware. All four profiles preserve your selected color treatment, grid and sky shape.
 
 ## Scope
 

@@ -1016,6 +1016,16 @@ public final class NativeScene implements FabricClientGameTest {
         ctx.waitTicks(60);
         ready(ctx,0,0);
         fixedTarget(ctx);
+        // Sample the open ocean before constructing the land fixtures.
+        boolean quality=Boolean.getBoolean("hn.qualityStudy");
+        if (quality) {
+            server.runCommand("gamerule minecraft:advance_time false");
+            server.runCommand("gamerule minecraft:advance_weather false");
+            server.runCommand("weather clear");
+            server.runCommand("time set 4400");
+            landFrame(ctx,server,"ocean",100,0.5,65.2,0.5,32,27);
+            timeView(ctx,"ocean");
+        }
         // Two banks on the seed-1 ocean. Keep the west clear of the cliff so
         // angled afternoon light can reach its stone ledges and log retaining wall.
         for(String cmd : new String[]{
@@ -1068,6 +1078,7 @@ public final class NativeScene implements FabricClientGameTest {
         timeView(ctx,"wildflowers");
         server.runCommand("time set 10600");
         landFrame(ctx,server,"woodland",50,-3.1,64.65,9.5,92,-4);
+        if (quality) return;
         server.runCommand("time set 12800");
         landFrame(ctx,server,"glade",45,-3.1,64.65,9.5,92,-4);
         server.runCommand("time set 9600");

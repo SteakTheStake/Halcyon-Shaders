@@ -82,17 +82,22 @@ void main() {
             np.testing.assert_array_equal(evaluate(3)[:, :3], 0)
 
     def test_diffuse_exchange(self):
+        for samples in (22, 40):
+            with self.subTest(samples=samples):
+                self.check_diffuse_exchange(samples)
+
+    def check_diffuse_exchange(self, samples):
         # An emissive strip separated from a +Z wall by an optional pillar.
         # Control RGB, tags and geometry independently of camera exposure.
         ctx = gl.create_standalone_context(require=330)
         self.addCleanup(ctx.release)
-        source = """#version 330 core
-#define HN_INDIRECT_SAMPLES 22
+        source = f"""#version 330 core
+#define HN_INDIRECT_SAMPLES {samples}
 #define HN_TRACE_GI 0
 uniform sampler2D depthtex1, opaque;
 uniform mat4 gbufferProjectionInverse, gbufferModelView;
 out vec4 result;
-float hnLuma(vec3 c) { return dot(c,vec3(0.2126,0.7152,0.0722)); }
+float hnLuma(vec3 c) {{ return dot(c,vec3(0.2126,0.7152,0.0722)); }}
 """ + expand(ROOT / "shaders/lib/indirect.glsl") + """
 void main() {
     vec2 uv=vec2(128.5/256.0);

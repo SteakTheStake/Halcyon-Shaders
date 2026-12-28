@@ -126,13 +126,21 @@ class PackTests(unittest.TestCase):
                     build.read_foundry(source)
 
     def test_presets(self):
-        quality={"HN_CLOUD_STEPS","HN_WAVE_LAYERS","HN_SHADOW_SAMPLES",
-                 "HN_REFLECT_STEPS","HN_INDIRECT_SAMPLES","HN_AIR_SAMPLES","shadowDistance","shadowMapResolution"}
+        names=["POTATO","MEDIUM","HIGH","MAX"]
+        self.assertEqual([k for k in self.props if k.startswith("profile.")],
+                         ["profile."+name for name in names])
+        quality=set("""shadowMapResolution shadowDistance HN_SHADOW_SAMPLES HN_AIR_SAMPLES
+            HN_CLOUD_STEPS HN_INDIRECT_SAMPLES HN_REFLECT_STEPS HN_WAVE_LAYERS HN_EFFECT_RESOLUTION
+            HN_CONTACT_SHADOWS HN_NETHER_LIGHT HN_LIGHT_GLASS HN_LAMPLIGHT HN_FLOOD_GI HN_TRACE_GI
+            HN_MATERIAL_REFLECTIONS HN_LOCAL_REFLECTIONS HN_WAVE_MESH HN_CURRENT HN_SPINDRIFT
+            HN_DISPERSION HN_DEPTH_MODE HN_GROUND_EDGES HN_NATURAL_RELIEF HN_SURFACE_DETAIL
+            HN_VEGETATION HN_PATINA HN_MOTES HN_LAVA_DETAIL""".split())
         tiers=[]
-        for label in ["ULTRA","HIGH","MEDIUM","LOW","POTATO"]:
+        for label in names:
             k="profile."+label
             self.assertIn(k,self.lang)
             row=dict(a.split("=") for a in self.props[k].split())
+            self.assertEqual(len(self.props[k].split()),len(row))
             self.assertEqual(set(row),quality)
             for key,value in row.items():
                 self.assertIn(value,self.values[key])
@@ -140,7 +148,43 @@ class PackTests(unittest.TestCase):
             tiers.append(row)
         for a,b in zip(tiers,tiers[1:]):
             self.assertNotEqual(a,b)
-            self.assertTrue(all(float(a[k])>=float(b[k]) for k in quality))
+            self.assertTrue(all(float(a[k])<=float(b[k]) for k in quality))
+        potato,medium,high,maximum=tiers
+        for key in ("HN_DEPTH_MODE","HN_SURFACE_DETAIL","HN_WAVE_MESH","HN_REFLECT_STEPS",
+                    "HN_AIR_SAMPLES","HN_INDIRECT_SAMPLES","HN_CONTACT_SHADOWS","HN_GROUND_EDGES",
+                    "HN_NETHER_LIGHT","HN_CURRENT","HN_FLOOD_GI","HN_LAMPLIGHT","HN_TRACE_GI",
+                    "HN_LOCAL_REFLECTIONS","HN_MATERIAL_REFLECTIONS"):
+            self.assertEqual(potato[key],"0",key)
+        self.assertEqual(medium["HN_DEPTH_MODE"],"1")
+        self.assertEqual(high["HN_DEPTH_MODE"],"2")
+        caps={"shadowMapResolution":8192,"shadowDistance":160,"HN_SHADOW_SAMPLES":16,
+              "HN_AIR_SAMPLES":16,"HN_CLOUD_STEPS":12,"HN_INDIRECT_SAMPLES":22,
+              "HN_REFLECT_STEPS":24,"HN_WAVE_LAYERS":6}
+        for key,previous in caps.items():
+            budget=[float(row[key]) for row in tiers]
+            self.assertEqual(budget,sorted(set(budget)),key)
+            self.assertGreater(float(maximum[key]),previous,key)
+        self.assertEqual(maximum["HN_CONTACT_SHADOWS"],"1")
+        self.assertEqual(maximum["HN_EFFECT_RESOLUTION"],"100")
+
+    def test_sliders(self):
+        sliders=self.props["sliders"].split()
+        self.assertEqual(len(sliders),len(set(sliders)))
+        self.assertLessEqual({"shadowMapResolution","shadowDistance","HN_SHADOW_SAMPLES",
+                              "HN_SHAFT_STRENGTH","HN_AIR_SAMPLES","HN_EXPOSURE"},set(sliders))
+        for key in sliders:
+            values=list(map(float,self.values[key]))
+            self.assertGreater(len(values),2,key)
+            self.assertEqual(values,sorted(set(values)),key)
+            self.assertIn("option."+key+".comment",self.lang,key)
+        for key in ("HN_LIGHT_CONTRAST","HN_WATER_CLARITY","HN_FOCUS_DISTANCE",
+                    "HN_PLANET_SIZE","HN_ORB_SIZE","HN_SHADOW_SAMPLES","HN_WAVE_LAYERS"):
+            self.assertGreater(min(map(float,self.values[key])),0,key)
+        for key in ("HN_WAVE_MESH","HN_SHUTTER","HN_EFFECT_RESOLUTION"):
+            for value in self.values[key]:
+                self.assertIn("value."+key+"."+value,self.lang)
+        self.assertEqual(self.values["HN_SHADOW_SAMPLES"],"1 3 5 9 16 25 36".split())
+        self.assertEqual(self.defaults["HN_SHAFT_STRENGTH"],"1.0")
 
     def test_menu(self):
         def options(section,stack):

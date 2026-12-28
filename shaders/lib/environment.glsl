@@ -90,8 +90,16 @@ vec3 hnAtmosphere(vec3 color,vec3 p,vec3 sun) {
             #endif
             density*=mix(0.105,1.0,openAir)*smoothstep(0.0,18.0,dist);
             float access=hnBeamAccess(p);
+            // Scale the direct in-scattering only. Fade the shadow on
+            // indirect haze with the shaft strength, keeping fog density,
+            // lamp glow and the sky at the render boundary unchanged.
+            float beamAccess=access;
+            #if defined HN_LENS && HN_AIR_SAMPLES > 0
+                beamAccess*=HN_SHAFT_STRENGTH;
+                if(HN_SHAFT_STRENGTH<1.0) access=mix(1.0,access,HN_SHAFT_STRENGTH);
+            #endif
             float clear=1.0-rainStrength;
-            float beam=access*openAir*clear;
+            float beam=beamAccess*openAir*clear;
             float align=dot(ray,sun.y<0.0 ? -sun : sun);
             float phase=hnPhase(align,0.67);
             // Use local in-scattering for the near field and approach the
@@ -123,7 +131,7 @@ vec3 hnAtmosphere(vec3 color,vec3 p,vec3 sun) {
                 float rayleigh=0.75*(1.0+align*align);
                 float forward=hnPhase(align,0.76);
                 vec3 mist=hnSkyFill(sun,rainStrength)*(0.79+0.15*rayleigh)*fogDay;
-                mist+=hnDirectLight(sun,rainStrength)*access*(0.059+0.032*forward);
+                mist+=hnDirectLight(sun,rainStrength)*beamAccess*(0.059+0.032*forward);
                 mist*=scatter/(scatter+absorb);
                 float contribution=hnLuma(extra)/max(0.0001,hnLuma(opticalDepth+extra));
                 horizon=mix(horizon,mist,contribution*(1.0-edge));

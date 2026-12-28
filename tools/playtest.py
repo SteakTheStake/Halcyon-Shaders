@@ -18,6 +18,9 @@ JAVA = PRISM/'java/eclipse_temurin_jre21.0.10+7/bin/java.exe'
 LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','collar','petals','tulips','clusters','masonry','glasshouse','sunpatch',
              'vault','embers','caldera','crust','archipelago','eclipse')
 LAND_TIMINGS=('wildflowers','vault','caldera')
+QUALITY_PROFILES=('POTATO','MEDIUM','HIGH','MAX')
+QUALITY_FRAMES=('ocean','quarry','ledge','wildflowers','woodland')
+QUALITY_TIMINGS=('ocean','wildflowers')
 NETHER_FRAMES=('caldera','crust',*(f'crust{i}' for i in range(1,8)),'lake','falls','litVault','darkVault')
 LAND_EVENTS=('sunlit','ingress','totality','egress','dunes','dawnFrost','emptyHand','firelight','soulLight','bothHands')
 
@@ -33,6 +36,28 @@ def land_options(archive, changes):
         if key not in choices or value not in choices[key].split():
             raise ValueError(f'Unknown setting or value for this archive: {change}')
         options[key]=value
+    return options
+
+def quality_options(archive, profile):
+    """Use the exact work settings in the archive, even for GLSL constants."""
+    with zipfile.ZipFile(archive) as pack:
+        source=pack.read('shaders/lib/settings.glsl').decode()
+        props=pack.read('shaders/shaders.properties').decode()
+    props=re.sub(r'\\\r?\n[ \t]*',' ',props)
+    rows=re.findall(rf'^profile\.{re.escape(profile)}[ \t]*=(.*)$',props,re.M)
+    if len(rows)!=1:
+        raise ValueError(f'Expected one profile named {profile} in the selected archive')
+    choices=dict(re.findall(r'^(?:#define|const (?:int|float))\s+(\w+)\s+[^/\n]+//\s*\[([^\]]+)\]',source,re.M))
+    options=land_options(archive,[])
+    for change in rows[0].split():
+        key,_,value=change.partition('=')
+        if key in options or key in ('HN_GRID','HN_EXPOSURE','HN_SHUTTER','HN_DIAGNOSTIC'):
+            raise ValueError(f'Duplicate or fixed quality study option {key}')
+        if key not in choices or value not in choices[key].split():
+            raise ValueError(f'Invalid profile setting for this archive: {change}')
+        options[key]=value
+    if not {'shadowDistance','shadowMapResolution'}<=options.keys():
+        raise ValueError('Expected shadow settings in the quality profile')
     return options
 
 def classpath():
@@ -140,6 +165,7 @@ if __name__=='__main__':
     parser.add_argument('--roadmap-lab',action='store_true',help='Enable adaptive exposure and screen-space diffuse rays')
     route=parser.add_mutually_exclusive_group()
     route.add_argument('--metal-only',action='store_true')
+    route.add_argument('--quality-study',choices=QUALITY_PROFILES,type=str.upper,help='Compare presets in fixed daylight over water and under trees')
     route.add_argument('--nether-study',action='store_true',help='Lava motion, waterfall and lamp removal at fixed exposure')
     route.add_argument('--land-study',action='store_true',help='Fixed Daylight comparison through all three dimensions')
     parser.add_argument('--land-events',action='store_true',help='Overworld transit, desert, summit and held-light checks')
@@ -204,6 +230,10 @@ if __name__=='__main__':
                                or args.systems_lab or args.roadmap_lab or args.lens_lab or args.tripod or args.motion):
         parser.error('Weather study requires enabled shaders, fixed exposure and a dedicated route')
     focused=focused or args.weather_study
+    if args.quality_study:
+        allowed={'run','chunks','archive','quality_study'}
+        if any(value!=parser.get_default(k) for k,value in vars(args).items() if k not in allowed):
+            parser.error('Use --quality-study with only --archive and --chunks')
     if args.nether_study:
         allowed={'run','chunks','archive','nether_study','land_option'}
         if any(value!=parser.get_default(k) for k,value in vars(args).items() if k not in allowed):
@@ -216,7 +246,7 @@ if __name__=='__main__':
         allowed={'run','chunks','archive','land_study','land_detail','land_option','land_events'}
         if any(value!=parser.get_default(k) for k,value in vars(args).items() if k not in allowed):
             parser.error('Use a dedicated --land-study with --land-option for extra shader options')
-    focused=focused or args.land_study or args.nether_study
+    focused=focused or args.land_study or args.nether_study or bool(args.quality_study)
     if args.cave_study and (args.vanilla or args.water_study or args.metal_only or args.light_study or args.camera_lab or args.cinema or args.roadmap_lab or args.lens_lab or args.tripod):
         parser.error('Cave study requires a neutral camera and a dedicated route')
     if args.water_study and (args.vanilla or args.debug_light or args.systems_lab or args.roadmap_lab or args.camera_lab or args.lens_lab):
@@ -228,9 +258,10 @@ if __name__=='__main__':
     if not args.archive.is_file() or not zipfile.is_zipfile(args.archive):
         parser.error('Expected a local Halcyon Native ZIP')
     options={}
-    if args.land_study or args.nether_study:
+    if args.land_study or args.nether_study or args.quality_study:
         try:
-            options=land_options(args.archive,args.land_option)
+            options=(quality_options(args.archive,args.quality_study) if args.quality_study
+                     else land_options(args.archive,args.land_option))
         except (KeyError,ValueError) as exc:
             parser.error(str(exc))
     if args.weather_exposure:
@@ -316,7 +347,8 @@ if __name__=='__main__':
                            f'-Dhn.flightChart={str(args.debug_light==19).lower()}',
                            f'-Dhn.weatherStudy={str(args.weather_study).lower()}',
                            f'-Dhn.netherStudy={str(args.nether_study).lower()}',
-                           f'-Dhn.landStudy={str(args.land_study).lower()}',
+                           f'-Dhn.landStudy={str(args.land_study or bool(args.quality_study)).lower()}',
+                           f'-Dhn.qualityStudy={str(bool(args.quality_study)).lower()}',
                            f'-Dhn.landEvents={str(args.land_events).lower()}',
                            f'-Dhn.oceanStudy={str(args.ocean_study).lower()}',
                            f'-Dhn.oceanReel={str(args.ocean_reel).lower()}',
@@ -331,6 +363,10 @@ if __name__=='__main__':
         if not options and not args.light_study and not args.water_study and args.grid is None and not args.debug_light and args.contact is None and args.indirect is None and args.current is None and args.lamplight is None and not args.camera_lab and not args.systems_lab and args.water_mesh is None and not args.lens_lab and not args.reflection_lab and not args.roadmap_lab: expected.append('Profile: HIGH')
         dimensions=('overworld',) if focused and (not args.land_study or args.land_events) else ('overworld','the_nether','the_end')
         if args.nether_study: dimensions=('overworld','the_nether')
+        if args.quality_study:
+            selected=re.findall(r'Profile: (\w+)',output)
+            if not selected or selected[-1]!=args.quality_study:
+                raise SystemExit(f'Expected Iris profile {args.quality_study}, found {selected}')
         expected += ['Creating pipeline for dimension minecraft:'+d for d in dimensions]
         if any(token not in output for token in expected) or re.search(
                 r'(?i)failed to (compile|link|create pipeline)|shader.*failed to load|shader compilation failed',output):
@@ -366,14 +402,18 @@ if __name__=='__main__':
     if args.weather_study:
         required={'cumulus','rim','firstRain','downpour','lastRain','afterRain','sunset','afterglow',
                   'darkCoast','starField','moon','whitecaps','lanterns','backlight'}
-    if args.land_study or args.nether_study:
-        route_frames=NETHER_FRAMES if args.nether_study else LAND_EVENTS if args.land_events else LAND_FRAMES
+    if args.land_study or args.nether_study or args.quality_study:
+        route_frames=(QUALITY_FRAMES if args.quality_study else NETHER_FRAMES if args.nether_study
+                      else LAND_EVENTS if args.land_events else LAND_FRAMES)
         required=set(route_frames)
         poses={name:dict(biome=biome,xyz_yaw_pitch=json.loads(pose))
                for name,biome,pose in re.findall(r'NATIVE_LAND (\w+) (\S+) (\[.*?\])',output)}
         if tuple(poses)!=route_frames: raise SystemExit('Incomplete land route')
     if required-frames: raise SystemExit(f'Missing screenshots: {sorted(required-frames)}')
     times=re.findall(r'NATIVE_TIMING (.*)',output)
+    if args.quality_study and [s.split()[:4] for s in times]!=[
+            [name,'2560x1440',f'chunks={args.chunks}','n=96'] for name in QUALITY_TIMINGS]:
+        raise SystemExit('Incomplete quality timings')
     if args.nether_study:
         if [s.split()[:4] for s in times]!=[[name,'2560x1440',f'chunks={args.chunks}','n=96'] for name in ('caldera','lake')]:
             raise SystemExit('Incomplete Nether timings')
@@ -417,6 +457,8 @@ if __name__=='__main__':
     if args.cave_study: summary['cave_study']=True
     if args.ocean_study: summary['ocean_study']=True
     if args.weather_study: summary.update(weather_study=True,chunks=args.chunks)
+    if args.quality_study:
+        summary.update(quality_study=True,profile=args.quality_study,chunks=args.chunks,poses=poses)
     if args.nether_study:
         summary.update(nether_study=True,chunks=args.chunks,poses=poses,
                        capture_seconds={name:(t-samples['caldera'])/1e9 for name,t in samples.items()})

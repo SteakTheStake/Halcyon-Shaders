@@ -40,10 +40,14 @@ void main() {
         # Perspective near 0.1, far 128. A depth of 128 maps to sky.
         a, b = 10, 1/128
         inv = np.array([[1,0,0,0], [0,1,0,0], [0,0,0,-1], [0,0,(b-a)/2,(b+a)/2]], 'f4')
-        pg['gbufferProjectionInverse'].write(inv.T.tobytes())
-        pg['gbufferModelView'].write(np.eye(4, dtype='f4').tobytes())
+        if steps:
+            pg['gbufferProjectionInverse'].write(inv.T.tobytes())
+            pg['gbufferModelView'].write(np.eye(4, dtype='f4').tobytes())
         encoded = (a - 1/self.depth)/(a-b)
         for i, (name, data, channels) in enumerate([('source', self.wall, 3), ('depthtex1', encoded, 1)]):
+            if not steps:
+                self.assertNotIn(name, pg)
+                continue
             tex = self.ctx.texture((128,128), channels, data.tobytes(), dtype='f4')
             tex.filter = (filtering, filtering) if i == 0 else (gl.NEAREST, gl.NEAREST)
             tex.use(i)
@@ -56,6 +60,48 @@ void main() {
         result = np.frombuffer(dst.read(), "f4").reshape(-1,4)
         self.assertTrue(np.isfinite(result).all())
         return result
+
+    def test_grazing_sky_on_rough_surfaces(self):
+        # Move from polished to matte at the same grazing angle. The sharp
+        # sky lobe should vanish on turf without making rough metals black.
+        src = """#version 330 core
+#define HN_LOCAL_REFLECTIONS 0
+uniform mat4 gbufferModelView,gbufferModelViewInverse;
+const float rainStrength=0.0;
+vec3 hnViewPoint(vec2 uv,float z) { return vec3(0.0,-0.18,-1.0); }
+vec3 hnSunWorld() { return vec3(0,1,0); }
+vec3 hnSkyFill(vec3 sun,float rain) { return vec3(1.0); }
+vec3 hnAir(vec3 ray,vec3 sun,float rain) { return vec3(1.0); }
+vec4 hnTrace(sampler2D s,vec3 p,vec3 d) { return vec4(0.0); }
+in vec2 texcoord;
+out vec4 sampleRGB;
+""" + expand(ROOT / "shaders/lib/material_reflection.glsl") + """
+void main() {
+    vec4 optical=vec4(0.0,1.0,0.0,texcoord.x);
+    sampleRGB=vec4(hnMaterialReflection(colortex9,texcoord,0.5,optical),1.0);
+}
+"""
+        pg=self.ctx.program(vertex_shader=TRIANGLE,fragment_shader=src)
+        vao=self.ctx.vertex_array(pg,[])
+        dst=self.ctx.texture((100,2),4,dtype="f4")
+        fb=self.ctx.framebuffer([dst])
+        colors=np.array([[0.029,0.029,0.029,1],[0.61,0.5,0.36,1]],"f4")
+        response=self.ctx.texture((1,2),4,colors.tobytes(),dtype="f4")
+        for obj in (pg,vao,dst,fb,response):
+            self.addCleanup(obj.release)
+        response.use(0)
+        pg["colortex9"].value=0
+        for key in ("gbufferModelView","gbufferModelViewInverse"):
+            if key in pg:
+                pg[key].write(np.eye(4,dtype="f4").tobytes())
+        fb.use()
+        vao.render(vertices=3)
+        matte,metal=np.frombuffer(dst.read(),"f4").reshape(2,100,4)[:,:,0]
+        self.assertTrue(np.isfinite([matte,metal]).all())
+        self.assertTrue(np.all(np.diff(matte)<=1e-5))
+        self.assertGreater(matte[10],0.20)
+        self.assertLess(matte[85],0.005)
+        self.assertGreater(metal[85],0.20)
 
     def test_foreground_silhouette(self):
         # The red foreground touches the hit texel's filter footprint.
@@ -81,7 +127,8 @@ void main() {
         self.assertEqual(hits[:,3].max(), 0)
 
     def test_viewport_fade_and_presets(self):
-        for steps in (6,9,12,16,24):
+        np.testing.assert_array_equal(self.scan(0), 0)
+        for steps in (6,9,12,16,24,32,40,48):
             hits = self.scan(steps)
             np.testing.assert_allclose(hits[1024], (0,0.75,0.3,1.0), atol=1e-5)
             self.assertEqual(hits[0,3], 0)

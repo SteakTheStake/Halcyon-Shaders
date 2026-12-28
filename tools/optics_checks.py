@@ -226,6 +226,30 @@ void main() {
         self.assertLess(fields[:,:,3].mean(),0.75*np.linalg.norm(slopes,axis=-1).mean())
         self.assertGreater(float(fields[:,:,2].max()),0.20)
 
+    def test_wave_budget_extremes(self):
+        original=self.header
+        self.addCleanup(setattr,self,"header",original)
+        fields={}
+        for layers in (1,2,6,7,8):
+            self.header=re.sub(r"#define HN_WAVE_LAYERS \d+",f"#define HN_WAVE_LAYERS {layers}",original)
+            _,draw=self.probe((128,128),["reflection","water"],"""
+void main() {
+    vec2 p=texcoord*4.0-2.0;
+    float crest;
+    vec2 nearSlope=hnWaterSlope(p,1.35,0.01,crest);
+    vec2 farSlope=hnWaterSlope(p,1.35,0.10,crest);
+    rgb=vec4(nearSlope,farSlope);
+}
+""")
+            fields[layers]=draw()
+            self.assertTrue(np.isfinite(fields[layers]).all())
+            self.assertGreater(fields[layers][:,:,:2].std(),0.003)
+        self.assertGreater((fields[2]-fields[1]).std(),0.005)
+        for layers in (7,8):
+            change=fields[layers]-fields[layers-1]
+            self.assertGreater(change[:,:,:2].std(),0.002)
+            np.testing.assert_allclose(change[:,:,2:],0,atol=1e-6)
+
     def test_exposure_meter(self):
         _, draw = self.probe((12, 2), ["print"], """
 void main() {
