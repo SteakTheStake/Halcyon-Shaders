@@ -1,4 +1,14 @@
-# Light on land · Preview 29
+# Light on land · Preview 31
+
+## Terrain and foliage
+
+The [wall](../out/play-161/frames/courses.png) compares cobblestone, mossy cobblestone, cobbled deepslate, oak planks and spruce planks. The cobbles have lifted centers and recessed joints. Moss grows in groups along the joints. Board ends are staggered across four rows. Iron nailheads use the specular and normal response. Mesh displacement moves the stones and boards. Nails are shaded detail.
+
+Look up along [sideways logs](../out/play-161/frames/underside.png) or down along [a root collar](../out/play-161/frames/collar.png). Six per-face bits in the support volume distinguish a hidden neighbor from an open edge. A missing support seals the join against that face. Rounded timber fades over 12–24 blocks. Ordinary relief fades over 6–17 blocks. Root strips taper down to the ground and fade over 9.5–13.5 blocks. Their length depends on neighboring soil and gaps.
+
+[Meadow](../out/play-161/frames/wildflowers.png) and [flowers](../out/play-161/frames/petals.png) show rough grass and different petal responses. Near the camera, the color and shadow passes share cutout shapes for grass, ferns and leaves. Wind increases with rainfall. The leaf silhouettes still occupy the underlying game surfaces and fade to the original sprite between 6 and 12 blocks. Three tapered tubes make each fork from visible bark into a neighboring leaf cell. They fade between 7 and 11 blocks. Branches need mesh displacement, natural borders and a populated support volume. They have no separate geometric shadow caster.
+
+## Preview 29
 
 ## Fire and basalt
 

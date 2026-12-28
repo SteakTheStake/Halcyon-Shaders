@@ -11,6 +11,7 @@ out vec3 casterTint;
     in vec2 mc_midTexCoord;
     flat out vec4 plantTile;
     out vec3 plantRelative;
+    out vec3 casterLocal;
 #endif
 #if HN_VEGETATION > 0
     uniform mat4 shadowModelView;
@@ -69,6 +70,18 @@ out vec3 casterTint;
             // Keep the brightest turf tint submitted for this cell. A solid
             // sentinel distinguishes known foundations from unmeshed soil.
             if (!liquid) {
+                #if HN_DEPTH_MODE == 2 && HN_VEGETATION > 0
+                    // A cutout canopy leaves the solid occupancy byte empty.
+                    // Reserve bit 23 of an empty cell for the log geometry.
+                    if(hnCanopy(id) && renderStage!=MC_RENDER_STAGE_TERRAIN_SOLID &&
+                       dot(relative,relative)<196.0) {
+                        #if HN_LABPBR == 1
+                            vec2 mid=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
+                            if(hnLabNeutralAt(normals,specular,mid))
+                        #endif
+                        imageAtomicOr(hnSoil,cell,0x00800000u);
+                    }
+                #endif
                 bool selected=hnGroundMaterial(id);
                 if (selected || renderStage==MC_RENDER_STAGE_TERRAIN_SOLID) {
                     uint soil=uint(selected ? id : 1)<<24u;
@@ -79,24 +92,23 @@ out vec3 casterTint;
                     imageAtomicMax(hnSoil,cell,soil);
                     #if HN_DEPTH_MODE == 2
                         // A completely buried foundation emits no vertices.
-                        // Timber has no tint, so its low bits can mark which
-                        // end caps were actually submitted by the mesher.
+                        // Record all sides as well as the ends. A horizontal
+                        // beam rests on a bark face, not on an axial cap.
                         if(hnTimberBlock(id)) {
-                            float cap=dot(gl_Normal,hnTrunkAxis(id));
-                            uint flags=abs(cap)>0.99 ? (cap<0.0 ? 1u : 2u) : 0u;
+                            uint flags=hnMeshFace(gl_Normal);
                             #if HN_LABPBR == 1
                                 // Side and end sprites may come from different
                                 // packs. A mapped face pins the entire log.
-                                if(dot(relative,relative)<324.0) {
+                                if(dot(relative,relative)<729.0) {
                                     vec2 mid=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
                                     vec2 uv=(gl_TextureMatrix[0]*gl_MultiTexCoord0).xy;
                                     vec2 size=2.0*abs(uv-mid)*vec2(textureSize(gtexture,0));
-                                    if(size.x>16.55 || !hnLabNeutralAt(normals,specular,mid)) flags|=4u;
+                                    if(size.x>16.55 || !hnLabNeutralAt(normals,specular,mid)) flags|=64u;
                                 }
                             #endif
-                            if(flags!=0u) imageAtomicOr(hnSoil,cell,flags);
-                        } else if(id>=165 && id<=169) {
-                            imageAtomicOr(hnSoil,cell,hnMasonryFace(gl_Normal));
+                            imageAtomicOr(hnSoil,cell,flags);
+                        } else if(hnCrafted(id)) {
+                            imageAtomicOr(hnSoil,cell,hnMeshFace(gl_Normal));
                         }
                     #endif
                 }
@@ -131,6 +143,7 @@ void main() {
         vec2 center=(gl_TextureMatrix[0]*vec4(mc_midTexCoord,0,1)).xy;
         plantTile=vec4(center,abs(atlas-center));
         plantRelative=vec3(0.0);
+        casterLocal=vec3(0.5)-at_midBlock.xyz/64.0;
     #endif
     gl_Position=ftransform();
     #if HN_VEGETATION > 0

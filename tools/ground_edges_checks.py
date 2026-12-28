@@ -101,7 +101,7 @@ void main() {
         self.assertGreater(roots[:,180:256,:3].mean(),0.20)
         np.testing.assert_allclose(self.edge(136,110)[:,:,:3],0.25)
         np.testing.assert_allclose(self.edge(135,136,lab=1),roots)
-        self.voxels[32,17,33] |= 4  # authored log at (1,1,0)
+        self.voxels[32,17,33] |= 64  # authored log at (1,1,0)
         np.testing.assert_allclose(self.edge(135,136,lab=1)[:,:,:3],0.25)
 
     def test_buttress_coverage(self):
@@ -164,7 +164,7 @@ void main() {
         np.testing.assert_allclose(grass[87:],clean[87:])
         self.assertLess(grass[14,:,0].mean(),0.19)
         self.assertGreater(np.mean(grass[18:35,:,3]>0.001),0.012)
-        self.voxels[32,16,32] |= 4
+        self.voxels[32,16,32] |= 64
         mapped=src.replace(CAMERA,CAMERA+"#define HN_LABPBR 1\n#define HN_DEPTH_MODE 2\n")
         np.testing.assert_allclose(self.draw(mapped.replace("LOG_ID","115"),(512,128)),clean)
         self.cell(0,0,0,115)

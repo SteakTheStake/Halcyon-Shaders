@@ -37,12 +37,14 @@ uniform sampler2D gtexture;
         #include "/lib/surface.glsl"
         #include "/lib/height.glsl"
         #include "/lib/generated.glsl"
+        #include "/lib/crafted.glsl"
         #if HN_GROUND_EDGES == 1 && defined HN_OVERWORLD
             #include "/lib/ground_edges.glsl"
             #include "/lib/edge_finish.glsl"
         #endif
         #if defined HN_OVERWORLD && HN_VEGETATION > 0
             #include "/lib/botanical.glsl"
+            #include "/lib/sprigs.glsl"
             #include "/lib/flowers.glsl"
             #define HN_FLOWER_HEADS
         #endif
@@ -124,7 +126,7 @@ void main() {
     vec2 materialUV=atlas;
     // Root and grass triangles carry their pigment directly.
     #ifdef HN_TERRAIN
-        bool grown=material==190 || material==191;
+        bool grown=material==190 || material==191 || material==197;
     #else
         const bool grown=false;
     #endif
@@ -154,6 +156,8 @@ void main() {
         vec4 texel=vec4(1.0);
     #else
         #if defined HN_TERRAIN && HN_LABPBR == 1
+            if(!grown && !hnFoliage(material))
+                materialUV=hnStyleTexel(materialUV,atlasMidpoint,atlasHalfTile,vec2(textureSize(gtexture,0)));
             vec4 texel=textureGrad(gtexture,materialUV,uvDX,uvDY);
         #else
             vec4 texel=texture(gtexture,atlas);
@@ -168,6 +172,7 @@ void main() {
         #endif
         if(nativePlant) {
             texel=hnBotanical(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,texel);
+            texel=hnSprig(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,plantLocal,texel);
             if(hnFlower(material))
                 texel=hnFlowerHead(material,atlas,atlasMidpoint,atlasHalfTile,relativePos,normalize(-relativePos),texel,n);
         }
@@ -215,7 +220,10 @@ void main() {
                 detailPos=hnParallax(material,relativePos,geometryNormal,materialFootprint,atlasMidpoint,atlasHalfTile,
                                      dpdx,dpdy,pigmentDX,pigmentDY,materialUV);
         #endif
-        if((nativeSurface || (material==113 && !authored && hnLowResolutionTile(atlasHalfTile))) && materialFootprint<0.075)
+        if(nativeSurface && material==128)
+            base=hnBoardStock(gtexture,atlasMidpoint,tint.rgb,base);
+        else if(materialFootprint<0.075 && ((nativeSurface && !hnCobble(material)) ||
+                (material==113 && !authored && hnLowResolutionTile(atlasHalfTile))))
             base=hnGroundSample(materialUV,atlasMidpoint,atlasHalfTile,tint.rgb,base,materialFootprint,
                                 hnContinuousFace(material,geometryNormal));
     #endif
@@ -253,9 +261,16 @@ void main() {
         #endif
     #endif
     #if defined HN_TERRAIN && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
-        if(nativeSurface && hnMasonry(material)) {
-            hnMasonryMaterial(material,hnDepthWorld(detailPos),geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
+        if(nativeSurface && hnCrafted(material)) {
+            hnCraftedMaterial(material,hnDepthWorld(detailPos),geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
         } else if(nativeSurface) {
+            #if HN_STYLE == 0
+                // Anchor the generated material on the undisplaced face.
+                // Keep mesh normals, joints and silhouettes continuous.
+                vec3 grid=(detailPos+fract(cameraPosition))*16.0;
+                vec3 snap=(0.5-fract(grid))*(1.0-abs(geometryNormal))/16.0;
+                detailPos+=snap*(1.0-smoothstep(0.030,0.060,materialFootprint));
+            #endif
             hnSurfaceDetail(material,detailPos,geometryNormal,materialFootprint,base,n);
             hnGeneratedMaterial(material,detailPos,geometryNormal,materialFootprint,base,n,ao,optical,surfaceMaterial);
             #if defined HN_OVERWORLD && HN_DEPTH_MODE == 2
@@ -285,7 +300,9 @@ void main() {
     #if defined HN_OVERWORLD && defined HN_TERRAIN && HN_VEGETATION > 0 && HN_DIAGNOSTIC != 1
         #ifdef HN_FLOWER_HEADS
         if(hnFlowerSurface && !authored) {
-            surfaceMaterial.z=0.42;
+            surfaceMaterial.z=hnPetalTransmission;
+        } else if(hnSprigNormal.z>0.0 && !authored) {
+            hnSprigSurface(geometryNormal,plantLocal,material,n,ao,surfaceMaterial.z);
         } else
         #endif
         if(!authored && hnFoliage(material))
@@ -318,8 +335,13 @@ void main() {
             float rib=1.0-smoothstep(0.0,0.21,abs(meshNormal.x));
             base=tint.rgb*(0.94+0.23*rib);
             ao*=mix(0.48,1.0,meshNormal.y);
-            optical=vec4(vec3(0.035),0.69);
-            surfaceMaterial=vec4(0.0,0.32,0.69,0.0);
+            optical=vec4(vec3(0.016),0.91);
+            surfaceMaterial=vec4(0.0,0.83,0.34,0.0);
+        } else if(material==197) {
+            base=tint.rgb*(0.92+0.14*sin(34.0*meshNormal.x+1.1*sin(12.0*meshNormal.y)));
+            ao*=mix(0.68,0.96,meshNormal.y);
+            optical=vec4(vec3(0.032),0.85);
+            surfaceMaterial=vec4(0.0,0.82,0.0,0.0);
         }
     #endif
     vec3 sun=hnSunWorld();
@@ -452,7 +474,8 @@ void main() {
                 #if defined HN_TERRAIN && defined HN_OVERWORLD
                     // Use the interval just above +Y for a wet film mask.
                     // The largest offset remains below half a face code.
-                    if(axis==3.0 && rainStrength>0.0 && material!=103 && !hnFoliage(material) && material!=106 && n.y>0.985) {
+                    if(axis==3.0 && rainStrength>0.0 && material!=103 && !hnFoliage(material) && material!=106 &&
+                       (material!=135 || authored) && !grown && n.y>0.985) {
                         receiver.a+=0.073*hnFilm(relativePos,illumination.y,rainStrength)*(1.0-0.52*surfaceMaterial.y);
                     }
                 #endif

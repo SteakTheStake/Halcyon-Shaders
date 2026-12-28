@@ -146,7 +146,7 @@ class MeshChecks(unittest.TestCase):
         elif kind==115:
             # A row of upright logs with side neighbors, so all four
             # vertical edges stay joined despite the rounded wood profile.
-            cells[31,16,30:34] = (kind << 24) | 3
+            cells[31,16,30:34] = (kind << 24) | 60
         self.soil.write(cells.tobytes())
         if lab is not None:
             for unit, (name, tex, sample) in enumerate(zip(("normals","specular"), self.maps, lab), 3):
@@ -196,6 +196,19 @@ class MeshChecks(unittest.TestCase):
                     pos, _ = self.draw(kind=material, shear=slope)
                     self.assertGreater(np.ptp(pos[:, 32:-32, 2]), 0.004)
 
+    def test_steep_cobbles_and_boards_stay_sealed(self):
+        for kind in (128, 187, 188, 189):
+            with self.subTest(material=kind):
+                pos, _ = self.draw(kind, wall=32)
+                offset = pos[..., 2]+.5
+                self.assertLess(offset.min(), -.009)
+                self.assertGreater(offset.max(), .006)
+                for slope in (-2.0, 2.0):
+                    self.draw(kind, shear=slope, wall=32)
+                    self.draw(kind, shear=slope, wall=[[32, 32], [32, 16]])
+                flat, _ = self.draw(kind, wall=16, lab=((128,128,255,255),(128,0,0,255)))
+                np.testing.assert_allclose(flat[..., 2], -.5, atol=1.e-5)
+
     def test_stacked_bricks_recess_shared_beds_and_project_faces(self):
         # +Z faces include bit 5, whereas the -Z bit alone describes a
         # back face and cannot authorize moving this side of the block.
@@ -234,7 +247,7 @@ class MeshChecks(unittest.TestCase):
                 self.assertLess(mapped[...,2].min(), -.520)
                 self.assertLessEqual(mapped[...,2].max(), -.49999)
         # Neutral bark with an authored end cap cannot round independently.
-        mixed, _ = self.draw(115, wall=7, lab=(flat, blank))
+        mixed, _ = self.draw(115, wall=127, lab=(flat, blank))
         np.testing.assert_allclose(mixed[...,2], -.5, atol=1.e-5)
 
     def test_height_maps_on_other_full_solid_blocks(self):
@@ -257,9 +270,9 @@ class MeshChecks(unittest.TestCase):
 
     def test_displacement_fades_before_cutoff(self):
         # This face samples world XY at every distance. The same stone is
-        # still displaced at eight blocks, but with reduced amplitude.
+        # still displaced after twelve blocks, but with reduced amplitude.
         near, _ = self.draw()
-        mid, _ = self.draw(z=-8.)
+        mid, _ = self.draw(z=-12.)
         movement = np.ptp(mid[:, :, 2])
         self.assertGreater(movement, 1.e-5)
         self.assertLess(movement, np.ptp(near[:, :, 2]))

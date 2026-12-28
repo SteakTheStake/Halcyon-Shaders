@@ -10,13 +10,20 @@ from tools.study import TRIANGLE, expand, gl
 import numpy as np
 
 
+def planar_settings():
+    """No voxel textures are bound for these standalone water and ice planes."""
+    source = expand(ROOT / "shaders/lib/settings.glsl")
+    return re.sub(r"^(#define HN_(?:LOCAL_REFLECTIONS|LAMPLIGHT|FLOOD_GI) )\d+",
+                  r"\g<1>0", source, flags=re.M)
+
+
 class OpticsChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ctx = gl.create_standalone_context(require=430)
         cls.addClassCleanup(cls.ctx.release)
-        cls.header = "#version 330 core\n#define HN_OVERWORLD 1\n" + "\n".join(
-            expand(ROOT / "shaders/lib" / f"{name}.glsl") for name in ["settings", "environment", "light"])
+        cls.header = "#version 330 core\n#define HN_OVERWORLD 1\n" + planar_settings() + "\n".join(
+            expand(ROOT / "shaders/lib" / f"{name}.glsl") for name in ["environment", "light"])
         cls.header += "\nuniform sampler2D depthtex1, colortex4;\nin vec2 texcoord;\nlayout(location=0) out vec4 rgb;\n"
 
     def probe(self, size, libs, body):

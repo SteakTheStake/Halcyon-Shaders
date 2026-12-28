@@ -71,6 +71,15 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     deep*=1.0-0.83*eye;
     deep*=0.68+0.42*folds+0.22*mix(0.5,lace,fine);
 
+    // Preserve the photographic storms at the bottom of the weather column.
+    // Longitude closes after an integer number of turns of the Iris clock.
+    vec2 globe=hnAtlasDirection(radial);
+    float turns=mod(time,3600.0)/3600.0;
+    float poles=smoothstep(0.925,0.999,abs(radial.y));
+    vec2 deepUV=globe+vec2(turns+0.021*wind*sin(globe.y*27.0),0.0);
+    deepUV+=vec2(0.011,0.004)*(vec2(folds,eddies)-0.5)*(1.0-poles);
+    vec3 deckMap=hnLinear(hnPlanetMap(hnJet,deepUV,w/max(facing,0.22)));
+    deep=mix(deep,deckMap*vec3(1.08,1.03,1.1),0.89*(1.0-poles));
     // Thin shells above the lower deck. For each path, split the offset
     // into radial and tangential motion, then project back to cloud UV.
     vec3 sight=(v-radial*dot(v,radial))/max(facing,0.26);
@@ -79,8 +88,16 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     vec2 offset=vec2(dot(light,east),light.y);
     float bank=hnHighBanks(uv+0.016*parallax,highWind,fine);
     float blocker=hnHighBanks(uv+0.016*offset,highWind,fine);
+    // The higher ammonia deck overtakes the red spot. Its projected
+    // attenuation follows the sun while the visible wisps follow the eye.
+    vec2 cirrusUV=globe+vec2(2.0*turns+0.028*highWind,0.012*(front-0.5));
+    vec2 scaleUV=vec2(0.0039,-0.0074);
+    float overcast=hnPlanetMap(hnCirrus,cirrusUV+scaleUV*parallax,w).r;
+    float shadeCloud=hnMapTap(hnCirrus,cirrusUV+scaleUV*offset).r;
+    bank=mix(bank,overcast,0.75*(1.0-poles));
+    blocker=mix(blocker,shadeCloud,0.75*(1.0-poles));
     float silver=exp2(-9.0*oval.x*oval.x)+exp2(-9.0*small.x*small.x);
-    float ice=(0.06+1.10*bank+0.82*smoothstep(0.56,0.84,tide)+1.05*wall+1.38*silver)
+    float ice=(0.025+1.33*bank+0.19*smoothstep(0.56,0.84,tide)+0.30*wall+0.52*silver)
              *(1.0-0.75*core);
     float path=1.0/max(facing,0.23);
     float transmission=exp2(-ice*path);
@@ -101,13 +118,18 @@ vec3 hnGas(vec3 q, vec3 v, vec3 sun, float time, float w) {
     cloud*=1.0+high*(0.85*(rib-lee)+0.41*(density-0.5));
     cloud=mix(cloud,iceColor,high*(0.31*ridge+0.69*smoothstep(0.54,0.81,density)));
 
+    // The lower cobalt jets are visible through the thin ammonia veil.
+    // Use the measured deck chroma to retain their filament edges.
+    float methane=smoothstep(-0.088,0.029,deckMap.b-deckMap.r)
+                  *(1.0-poles)*(1.0-0.5*bank);
+    cloud=mix(cloud,vec3(0.030,0.235,0.47)+0.68*deckMap,0.92*methane);
     float shade=1.0;
     if(q.y<0.0 && direct>0.0) {
         float r=hnOrbit(q.xz-sun.xz*(q.y/sun.y));
         shade-=0.76*hnRings(r,max(0.018,w)).a;
     }
     float lit=smoothstep(-0.106,0.155,direct);
-    vec3 lightColor=vec3(0.009,0.018,0.043)+lit*shade*(0.052+1.33*beam);
+    vec3 lightColor=vec3(0.0045,0.009,0.021)+lit*shade*(0.052+1.33*beam);
     vec3 color=cloud*lightColor;
     // March a shallow aerosol volume from the deck out toward the eye.
     // Denser folds rise higher. Each segment covers a longer path near the

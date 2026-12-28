@@ -1128,6 +1128,20 @@ public final class NativeScene implements FabricClientGameTest {
             server.runCommand("fill "+(35+i)+" 65 6 "+(35+i)+" 68 6 "+masonry[i]);
         landFrame(ctx,server,"masonry",32,38.52,65.21,9.26,155,3);
 
+        // A single wall makes the joints legible at both grazing and normal incidence.
+        String[] courses={"cobblestone","mossy_cobblestone","cobbled_deepslate","oak_planks","spruce_planks"};
+        for(int i=0;i<courses.length;i++)
+            server.runCommand("fill "+(35+i)+" 65 6 "+(35+i)+" 68 6 "+courses[i]);
+        landFrame(ctx,server,"courses",36,37.55,65.35,9.08,179,1);
+        for(String cmd:new String[]{
+            "fill 35 65 7 39 65 7 air",
+            "fill 35 67 7 39 67 7 oak_log[axis=x]",
+            "fill 35 67 8 35 67 11 birch_log[axis=z]",
+            "setblock 36 65 7 fern","setblock 37 65 7 short_grass",
+            "setblock 38 65 7 poppy","setblock 39 65 7 dandelion"})
+            server.runCommand(cmd);
+        landFrame(ctx,server,"underside",42,37.15,64.12,9.76,161,-25);
+
         // Side-lit gallery. Narrow stone piers separate three panes from one
         // another. The unbroken west wall below them provides a shadow control.
         for(String cmd:new String[]{

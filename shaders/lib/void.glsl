@@ -86,6 +86,7 @@ vec3 hnTransit(float time) {
 #endif
 #endif
 
+#include "/lib/planet_maps.glsl"
 #include "/lib/giant.glsl"
 
 // All cube faces share the same cell density. Keep stars clear of cell
@@ -129,7 +130,7 @@ vec3 hnDeepSky(vec3 ray, float pixel) {
     float strands=exp2(-86.0*abs(abs(ridge)-0.064+0.038*(knots-0.5)));
     float glow=veil*(0.15+0.85*haze)*(0.35+0.65*filament);
     vec3 tint=mix(vec3(0.017,0.026,0.045),vec3(0.053,0.046,0.038),core*dust);
-    vec3 sky=vec3(0.00055,0.00105,0.0030)+tint*extinction
+    vec3 sky=vec3(0.00010,0.00018,0.00049)+0.38*tint*extinction
             *(glow+strands*knots+0.032*broad);
     vec3 face = abs(ray);
     float divisor = max(face.x, max(face.y, face.z));
@@ -137,8 +138,8 @@ vec3 hnDeepSky(vec3 ray, float pixel) {
     if (face.x == divisor) st = ray.zy / divisor + vec2(3.0 * sign(ray.x), 0.0);
     else if (face.y == divisor) st = ray.xz / divisor + vec2(6.0 * sign(ray.y), 0.0);
     else st = ray.xy / divisor + vec2(9.0 * sign(ray.z), 0.0);
-    sky+=hnStars(st,48.0,pixel/divisor);
-    sky+=extinction*(0.19+0.96*veil)*hnStars(st+8.0,126.0,pixel/divisor);
+    sky+=0.86*hnStars(st,48.0,pixel/divisor);
+    sky+=extinction*(0.12+0.66*veil)*hnStars(st+8.0,126.0,pixel/divisor);
     return sky;
 }
 
@@ -160,6 +161,9 @@ vec3 hnCompanion(vec3 sky, vec2 xy, float width, bool moon, float time) {
     if (cover<=0.0) return sky;
     vec3 q = hnSurface(p,view);
     vec3 n = normalize(mix(q-clamp(q,vec3(-hnCore),vec3(hnCore)),q,0.68));
+    vec2 globe=hnAtlasDirection(q);
+    float rotation=mod(time,3600.0)/3600.0;
+    vec3 key=normalize(-0.918*east+0.348*north+0.06*view);
     vec2 uv = vec2(q.x-0.71*q.z,q.y+0.24*q.z);
     float terrainDetail = hnNoise(uv*31.0);
     float ridges = hnNoise(uv*9.2+0.37*terrainDetail);
@@ -177,7 +181,16 @@ vec3 hnCompanion(vec3 sky, vec2 xy, float width, bool moon, float time) {
         float rim=exp2(-38.0*(r-0.91)*(r-0.91))*detail;
         float bowl=(1.0-smoothstep(0.12,0.94,r))*detail;
         n=normalize(n+(east*delta.x+north*delta.y)*(0.92*rim-1.64*bowl));
-        surface*=1.0+0.24*rim-0.31*bowl;
+        vec2 site=globe+vec2(rotation,0.0);
+        vec3 rock=hnLinear(hnPlanetMap(hnRegolith,site,w));
+        vec2 dUV=max(vec2(1.0)/vec2(textureSize(hnCrater,0)),w*vec2(0.047,0.094));
+        vec2 relief=vec2(
+            hnMapTap(hnCrater,site-dUV*vec2(1,0)).r-hnMapTap(hnCrater,site+dUV*vec2(1,0)).r,
+            hnMapTap(hnCrater,site+dUV*vec2(0,1)).r-hnMapTap(hnCrater,site-dUV*vec2(0,1)).r);
+        vec3 eastward=vec3(n.z,0.0,-n.x);
+        eastward*=inversesqrt(max(1e-4,dot(eastward,eastward)));
+        n=normalize(n+detail*1.12*(eastward*relief.x+cross(n,eastward)*relief.y));
+        surface=mix(surface,rock,0.83)*(1.0+0.10*rim-0.13*bowl);
     } else {
         float land = smoothstep(0.48-w,0.51+w,shelf+0.27*(ridges-0.5));
         vec3 terrain=mix(vec3(0.059,0.102,0.069),vec3(0.37,0.27,0.165),smoothstep(0.4,0.75,ridges));
@@ -186,10 +199,20 @@ vec3 hnCompanion(vec3 sky, vec2 xy, float width, bool moon, float time) {
         vec2 deckUV = uv*vec2(5.5,12.0)+vec2(wind,2.6*shelf);
         float clouds = 0.63*hnNoise(deckUV)+0.37*hnNoise(3.6*deckUV+ridges);
         float ice = smoothstep(0.84,1.06,abs(q.y)+0.35*(ridges-0.62));
-        surface = mix(surface,vec3(0.95,0.96,1.0),max(ice*0.72,smoothstep(0.52,0.86,clouds)));
+        vec2 place=globe+vec2(2.0*rotation,0.0);
+        vec3 ocean=hnLinear(hnPlanetMap(hnOceanWorld,place,w));
+        surface=mix(surface,ocean,0.93);
+        vec2 frontUV=place+vec2(rotation+0.025*wind,0.007*(clouds-0.5));
+        vec2 layer=vec2(dot(view-n*dot(view,n),east),view.y-n.y*dot(view,n));
+        float sheet=hnPlanetMap(hnWeatherDeck,frontUV+layer*vec2(0.008,-0.016),w).r;
+        float lee=hnMapTap(hnWeatherDeck,frontUV+vec2(-0.009,-0.006)).r;
+        float glint=pow(max(0.0,dot(n,normalize(key+view))),65.0);
+        surface*=1.0-0.65*lee;
+        surface+=glint*smoothstep(0.009,0.065,ocean.b-ocean.r)*vec3(1.1,1.3,1.5);
+        surface=mix(surface,vec3(0.90,0.95,1.0),max(ice*0.72,1.0-exp(-2.25*sheet)));
     }
     // Rotate the giant's sun vector from its tilted plane back to the sky.
-    float day=max(0.0,dot(n,normalize(-0.918*east+0.348*north+0.06*view)));
+    float day=max(0.0,dot(n,key));
     vec3 body=surface*(vec3(0.013,0.017,0.025)+1.16*day);
     if (!moon) {
         float slant=1.0-clamp(dot(n,view),0.0,1.0);

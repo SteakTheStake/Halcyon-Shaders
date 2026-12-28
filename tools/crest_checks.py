@@ -7,6 +7,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
 from tools.study import TRIANGLE, expand, gl
+from tools.optics_checks import planar_settings
 import numpy as np
 
 
@@ -16,8 +17,8 @@ class CrestChecks(unittest.TestCase):
         ctx = gl.create_standalone_context(require=430)
         cls.addClassCleanup(ctx.release)
         source = "#version 330 core\n#define HN_OVERWORLD 1\n"
-        source += "\n".join(expand(ROOT / "shaders/lib" / f"{s}.glsl")
-                            for s in ("settings", "environment", "light"))
+        source += planar_settings() + "\n".join(expand(ROOT / "shaders/lib" / f"{s}.glsl")
+                                                 for s in ("environment", "light"))
         source += """
 uniform sampler2D depthtex1, colortex4;
 in vec2 texcoord;

@@ -16,6 +16,15 @@ TURF_VERTEX = VERTEX.replace('    material=blockID;', """
         relativePos=vec3(q.x-1.0,-0.5,planeZ-q.y);
         faceNormal=vec3(0,1,0);
     }
+    if (blockID==138 || blockID==139 || blockID==145 || blockID==146) {
+        vec3 along=(blockID==138 || blockID==145) ? vec3(1,0,0) : vec3(0,0,-1);
+        vec3 up=vec3(0,1,0), side=cross(along,up);
+        vec3 center=up+0.5*abs(along)-2.5*side;
+        // Supply only the visible side and bottom with outward winding.
+        faceNormal=blockIndex==0 ? side : -up;
+        vec3 across=blockIndex==0 ? up : side;
+        relativePos=center+0.5*faceNormal+(q.x-0.5)*along+(q.y-0.5)*across;
+    }
     material=blockID;""")
 
 FRAG = HEADER + """
@@ -46,12 +55,15 @@ class RootMesh(unittest.TestCase):
         cls.soil = ctx.texture3d((64, 32, 64), 1, dtype='u4')
         sprite = ctx.texture((16, 16), 4, bytes([120, 100, 80, 255])*256)
         foundry = foundry_texture(ctx)
+        normals = ctx.texture((16,16),4,bytes([128,128,255,255])*256)
+        specular = ctx.texture((16,16),4,bytes(16*16*4))
         cls.target = ctx.texture((640, 384), 4, dtype='f4')
         cls.depth = ctx.depth_renderbuffer(cls.target.size)
         cls.fb = ctx.framebuffer([cls.target], cls.depth)
-        for obj in (pg, cls.vao, cls.soil, sprite, foundry, cls.target, cls.depth, cls.fb):
+        for obj in (pg, cls.vao, cls.soil, sprite, foundry, normals, specular, cls.target, cls.depth, cls.fb):
             cls.addClassCleanup(obj.release)
-        for index, (name, tex) in enumerate((('gtexture', sprite), ('hnFoundry', foundry), ('hnSoilMap', cls.soil))):
+        for index, (name, tex) in enumerate((('gtexture', sprite), ('hnFoundry', foundry),
+                                             ('hnSoilMap', cls.soil), ('normals', normals), ('specular', specular))):
             if name in pg:
                 pg[name].value = index
                 tex.use(index)
@@ -61,7 +73,7 @@ class RootMesh(unittest.TestCase):
         pg['cameraPosition'].value = (0., 0.5, 0.)
         pg['model'].value = (1., 0.)
 
-    def render(self, bed=135, kind=115, z=-2, neighbor=135, time=0):
+    def render(self, bed=135, kind=115, z=-2, neighbor=135, time=0, ledge=False, canopy=False):
         # Looking down the Z axis and slightly above the ground.
         proj = np.array([[.64, 0, 0, 0], [0, 1.55, -.50, .35+.50*z],
                          [0, 0, -.30, .30*z], [0, 0, 0, 1]], dtype='f4')
@@ -74,7 +86,12 @@ class RootMesh(unittest.TestCase):
         grid[:, 15, :] = neighbor << 24
         grid[31+z, 15, 31] = bed << 24
         if kind not in (135, 136):
-            grid[31+z, 16, 31] = kind << 24
+            grid[31+z, 16, 31] = (kind << 24) | 59
+        if ledge:
+            # First block past the trunk is grass. The next row is air.
+            grid[33+z, 15, :] = 0
+        if canopy:
+            grid[32+z, 16, 31] = 0x00800000
         self.soil.write(grid.tobytes())
         self.fb.use()
         self.fb.clear()
@@ -93,18 +110,57 @@ class RootMesh(unittest.TestCase):
         self.assertGreater(frame[frame[:, 3] == 190, 2].max(), -1.5)
         self.assertFalse(np.array_equal(frame, self.render(time=.7)))
 
+    def test_sideways_beam_with_backface_culling(self):
+        # An oblique view from below spans both faces and their shared edge.
+        # Any discarded underside or split rim exposes the cleared target.
+        for kind in (138,139,145,146):
+            with self.subTest(kind=kind):
+                axis=np.array((1,0,0) if kind in (138,145) else (0,0,-1))
+                up=np.array((0,1,0))
+                side=np.cross(axis,up)
+                center=up+.5*abs(axis)-2.5*side
+                proj=np.eye(4,dtype='f4')
+                proj[:3,:3]=[1.65*axis,.9*(up+side),.5*(up-side)]
+                proj[:3,3]=-proj[:3,:3]@center
+                self.program['gbufferProjection'].write(proj.T.copy().tobytes())
+                self.program['blockID'].value=kind
+                cells=np.zeros((64,32,64),'u4')
+                x,y,z=np.floor(center).astype(int)
+                cells[z+32,y+16,x+32]=(kind<<24)|63
+                self.soil.write(cells.tobytes())
+                self.fb.use()
+                self.fb.clear()
+                self.vao.render(mode=gl.PATCHES,vertices=12)
+                target=np.frombuffer(self.target.read(),'f4').reshape(384,640,4)
+                field=target[96:288,96:544]
+                np.testing.assert_array_equal(field[:,:,3],kind)
+                self.assertGreater(field[96,:,1].min(),.55)
+                self.assertLess(field[0,:,1].max(),.55)
+                self.assertGreater(((field[-1,:,:3]-center)@side).min(),.45)
+
     def test_turf_tufts_without_a_tree(self):
         turf = self.render(kind=135)
         stems = turf[turf[:, 3] == 191]
         self.assertGreater(len(stems), 12)
         self.assertGreater(stems[:, 1].max(), -.465)
         self.assertFalse((turf[:, 3] == 190).any())
-        for case in (dict(kind=135, z=-8), dict(kind=136, bed=136), dict(kind=135, bed=110)):
+        for case in (dict(kind=135, z=-11), dict(kind=136, bed=136), dict(kind=135, bed=110)):
             with self.subTest(**case):
                 self.assertFalse((self.render(**case)[:, 3] >= 190).any())
 
+    def test_branches_need_both_log_and_canopy(self):
+        for options in (dict(), dict(kind=144, canopy=True), dict(z=-13, canopy=True)):
+            self.assertFalse((self.render(**options)[:, 3] == 197).any())
+        frame = self.render(canopy=True)
+        branch = frame[frame[:, 3] == 197]
+        self.assertGreater(len(branch), 100)
+        self.assertLess(branch[:, 2].min(), -1.90)
+        self.assertGreater(branch[:, 2].max(), -1.30)
+        self.assertFalse(np.array_equal(frame[:, 3] == 197,
+                                        self.render(canopy=True, time=1.2)[:, 3] == 197))
+
     def test_material_and_distance(self):
-        for options in (dict(bed=110), dict(kind=144), dict(z=-9), dict(neighbor=0)):
+        for options in (dict(bed=110), dict(kind=144), dict(z=-14), dict(neighbor=0)):
             with self.subTest(**options):
                 frame = self.render(**options)
                 self.assertTrue((frame[:, 3] == options.get('kind', 115)).any())
@@ -112,6 +168,21 @@ class RootMesh(unittest.TestCase):
         frame = self.render(bed=136, neighbor=136)
         self.assertTrue((frame[:, 3] == 190).any())
         self.assertFalse((frame[:, 3] == 191).any())
+
+    def test_long_roots_and_ledge(self):
+        for z in (-3,-9,-12):
+            frame = self.render(z=z)
+            roots = frame[frame[:,3]==190,:3]
+            self.assertGreater(len(roots), 50)
+            self.assertGreater((roots[:,1]+.5).max(), .015)
+            if z == -3:
+                # Only count the raised crown, not the buried tip.
+                above = roots[roots[:,1]>-.50]
+                self.assertGreater((above[:,2]-z+.5).max(), 1.5)
+            clipped = self.render(z=z,ledge=True)
+            rails = clipped[clipped[:,3]==190,:3]
+            self.assertGreater(len(rails), 50)
+            self.assertLess((rails[:,2]-z+.5).max(), 1.501)
 
 
 if __name__ == '__main__':

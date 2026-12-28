@@ -27,7 +27,9 @@ class ContactChecks(unittest.TestCase):
 
         def make(stage, mode):
             body = expand(ROOT / f"shaders/program/{stage}.frag.glsl")
-            for key, value in (("HN_CONTACT_SHADOWS",1),("HN_DIAGNOSTIC",mode),("HN_INDIRECT_SAMPLES",0)):
+            for key, value in (("HN_CONTACT_SHADOWS",1),("HN_DIAGNOSTIC",mode),("HN_INDIRECT_SAMPLES",0),
+                               ("HN_MATERIAL_REFLECTIONS",0),("HN_LOCAL_REFLECTIONS",0),
+                               ("HN_FLOOD_GI",0),("HN_LAMPLIGHT",0)):
                 body = re.sub(rf"^#define {key} \S+",f"#define {key} {value}",body,flags=re.M)
             body = body.replace("gl_FragData[0]","a").replace("gl_FragData[1]","b")
             header = """#version 330 core

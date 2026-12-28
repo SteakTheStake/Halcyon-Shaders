@@ -17,7 +17,7 @@ bool hnSplash(int kind,vec4 texel,vec4 vertex) {
 // sample a continuous field at the same world grid centers as the water.
 // No atlas offsets, so tiny sprites cannot pick up a neighboring tile.
 float hnSplashGlint(float green,vec3 relative) {
-    #if HN_GRID > 0
+    #if HN_SURFACE_GRID > 0
         vec3 point=hnEffectPos(relative);
         vec2 samplePos=point.xz+point.y*vec2(0.68,-1.21);
         float glint=hnNoise(samplePos*6.5+vec2(-0.45,0.19)*frameTimeCounter);

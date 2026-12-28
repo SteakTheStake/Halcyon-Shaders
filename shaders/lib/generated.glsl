@@ -20,7 +20,19 @@ vec3 hnParallax(int id,vec3 relative,vec3 face,float pixel,vec2 mid,vec2 halfTil
         level=float(stepIndex)/7.0-0.5;
         float after=0.5-level-hnSurfaceHeight(id,start+travel*level);
         if(after<=0.0) {
-            level+=after/(7.0*max(1e-6,before-after));
+            // One extra bracket sample for joints narrower than a step.
+            // Keep the ordinary terrain march at its original seven layers.
+            float span=1.0/7.0;
+            if(hnCrafted(id)) {
+                span*=0.5;
+                float middle=level-span;
+                float test=0.5-middle-hnSurfaceHeight(id,start+travel*middle);
+                if(test<=0.0) {
+                    level=middle;
+                    after=test;
+                } else before=test;
+            }
+            level+=after*span/max(1e-6,before-after);
             break;
         }
         before=after;
@@ -44,10 +56,10 @@ void hnFamilyFinish(int id,vec3 face,vec3 base,float grain,out vec4 optical,inou
         porosity=rind ? 0.89 : 0.46;
         f0=0.036;
     } else if(id==135 || id==159 || id==161) {
-        rough=0.85;
+        rough=id==135 ? 0.94 : 0.85;
         porosity=0.83;
         scatter=id==161 ? 0.08 : 0.13;
-        f0=0.029;
+        f0=id==135 ? 0.018 : 0.029;
     } else if(id==111 || id==156 || id==164) {
         rough=0.79;
         porosity=0.85;
@@ -122,8 +134,22 @@ void hnGeneratedMaterial(int id,vec3 relative,vec3 face,float pixel,inout vec3 b
             n=normalize(n-0.12*closeFade*(u*fibre.x+v*fibre.y));
         }
     }
-    hnFamilyFinish(id,face,base,(0.50-h)*0.18*visible,optical,properties);
+    // The fine normal already carries the mineral facets and timber fibres.
+    // Let their smoother crowns catch a brighter, narrower lobe. Crevices
+    // retain water and stay rougher. Keep vegetation on its own finish.
     float cavity=(1.0-smoothstep(0.09,0.54,h))*fine;
+    float variation=(0.50-h)*0.19*visible;
+    bool hard=id==110 || (id>=126 && id<=129) || id==137 || id==150 || id==151
+              || id==152 || id==155 || id==158 || id==160 || id==162 || id==163;
+    float polish=0.0;
+    if(hard) {
+        float facet=clamp(5.0*(1.0-dot(n,face)),0.0,1.0);
+        polish=(0.74*b.x+0.26*a.x-0.40*facet-0.37)*fine;
+        variation+=0.05*cavity-0.195*polish;
+    }
+    hnFamilyFinish(id,face,base,variation,optical,properties);
+    optical.rgb*=1.0+0.34*polish;
+    properties.y=clamp(properties.y-0.19*polish,0.0,1.0);
     ao*=1.0-cavity*(0.046+0.094*properties.y);
 }
 
@@ -135,9 +161,16 @@ void hnMissingFinish(int id,vec3 relative,vec3 face,float pixel,vec3 base,bool a
     if(optical.a>=0.0) return;
     if(hnFoliage(id)) {
         float wax=smoothstep(0.02,0.32,base.g);
-        optical=vec4(vec3(hnFlower(id) ? 0.027 : 0.035),mix(0.68,0.49,wax));
-        properties.y=hnCanopy(id) ? 0.26 : 0.47;
-        properties.z=max(properties.z,hnFlower(id) ? 0.36 : 0.18);
+        bool grass=id==105 || id==194 || id==195;
+        bool bloom=hnFlower(id) || id==130 || id==131;
+        optical=grass ? vec4(vec3(0.016),0.93-0.045*wax)
+               : (bloom ? vec4(vec3(0.021),0.81-0.067*wax)
+                        : vec4(vec3(0.029),mix(0.78,0.64,wax)));
+        properties.y=grass ? 0.83 : (hnCanopy(id) ? 0.26 : 0.47);
+        // Preserve the analytic thickness of sepals and pollen. A flower
+        // without a resolved head still needs its default thin-sheet value.
+        if(bloom && properties.z<=0.0) properties.z=0.36;
+        else if(!bloom) properties.z=max(properties.z,0.18);
         return;
     }
     if(id==106 || id==116) {

@@ -36,7 +36,7 @@ vec3 hnHorizon(vec3 ray,vec3 sun) {
     #ifdef HN_OVERWORLD
         return hnAir(ray,sun,rainStrength);
     #elif defined HN_END
-        return vec3(0.011,0.014,0.026);
+        return vec3(0.0038,0.0056,0.011);
     #else
         return hnLinear(fogColor)*0.48+vec3(0.028,0.013,0.009);
     #endif

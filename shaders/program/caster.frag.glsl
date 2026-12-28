@@ -8,6 +8,8 @@ in vec2 atlas;
     #define HN_BOTANICAL_CASTER
     flat in vec4 plantTile;
     in vec3 plantRelative;
+    in vec3 casterLocal;
+    uniform float frameTimeCounter,rainStrength;
     uniform vec3 cameraPosition;
     uniform mat4 shadowModelViewInverse;
     #if HN_LABPBR == 1
@@ -15,6 +17,7 @@ in vec2 atlas;
         #include "/lib/lab_flags.glsl"
     #endif
     #include "/lib/botanical.glsl"
+    #include "/lib/sprigs.glsl"
     #include "/lib/flowers.glsl"
 #endif
 #if HN_LIGHT_GLASS == 1 || defined HN_BOTANICAL_CASTER
@@ -36,6 +39,7 @@ void main() {
         #endif
         if(nativePlant) {
             sampleColor=hnBotanical(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,sampleColor);
+            sampleColor=hnSprig(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,casterLocal,sampleColor);
             if(hnFlower(casterMaterial)) {
                 vec3 flowerNormal=vec3(0);
                 sampleColor=hnFlowerHead(casterMaterial,atlas,plantTile.xy,plantTile.zw,plantRelative,

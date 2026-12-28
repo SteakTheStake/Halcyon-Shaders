@@ -56,10 +56,15 @@ void main() {
         if cells is not None:
             volume=np.zeros((64,32,64),dtype="u4")
             for (x,y,z),value in cells.items():
-                # A zero adjacent cell may be air or unmeshed solid ground.
-                # The owner records its actually submitted end caps in bits 0-1.
-                block,caps=value if isinstance(value,tuple) else (value,0)
-                volume[z+32,y+16,x+32]=(block<<24)|caps
+                # Synthesize exposed faces unless a test explicitly models
+                # an unmeshed neighbor. Bit order is -X,+X,-Y,+Y,-Z,+Z.
+                if isinstance(value,tuple):
+                    block,flags=value
+                else:
+                    block=value
+                    flags=sum(1 << (2*i+j) for i in range(3) for j,sign in enumerate((-1,1))
+                              if tuple((x,y,z)+sign*UNIT[i]) not in cells)
+                volume[z+32,y+16,x+32]=(block<<24)|flags
             grid=self.ctx.texture3d((64,32,64),1,volume.tobytes(),dtype="u4")
             self.addCleanup(grid.release)
             grid.filter=(gl.NEAREST,gl.NEAREST)
@@ -144,7 +149,8 @@ void main() {
             for end,cap in ((-1,1),(1,2)):
                 p=0.5*(end*a+b+c)
                 for flags in (0,1,2,3):
-                    cells={(0,0,0):(stripped,flags)}
+                    sides=63 ^ (3 << (2*axis))
+                    cells={(0,0,0):(stripped,sides | (flags << (2*axis)))}
                     delta,_=self.probe(stripped,p,b,cells=cells)
                     if flags&cap:
                         self.assertGreater(np.linalg.norm(delta),0.10)
@@ -152,6 +158,46 @@ void main() {
                         np.testing.assert_allclose(delta,rim,atol=1e-6)
                     else:
                         np.testing.assert_allclose(delta,0.0,atol=1e-6)
+
+    def test_hidden_and_exposed_horizontal_undersides(self):
+        # A buried support emits no faces at all. Only the missing -Y
+        # owner bit distinguishes the lower rim from an actual overhang.
+        down=-UNIT[1]
+        for axis,log,stripped,wood,bare in TIMBER:
+            if axis==1:
+                continue
+            a,b=UNIT[axis],UNIT[2-axis]
+            for kind in (log,stripped,wood,bare):
+                for side in (b,-b):
+                    with self.subTest(kind=kind,side=tuple(side)):
+                        rim=np.linspace(-0.5,0.5,97)[:,None]*a+0.5*(down+side)
+                        supported={(0,0,0):(kind,59)}
+                        overhang={(0,0,0):(kind,63)}
+                        edge,_=self.probe(kind,rim,side,cells=supported)
+                        np.testing.assert_allclose(edge,0.0,atol=1e-6)
+                        # Neither the upper rim nor the free lower rim is
+                        # pinned by this correction. Both faces meet exactly.
+                        top,_=self.probe(kind,rim-down,side,cells=supported)
+                        self.assertGreater(np.linalg.norm(top,axis=1).min(),0.07)
+                        free,n=self.probe(kind,rim,side,cells=overhang)
+                        underside,m=self.probe(kind,rim,down,cells=overhang)
+                        np.testing.assert_allclose(free,underside,atol=1e-6)
+                        np.testing.assert_allclose(n,m,atol=1e-6)
+                        self.assertGreater(np.linalg.norm(free,axis=1).min(),0.07)
+                        self.assertLess(m[:,1].max(),-0.65)
+
+    def test_beam_crossing_a_hidden_support(self):
+        for axis,log,*_ in TIMBER:
+            if axis==1:
+                continue
+            a,b=UNIT[axis],UNIT[2-axis]
+            cells={(0,0,0):(log,59 ^ (2 << (2*axis))),tuple(a):(log,63 ^ (1 << (2*axis)))}
+            rim=0.5*(a+b)+np.linspace(-0.5,0.5,97)[:,None]*UNIT[1]
+            first,_=self.probe(log,rim,b,cells=cells)
+            second,_=self.probe(log,rim-a,b,a,cells)
+            np.testing.assert_allclose(first,second,atol=2e-6)
+            np.testing.assert_allclose(first[0],0.0,atol=1e-6)
+            self.assertGreater(np.linalg.norm(first[-1]),0.07)
 
     def test_bark_to_stripped_joint(self):
         for axis,log,stripped,*_ in TIMBER:
@@ -166,15 +212,17 @@ void main() {
         # Keep the same trunk in world space as the camera steps away.
         # A lingering offset at the tessellation cutoff would pop to zero.
         local=0.5*(UNIT[2]-UNIT[1])
-        for d in (1,7,9,11,13,14,15,16):
+        for d in (1,7,9,11,13,14,15,16,19,21,23,24,25):
             cells={(d,0,0):115,(d,-1,0):135}
             delta,normal=self.probe(115,local,UNIT[2],(d,0,0),cells,(-3.5-d,64.5,17.5))
             if d==1:
                 near=delta.copy()
                 self.assertGreater(near[0,2],0.08)
-            t=np.clip((np.linalg.norm(local+d*UNIT[0])-7.5)/7.5,0.0,1.0)
-            np.testing.assert_allclose(delta,near*(1-t*t*(3-2*t)),atol=2e-5)
-            if d>=15:
+            dist=np.linalg.norm(local+d*UNIT[0])
+            t=np.clip((dist-12.0)/12.0,0.0,1.0)
+            s=np.clip((dist-19.0)/9.0,0.0,1.0)
+            np.testing.assert_allclose(delta,near*(1-t*t*(3-2*t))*(1-s*s*(3-2*s)),atol=2e-5)
+            if d>=24:
                 np.testing.assert_allclose(normal[0],UNIT[2],atol=1e-6)
 
     def test_root_matches_bottom_cap(self):
@@ -191,9 +239,9 @@ void main() {
 
     def test_distance_fade(self):
         # Translate the same corner through the fade along one world axis.
-        point=np.linspace(1.0,18.0,273)[:,None]*UNIT[0]
+        point=np.linspace(1.0,27.0,417)[:,None]*UNIT[0]
         local=0.5*(UNIT[0]+UNIT[2])
-        for cells in (None,{}):
+        for cells in (None,{(x,0,0):(144,63) for x in range(28)}):
             delta,_=self.probe(144,local,UNIT[0],point-local,cells)
             distance=np.linalg.norm(delta,axis=1)
             self.assertGreater(distance[0],0.10)

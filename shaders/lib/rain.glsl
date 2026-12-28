@@ -52,8 +52,8 @@ vec3 hnWetReflection(sampler2D opaque,vec3 dry,vec2 uv,float depth) {
     // Coverage stays world-locked. Fade detail when the projected pixel
     // covers most of a puddle or a raindrop's footprint.
     float footprint=-2.0*view.z*gbufferProjectionInverse[1][1]/(viewHeight*max(0.08,incidence));
-    #if HN_GRID > 0
-        footprint=max(0.5/float(HN_GRID),footprint);
+    #if HN_SURFACE_GRID > 0
+        footprint=max(0.5/float(HN_SURFACE_GRID),footprint);
     #endif
     float sheet=0.0;
     if (film>0.28) {

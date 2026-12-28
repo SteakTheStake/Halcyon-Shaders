@@ -87,6 +87,13 @@ class PackTests(unittest.TestCase):
             owners = [key for key, blocks in props.items() if "minecraft:"+kind in blocks.split()]
             self.assertEqual(owners, [f"block.{code}"], kind)
 
+    def test_crafted_and_foliage_ids(self):
+        props=properties(self.files,"shaders/block.properties")
+        for code, kind in [(187,"cobblestone"), (188,"mossy_cobblestone"), (189,"cobbled_deepslate"),
+                           (192,"large_fern:half=lower"), (193,"large_fern:half=upper"),
+                           (194,"tall_grass:half=lower"), (195,"tall_grass:half=upper"), (196,"fern")]:
+            self.assertIn("minecraft:"+kind, props[f"block.{code}"].split())
+
     def test_foundry_texture(self):
         name="shaders/textures/foundry.bin"
         props=self.files["shaders/shaders.properties"].decode()
@@ -95,7 +102,16 @@ class PackTests(unittest.TestCase):
         self.assertEqual([value.split() for value in declarations],[expected.split()])
         self.assertEqual(len(self.files[name]), 1024*1024*4)
         self.assertEqual(self.files[name], (ROOT/name).read_bytes())
-        self.assertEqual([p for p in self.files if p.startswith("shaders/textures/")], [name])
+        maps={"jet":"hnJet","cirrus":"hnCirrus","sea":"hnOceanWorld","weather":"hnWeatherDeck","regolith":"hnRegolith","relief":"hnCrater"}
+        expected={name}
+        for file, sampler in maps.items():
+            path="textures/orbit/"+file+".png"
+            expected.add("shaders/"+path)
+            self.assertIn(f"customTexture.{sampler} = {path}",props)
+            png=self.files["shaders/"+path]
+            self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertEqual(png,(ROOT/"shaders"/path).read_bytes())
+        self.assertSetEqual({p for p in self.files if p.startswith("shaders/textures/")},expected)
 
     def test_foundry_channel_ranges(self):
         # A wrong tile order or a biased slope can be the right file size.
@@ -144,7 +160,7 @@ class PackTests(unittest.TestCase):
             self.assertEqual(set(row),quality)
             for key,value in row.items():
                 self.assertIn(value,self.values[key])
-                if label=="HIGH": self.assertEqual(value,self.defaults[key])
+                if label=="MAX": self.assertEqual(value,self.defaults[key])
             tiers.append(row)
         for a,b in zip(tiers,tiers[1:]):
             self.assertNotEqual(a,b)
@@ -200,6 +216,12 @@ class PackTests(unittest.TestCase):
         for k,v in self.defaults.items():
             self.assertIn("option."+k,self.lang)
             self.assertIn(v,self.values[k])
+        self.assertEqual(self.defaults["HN_STYLE"],"0")
+        self.assertEqual(self.defaults["HN_LABPBR"],"1")
+        self.assertIn("HN_STYLE",self.props["sliders"].split())
+        self.assertEqual(self.lang["value.HN_STYLE.0"],"Vanilla Ultra")
+        for key in self.values["HN_STYLE"]:
+            self.assertIn("value.HN_STYLE."+key,self.lang)
         self.assertEqual(self.defaults["HN_GRID"],"16")
         self.assertEqual(self.defaults["HN_SKY_SHAPE"],"1")
         self.assertEqual(self.values["HN_GRID"],"0 8 16 32 64 128 256".split())

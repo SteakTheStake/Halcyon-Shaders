@@ -10,8 +10,8 @@ vec3 hnPlantOffset(int kind,vec3 relative,vec3 local,vec3 camera,float time,floa
         if(!hnFoliage(kind) || kind==121) return vec3(0.0);
         bool vine=kind==132;
         bool crown=hnCanopy(kind) || vine;
-        bool tall=kind==130 || kind==131;
-        float upper=kind==131 ? 1.0 : 0.0;
+        bool tall=kind==130 || kind==131 || (kind>=192 && kind<=195);
+        float upper=kind==131 || kind==193 || kind==195 ? 1.0 : 0.0;
         float h=clamp((local.y+upper)*(tall ? 0.5 : 1.0),0.0,1.0);
         if(!crown && h<=0.0) return vec3(0.0);
         vec3 cell=relative+fract(camera);
@@ -79,8 +79,8 @@ void hnPlantSurface(int kind,vec3 world,vec3 local,vec3 face,float footprint,flo
         if(!hnFoliage(kind) || kind==121) return;
         bool canopy=hnCanopy(kind) || kind==132;
         bool needle=kind==118;
-        bool tall=kind==130 || kind==131;
-        float upper=kind==131 ? 1.0 : 0.0;
+        bool tall=kind==130 || kind==131 || (kind>=192 && kind<=195);
+        float upper=kind==131 || kind==193 || kind==195 ? 1.0 : 0.0;
         float h=clamp((local.y+upper)*(tall ? 0.5 : 1.0),0.0,1.0);
         float detail=1.0-smoothstep(0.008,0.043,footprint);
         float fine=1.0-smoothstep(0.002,0.012,footprint);

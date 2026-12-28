@@ -21,13 +21,21 @@ vec3 hnGroundSample(vec2 uv,vec2 center,vec2 halfTile,vec3 tintColor,vec3 fallba
     vec4 bl=texelFetch(gtexture,ivec2(a.x,b.y),0),br=texelFetch(gtexture,b,0);
     if(min(min(tl.a,tr.a),min(bl.a,br.a))<0.99) return fallback;
     vec2 f=fract(pos);
-    vec2 w=mix(f,smoothstep(vec2(0.17),vec2(0.83),f),0.84);
+    // Tighten the texel transition only while the projected footprint
+    // can separate the two sides. Preserve a half blend at shared edges.
+    float resolve=1.0-smoothstep(0.005,0.048,pixel);
+    #if HN_STYLE == 0
+        float inset=0.395*resolve;
+    #else
+        float inset=0.265*resolve;
+    #endif
+    vec2 w=mix(f,smoothstep(vec2(inset),vec2(1.0-inset),f),0.95*resolve);
     // Preserve the boundary between a mineral inclusion and the stone
     // matrix. Tighten only across strong pigment changes, never alpha.
     vec3 dx=max(abs(tl.rgb-tr.rgb),abs(bl.rgb-br.rgb));
     vec3 dy=max(abs(tl.rgb-bl.rgb),abs(tr.rgb-br.rgb));
     vec2 hard=smoothstep(vec2(0.042),vec2(0.21),vec2(dot(dx,dx),dot(dy,dy)));
-    w=mix(w,smoothstep(vec2(0.34),vec2(0.66),f),0.79*hard);
+    w=mix(w,smoothstep(vec2(0.43),vec2(0.57),f),0.82*hard*resolve);
     vec3 c=mix(mix(tl.rgb,tr.rgb,w.x),mix(bl.rgb,br.rgb,w.x),w.y);
     return mix(hnLinear(c*tintColor),fallback,smoothstep(0.026,0.075,pixel));
 }
@@ -202,7 +210,7 @@ void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
                 pigment+=(grit.b-0.46)*0.43*fine;
             }
         #endif
-        relief+=nearField*slope*(wood ? 0.88 : (turf ? 0.53 : 0.78));
+        relief+=nearField*slope*(wood ? 0.94 : (turf ? 0.53 : 0.94));
         base*=max(vec3(0.21),1.0+nearField*strength*(pigment*1.43+stain*mask));
     }
     if(!wood) relief=transpose(turn)*relief;
@@ -212,6 +220,33 @@ void hnFoundryDetail(int id,vec2 uv,vec3 u,vec3 v,vec3 face,float pixel,
     n=normalize(n-body*(slope-face*dot(slope,face)));
 }
 #endif
+
+// Resolve a few individual laid blades between the larger standing tufts.
+// The cell is one texel wide at the stock scale. Its rib and folded sides
+// share the same width and disappear together below the sample footprint.
+void hnTurfBlade(vec2 p,vec3 u,vec3 v,float pixel,inout vec3 base,inout vec3 n) {
+    float visible=1.0-smoothstep(0.004,0.021,pixel);
+    if(visible<=0.0) return;
+    const mat2 turn=mat2(0.8,0.6,-0.6,0.8);
+    for(int j=0;j<2;j++) {
+        mat2 rot=j==0 ? turn : transpose(turn);
+        vec2 q=(rot*p)*vec2(16.0,9.0);
+        q+=0.29*sin(q.yx*0.91);
+        q.y+=floor(q.x)*0.38;
+        float seed=hnHash(floor(q));
+        vec2 local=fract(q);
+        float t=local.y;
+        float x=local.x-0.5+(seed-0.5)*1.8*t*(1.0-t);
+        float width=(0.15+0.13*seed)*4.0*t*(1.0-t);
+        float aa=max(pixel*11.0,0.024);
+        float blade=visible*smoothstep(-aa,aa,width-abs(x));
+        float fold=clamp(x/max(0.04,width),-1.0,1.0);
+        float ridge=1.0-smoothstep(0.01,0.19+aa,abs(fold));
+        base*=1.0+blade*(0.36*(seed-0.5)+0.31*(t-0.5)-0.13*fold+0.093*ridge);
+        vec2 slope=transpose(rot)*vec2(0.32*fold,0.18*t-0.06);
+        n=normalize(n+blade*(u*slope.x+v*slope.y));
+    }
+}
 
 void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,inout vec3 n) {
     if(pixel>=0.24) return;
@@ -226,6 +261,7 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
     vec2 uv=vec2(dot(p,u),dot(p,v));
     u*=dot(t,u)<=0.0 ? 1.0 : -1.0;
     v*=dot(t,v)<=0.0 ? 1.0 : -1.0;
+    if(id==135 && face.y>0.99) hnTurfBlade(uv,u,v,pixel,base,n);
     if(hnBark(id) && hnContinuousFace(id,face))
         hnBarkRelief(id,uv,u,v,pixel,base,n);
     #if HN_FOUNDRY == 1
@@ -287,7 +323,7 @@ void hnSurfaceDetail(int id,vec3 relative,vec3 face,float pixel,inout vec3 base,
             float mineral=smoothstep(0.68,0.94,grain.x+0.25*(chip.x-0.5))*fine;
             float strength=id==137 || id==129 ? 0.46 : 0.81;
             vec2 walls=vec2(bed.y-0.45*bed.z,bed.z+0.25*bed.y);
-            relief=strength*(ridge*0.135+grain.yz*0.18+walls*0.51*fault*clamp(offset*80.0,-1.0,1.0));
+            relief=strength*(ridge*0.15+grain.yz*0.22+walls*0.56*fault*clamp(offset*80.0,-1.0,1.0));
             base*=1.0+strength*(0.35*(bed.x-0.5)+0.43*(chip.x-0.5)+fine*0.56*speckle
                                   -0.54*fault+mineral*0.43);
         }

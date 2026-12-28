@@ -2,9 +2,16 @@
 
 **Start here each session.** Read [the latest test record](STATUS.md), then [the design guide](DESIGN.md). Use [the earlier experiments](EXPERIMENTS.md) for the river model, lamp tests, references and research decisions. Follow [the isolated playtest](PLAYTEST.md) for real captures. Keep this page current when a task changes state.
 
+## Preview 31 · Vanilla Ultra
+
+- [x] Pair the new 16×16 style with Max and LabPBR for a clean install. Keep quality and style independent. Verify the map cap on a 64-pixel synthetic tile and a negative world coordinate.
+- [x] Darken the End sky and add separate color, weather and crater maps. Check the terminator, color contrast and animated layers on both silhouettes.
+- [x] Inspect an upward view of sideways timber, a wall with cobble variants and planks, a root collar and the flower bed. Compare shader behavior at both ends of detail falloff.
+- [ ] Check a dense moving canopy with a real resource pack. Inspect shadow fidelity on branches, the transition back to leaf sprites, and material seams with a nonstandard atlas. Repeat the quality measurements on the final renderer before drawing frame-rate conclusions.
+
 ## Preview 30 · Quality presets
 
-- [x] Replace the five old tiers with Potato, Medium, High and Max. Keep High as the default and preserve the selected film, exposure, sky shape and surface grid when switching tiers.
+- [x] Replace the five old tiers with Potato, Medium, High and Max. Keep the Preview 30 High default and preserve the selected film, exposure, sky shape and surface grid when switching tiers.
 - [x] Add separate shaft brightness and sample controls. Check zero, normal and doubled strength against the same fog transmission. Extend shadow filtering to 25 and 36 paired taps, with a wider blocker search.
 - [x] Audit slider endpoints and spacing. Keep prior option values selectable. Provide small exposure steps, close focus distances, lower water displacement, more shadow resolutions and a separate shadow range in blocks.
 - [ ] Time the same four camera paths on integrated graphics and a second discrete GPU. Measure memory changes over five profile switches without restarting the game and check moving foliage with the 10K map. See [current evidence](STATUS.md).
@@ -191,7 +198,7 @@ Preview 21 connects these systems in a [coastal sequence](WEATHER_SKY_PHOTOGRAPH
 ## Session checklist
 
 - Choose one visible failure. Write the scene, hypothesis, control, hardware, exact ZIP hash and reason to roll back. Start with the earliest incorrect signal.
-- Preserve High, 16×16 anchored surface detail and rounded cubes as defaults. Max, High, Medium and Potato change work and precision while keeping the same creative choices. New expensive paths remain opt-in until proven.
+- Preserve the Preview 31 defaults of Vanilla Ultra, Max, 16×16 surface detail and rounded cubes. Keep lower quality tiers available with each style. Changes to optional paths require isolated tests.
 - Run the build checks and relevant GPU fixtures, link every tier and dimension, then compare two fresh isolated runs. Save the best frame and the worst defect. Test a pan, sprint, stop and cut before claiming stability.
 - Target High at 12.5 ms median GPU draw time on the RTX 3070 at 1440p and 16 chunks. Alternate three runs per condition when idle. Log p50, p95, p99, worst frame, per-pass cost and peak VRAM. Investigate repeatable median regressions over 5%, p95 over 1.35 times target, or growth across five reloads. An eight-chunk still run is a smoke test.
 - Update [STATUS.md](STATUS.md) with what was built, linked, rendered offscreen and observed live. Name the exact missing evidence and next task. Update this page and the design table whenever defaults or priorities change. Keep all saves, logs, experiments and captures outside the runtime ZIP.

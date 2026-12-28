@@ -1,12 +1,21 @@
 # Halcyon Native
 
-**Development Preview 30** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
+**Development Preview 31** · [Rendering roadmap](docs/ROADMAP.md) · [Build evidence](docs/STATUS.md)
 
 An independent Minecraft Java shader for Iris. Look for the contrast between cool river shallows and warm light, a softer horizon in rain and the ringed gas giant in the End.
 
+## Preview 31
+
+**Vanilla Ultra** with **Max** quality is the new default for a clean installation. Existing Iris overrides still apply. On the first settings page, choose quality for GPU cost and **Style** for the look. Max is demanding. Try High or Medium first on a memory-limited system. The four quality budgets are listed below.
+
+- **Vanilla Ultra** pairs a 16×16 terrain material grid with LabPBR, procedural materials, displaced surfaces and waves. A finer water grid or Smooth is capped at 16×16 in this style. The cap applies to map sampling. Geometry, plant cutouts, individual nails and lighting still resolve between texels.
+- **Natural** opens the grid and uses a restrained neutral palette. **Nocturne** cools and deepens shadows. **Golden Hour** warms highlights. The photography controls work with each style.
+- Look for individual stones, moss in joints, board seams and iron nailheads. Walk under a sideways log and follow its bark around the bottom. At ground level, compare petal light with rougher grass and forked branches within nearby leaves.
+- In the End, the gas giant and ocean world have independent weather maps. The moon uses separate mineral and crater relief maps. Sky detail stays independent of the terrain grid.
+
 ## Preview 30
 
-Select a profile in Iris. **High** is the default. The four profiles set the same rendering options in both directions. They preserve the camera, color treatment, resource pack selection, LabPBR switch, water clarity, wind, grid and celestial shape. Choosing a preset also restores the standard spiral indirect light mode. Select experimental diffuse rays separately afterwards.
+High was the default in Preview 30. The four profiles set the same rendering options in both directions. They preserve the camera, color treatment, resource pack selection, LabPBR switch, water clarity, wind, grid and celestial shape. Choosing a preset also restores the standard spiral indirect light mode. Select experimental diffuse rays separately afterwards.
 
 | Profile | Shadows · pixels / blocks | Filter | Shafts | Clouds | Indirect | Reflection steps | Waves | Terrain |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -146,6 +155,6 @@ This preview has run in isolated Minecraft Java 1.21.11 worlds with Fabric, Iris
 
 Screen rays lose information at the edges. The optional voxel fallback only approximates nearby offscreen emitters. Overlapping glass, water and ice have limited layer support. Underwater light patterns are an approximation on sunlit terrain below the camera. Ice assumes up to one block of thickness. Rain ring coverage uses skylight as an estimate of exposure, so individual rings can appear away from game particles. Temporal effects, depth of field and long exposure remain under development.
 
-This AI-assisted project uses original GLSL and the textures supplied by Minecraft or your resource pack. It has no runtime dependency on another shader pack. No public distribution license has been selected. This project is unaffiliated with Mojang, Microsoft and Iris.
+This AI-assisted project uses original GLSL, native procedural materials, six OpenAI ImageGen planet textures and the textures supplied by Minecraft or your resource pack. See docs/ORBIT_TEXTURES.md in the source tree for prompts and attribution. It has no runtime dependency on another shader pack. No public distribution license has been selected. This project is unaffiliated with Mojang, Microsoft and Iris.
 
 See `AGENTS.md`, `docs/ROADMAP.md`, `docs/DESIGN.md`, `docs/PLAYTEST.md` and `docs/STATUS.md` in the source tree for development and verification. Build with `python -B build.py`. The runtime archive contains only this readme and the generated shader pack.

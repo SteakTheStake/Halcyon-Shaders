@@ -7,7 +7,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
-from tools.study import TRIANGLE, expand, gl
+from tools.study import TRIANGLE, expand, gl, planet_textures
 
 
 class SkyChecks(unittest.TestCase):
@@ -93,9 +93,11 @@ void main() {
                               "vec3 front = normalize(vec3(0.83,0.57,0.45));")
         pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=src)
         vao = self.ctx.vertex_array(pg, [])
+        planets=planet_textures(self.ctx,pg)
         pg["seconds"].value = t
         vao.render(vertices=3)
         pixels = np.frombuffer(self.fb.read(components=3, dtype="f4"), np.float32)
+        for tex in planets: tex.release()
         vao.release()
         pg.release()
         self.assertTrue(np.isfinite(pixels).all())

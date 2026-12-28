@@ -37,22 +37,33 @@ bool hnMappedCube(vec3 axial) {
 float hnDivisions(vec3 a,vec3 b) {
     float dist=length((a+b)*0.5);
     #if HN_GROUND_EDGES == 1
-        if(hnTimberBlock(material[0]))
-            return dist<6.5 ? 20.0 : (dist<11.0 ? 8.0 : (dist<16.5 ? 4.0 : 1.0));
+        // The shared rim must still have midpoints when the log fades out
+        // at 24 blocks. The outer tier keeps four segments per curved edge.
+        if(hnTimberBlock(material[0])) {
+            if(dist<8.5) return 20.0;
+            if(dist<14.5) return 10.0;
+            return dist<25.0 ? 4.0 : 1.0;
+        }
         #if HN_VEGETATION > 0
-            if(material[0]==135 && faceNormal[0].y>0.99 && dist<6.5) return 8.0;
+            if(material[0]==135 && faceNormal[0].y>0.99 && dist<10.5)
+                return dist<6.5 ? 8.0 : 4.0;
         #endif
     #endif
-    if(material[0]>=165 && material[0]<=169) {
-        // Fired clay has four courses per block. Keep enough rows to
-        // separate the bed and crown without a large distant patch cost.
-        bool clay=material[0]==168;
-        if(dist<2.6) return clay ? 28.0 : 24.0;
-        if(dist<4.5) return clay ? 20.0 : 16.0;
-        if(dist<6.5) return clay ? 12.0 : 10.0;
-        if(dist<8.5) return clay ? 8.0 : 6.0;
+    if(hnCrafted(material[0])) {
+        // Four courses per block and uneven stone need extra rows nearby.
+        bool dense=material[0]==168 || material[0]==128 || hnCobble(material[0]);
+        #if HN_SURFACE_DETAIL >= 2
+            if(dist<2.6) return dense ? 28.0 : 24.0;
+            if(dist<4.5) return dense ? 20.0 : 16.0;
+        #else
+            if(dist<2.6) return dense ? 24.0 : 20.0;
+            if(dist<4.5) return dense ? 16.0 : 14.0;
+        #endif
+        if(dist<6.5) return dense ? 12.0 : 10.0;
+        if(dist<8.5) return dense ? 8.0 : 6.0;
+        if(dist<13.5) return 4.0;
     }
-    return dist<2.5 ? 12.0 : (dist<4.0 ? 8.0 : (dist<6.5 ? 4.0 : (dist<10.5 ? 2.0 : 1.0)));
+    return dist<2.5 ? 12.0 : (dist<4.0 ? 8.0 : (dist<7.0 ? 4.0 : (dist<18.0 ? 2.0 : 1.0)));
 }
 void main() {
     gl_out[gl_InvocationID].gl_Position=gl_in[gl_InvocationID].gl_Position;

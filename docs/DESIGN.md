@@ -152,12 +152,16 @@ These are **engineering targets**, with no benchmark claims. First reference com
 
 | Profile | Shadow map / range | Shadow taps | Cloud samples | Wave bands | Reflection steps | Indirect samples | Air samples | Initial median GPU target |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Max | 10240 / 192 | 36 | 24 | 8 | 48 | 40 | 32 | ≤ 33.3 ms |
-| High, working default | 4096 / 128 | 9 | 9 | 5 | 16 | 14 | 10 | ≤ 12.5 ms |
+| Max, Vanilla Ultra default | 10240 / 192 | 36 | 24 | 8 | 48 | 40 | 32 | ≤ 33.3 ms |
+| High | 4096 / 128 | 9 | 9 | 5 | 16 | 14 | 10 | ≤ 12.5 ms |
 | Medium | 2048 / 96 | 5 | 6 | 3 | 10 | 8 | 6 | ≤ 10.0 ms |
 | Potato | 512 / 48 | 1 | 2 | 1 | 0 | 0 | 0 | ≤ 6.9 ms |
 
 Use the exact rows in `shaders.properties` for client trials. Every profile assigns the same set of options, including pass switches. This prevents expensive Max passes from persisting in Potato after a preset change. Keep strength controls independent of sample counts. The shell of the gas giant and the Nether haze also use these budgets. For tests spanning the four profiles, see [Playtest](PLAYTEST.md#quality-presets).
+
+Preview 31 uses Max and Vanilla Ultra together for new installs. The style slider selects a material sampling rule and scene-linear color response. It never silently overrides a cheaper quality tier. Vanilla Ultra caps dense terrain maps and surface effects at 16 samples per block axis. It preserves the original derivatives for mip choice. Displacement, grass and branch shapes and specular response are evaluated at their geometric or screen resolution. The other three looks allow finer surface grids and native pack resolution. LabPBR is enabled by default. Neutral maps still use the generated finish on eligible vanilla tiles.
+
+The End uses [six separate ImageGen maps](ORBIT_TEXTURES.md) in the sky resolve pass. Map longitude repeats with a narrow overlap at the seam. Cloud winds make whole revolutions over the Iris clock period. The gas giant combines atmospheric opacity and the cloud shadow along different paths. The satellite pair uses the shared moon materials at two apparent sizes.
 
 The settings file is authoritative for actual work. Change profile numbers only after a measured tradeoff. Preserve the user-selected grid, silhouette, bevel, film, exposure, wave strength and clarity. Lower tiers can soften detail and shorten tracing distances. A sudden change from lagoon blue to gray or the disappearance of clouds fails.
 

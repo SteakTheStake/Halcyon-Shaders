@@ -1,13 +1,15 @@
 // Work on the original unit cube. The position of a shared point determines
 // the entire deformation, independent of which triangle or face submitted it.
 #ifdef HN_LOG_NEIGHBORS
-float hnLogClearance(ivec3 cell,vec3 side) {
+#include "/lib/mesh_faces.glsl"
+float hnLogClearance(uint owner,vec3 side) {
+    // A fully buried neighbor contributes no vertices, just like air.
+    // Use the owner's face bits so a missing underside stays at grade
+    // while the bottom of an overhang can roll all the way round.
+    uvec3 bits=uvec3(1u,4u,16u)<<uvec3(greaterThan(side,vec3(0.0)));
     vec3 weight=smoothstep(vec3(0.22),vec3(0.496),abs(side));
-    float free=1.0;
-    if(weight.x>0.0 && hnSoilID(cell+ivec3(int(sign(side.x)),0,0))!=0) free*=1.0-weight.x;
-    if(weight.y>0.0 && hnSoilID(cell+ivec3(0,int(sign(side.y)),0))!=0) free*=1.0-weight.y;
-    if(weight.z>0.0 && hnSoilID(cell+ivec3(0,0,int(sign(side.z))))!=0) free*=1.0-weight.z;
-    return free;
+    vec3 free=mix(1.0-weight,vec3(1.0),notEqual(bits&owner,uvec3(0u)));
+    return free.x*free.y*free.z;
 }
 #endif
 
@@ -18,7 +20,7 @@ vec3 hnLogShift(int id,vec3 point,vec3 local,vec3 face,out vec3 normal) {
     float span=max(max(abs(side.x),abs(side.y)),abs(side.z));
     normal=face;
     if(span<0.20) return vec3(0);
-    float reach=1.0-smoothstep(7.5,15.0,length(point));
+    float reach=1.0-smoothstep(12.0,24.0,length(point));
     if(reach<=0.0) return vec3(0.0);
     float amount=reach;
     float barkWeight=1.0;
@@ -27,7 +29,9 @@ vec3 hnLogShift(int id,vec3 point,vec3 local,vec3 face,out vec3 normal) {
         ivec3 cell=ivec3(floor(point+fract(cameraPosition)-local))+hnSoilOrigin;
         float coverage=hnSoilFade(cell,point);
         if(coverage<=0.0) return vec3(0);
-        amount*=coverage*hnLogClearance(cell,side);
+        uint owner=texelFetch(hnSoilMap,cell,0).r;
+        if(int(owner>>24u)!=id) return vec3(0);
+        amount*=coverage*hnLogClearance(owner,side);
         if(hnUprightBark(id)) flare=reach*hnRootOffset(point,-local);
         if(abs(along)>0.29) {
             // Share the clearance of both blocks at a joint. A buried end
@@ -36,13 +40,12 @@ vec3 hnLogShift(int id,vec3 point,vec3 local,vec3 face,out vec3 normal) {
             uint adjacent=texelFetch(hnSoilMap,next,0).r;
             int neighbor=int(adjacent>>24u);
             float join=smoothstep(0.29,0.495,abs(along));
-            if(hnTimberBlock(neighbor) && (adjacent&4u)==0u && dot(hnTrunkAxis(neighbor),axis)>0.99) {
-                float other=hnLogClearance(next,side);
+            if(hnTimberBlock(neighbor) && (adjacent&64u)==0u && dot(hnTrunkAxis(neighbor),axis)>0.99) {
+                float other=hnLogClearance(adjacent,side);
                 amount*=mix(1.0,other,join);
                 if(!hnBark(neighbor)) barkWeight=1.0-join;
             } else if(along>0.0 || dot(flare,flare)==0.0) {
-                uint cap=along<0.0 ? 1u : 2u;
-                uint owner=texelFetch(hnSoilMap,cell,0).r;
+                uint cap=hnMeshFace(axis*sign(along));
                 if(neighbor!=0 || (owner&cap)==0u) amount*=1.0-join;
             }
         }

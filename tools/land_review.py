@@ -10,6 +10,8 @@ from review import capture, load_run, preview_name, study_options
 
 
 SCENES = {
+    "courses": ("Cobble and planks", "Compare each stone and mossy joint with the thin plank seams and iron nails."),
+    "underside": ("Horizontal logs", "Look along the exposed undersides of logs on both horizontal axes."),
     "collar": ("Root collar", "View the trunk at ground level and trace the roots through the grass."),
     "petals": ("Wildflower bed", "Inspect petal spacing, overlapping heads and centers at a low angle."),
     "tulips": ("Tulips from above", "Compare the four cups and the smaller bluet at the edge of the bed."),
@@ -38,6 +40,11 @@ SCENES = {
 
 # Centers are in original capture pixels, followed by the shared magnification.
 DETAILS = {
+    "courses": [("Stone edges", 256, 390, 2.8), ("Moss", 524, 365, 3.2),
+                ("Deepslate", 786, 385, 3), ("Nail heads", 1016, 443, 3.8),
+                ("Wood grain", 1302, 420, 3)],
+    "underside": [("Birch", 399, 173, 2.6), ("Inside corner", 673, 373, 3),
+                  ("Oak", 1044, 303, 3), ("Grass tips", 1070, 760, 3)],
     "archipelago": [("Storm eye", 707, 365, 2.6), ("Upper jet", 757, 174, 3.3),
                     ("Dust and rings", 880, 524, 2.8), ("Moon", 418, 285, 4)],
     "collar": [("Buttress", 852, 498, 2.4), ("Grass blades", 705, 540, 4),
@@ -97,11 +104,12 @@ def event_page(number):
 
 
 def inspect(number):
-    garden = tuple(k for k in LAND_FRAMES if k != "clusters")
+    classic = tuple(k for k in LAND_FRAMES if k not in ("courses","underside"))
+    garden = tuple(k for k in classic if k != "clusters")
     previous = tuple(k for k in garden if k not in ("collar", "petals", "tulips", "masonry"))
     original = tuple(k for k in previous if k not in ("verge", "roots", "raking", "samples"))
     root, report, times = load_run(number, True, [(key,) for key in original])
-    if (not report.get("land_study") or tuple(report["poses"]) not in (original, previous, garden, LAND_FRAMES)
+    if (not report.get("land_study") or tuple(report["poses"]) not in (original, previous, garden, classic, LAND_FRAMES)
             or not set(report["poses"]).issubset(report["frames"])
             or tuple(times) != LAND_TIMINGS or any(n != report["chunks"] for n, _ in times.values())):
         raise ValueError(f"Missing land study poses or timings in {root}")
@@ -138,6 +146,9 @@ def compare(before, current, name, scenes, control=False, linked=False):
         if not changed or left["land_detail"] or not right["land_detail"]:
             raise ValueError("Use the standard run first, then a control with different settings")
         base, label = "Standard", "Control"
+        if changed == ["HN_STYLE"]:
+            styles = {"0": "Vanilla Ultra", "1": "Natural", "2": "Nocturne", "3": "Golden Hour"}
+            base, label = styles[x["HN_STYLE"]], styles[y["HN_STYLE"]]
         if changed == ["HN_DEPTH_MODE"]:
             modes = {"0": "Normals", "1": "Parallax", "2": "Mesh"}
             for run, options in ((left, x), (right, y)):
@@ -167,7 +178,7 @@ def compare(before, current, name, scenes, control=False, linked=False):
         name = name or "Land"
     pairs = []
     if not scenes and "roots" in left["poses"]:
-        first = tuple(k for k in ("collar", "masonry", "archipelago", "roots", "petals", "tulips", "clusters", "verge", "wildflowers",
+        first = tuple(k for k in ("courses", "underside", "collar", "archipelago", "masonry", "roots", "petals", "tulips", "clusters", "verge", "wildflowers",
                                   "quarry", "raking", "samples") if k in left["poses"])
         scenes = first + tuple(k for k in left["poses"] if k not in first)
     for key in scenes or left["poses"]:

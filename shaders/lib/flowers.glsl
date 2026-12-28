@@ -3,6 +3,8 @@
 // hits are sorted along the view or light direction, inside the card mask.
 // No global depth override. Stems and unmodified distant flowers use the atlas.
 bool hnFlowerSurface=false;
+// Separate the thicker pollen disc and calyx from a petal's thin lip.
+float hnPetalTransmission=0.14;
 
 // Intersect a unit sphere after scaling into the petal's local frame.
 // Pick the surface closest to the eye, even when it lies behind the card.
@@ -160,6 +162,7 @@ vec4 hnFlowerHead(int id,vec2 uv,vec2 mid,vec2 halfTile,vec3 relative,vec3 eye,
         surface.y+=ribs*(poppy ? 2.1 : 1.45);
         normal=normalize(frame*surface);
         float glint=smoothstep(0.53,1.0,abs(hit.y));
+        hnPetalTransmission=0.24+0.31*t+0.19*glint;
         float shade=0.66+0.32*t+0.085*rand+0.067*ribs+0.115*glint;
         if(poppy) shade*=0.39+0.61*smoothstep(0.0,0.46,t);
         color=pigment*shade;
@@ -169,6 +172,7 @@ vec4 hnFlowerHead(int id,vec2 uv,vec2 mid,vec2 halfTile,vec3 relative,vec3 eye,
         // bloom fills the space between the tips from every direction.
         vec3 hit;
         if(hnFloretHit(p-up*0.58,eye,vec3(0.614),best,hit)) {
+            hnPetalTransmission=0.23;
             normal=normalize(hit);
             vec3 fleck=cos(17.0*normal+2.0*sin(13.0*normal.yzx));
             float bud=smoothstep(0.17,0.88,dot(fleck,vec3(0.35)));
@@ -183,6 +187,7 @@ vec4 hnFlowerHead(int id,vec2 uv,vec2 mid,vec2 halfTile,vec3 relative,vec3 eye,
         vec3 axes=vec3(0.315,0.47,0.315);
         mat3 frame=mat3(ex,up,ez);
         if(hnFloretHit(transpose(frame)*(p-0.33*up),transpose(frame)*eye,axes,best,hit)) {
+            hnPetalTransmission=0.27;
             normal=normalize(frame*(hit/axes));
             color=pigment*(0.79-0.41*smoothstep(0.16,0.97,hit.y));
         }
@@ -192,6 +197,7 @@ vec4 hnFlowerHead(int id,vec2 uv,vec2 mid,vec2 halfTile,vec3 relative,vec3 eye,
         mat3 frame=mat3(ex,up,ez);
         vec3 hit;
         if(hnFloretHit(transpose(frame)*(p-0.075*up),transpose(frame)*eye,axes,best,hit)) {
+            hnPetalTransmission=0.12;
             normal=normalize(frame*(hit/axes));
             float pollen=0.5+0.5*fine*sin(24.0*hit.x+sin(32.0*hit.z))*cos(26.0*hit.z);
             color=poppy ? mix(vec3(0.115,0.05,0.074),vec3(0.42,0.264,0.115),pollen)

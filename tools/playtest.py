@@ -15,7 +15,7 @@ PRISM = Path(os.environ['APPDATA'])/'PrismLauncher'
 LAB = PRISM/'instances/MintRay-Lab/minecraft'
 JAVA = PRISM/'java/eclipse_temurin_jre21.0.10+7/bin/java.exe'
 
-LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','collar','petals','tulips','clusters','masonry','glasshouse','sunpatch',
+LAND_FRAMES=('quarry','ledge','wildflowers','woodland','glade','shower','verge','roots','raking','samples','collar','petals','tulips','clusters','masonry','courses','underside','glasshouse','sunpatch',
              'vault','embers','caldera','crust','archipelago','eclipse')
 LAND_TIMINGS=('wildflowers','vault','caldera')
 QUALITY_PROFILES=('POTATO','MEDIUM','HIGH','MAX')
@@ -360,7 +360,9 @@ if __name__=='__main__':
         raise SystemExit('Test failed, check run.log')
     if not args.vanilla:
         expected=['Using shaderpack: Halcyon-Native.zip']
-        if not options and not args.light_study and not args.water_study and args.grid is None and not args.debug_light and args.contact is None and args.indirect is None and args.current is None and args.lamplight is None and not args.camera_lab and not args.systems_lab and args.water_mesh is None and not args.lens_lab and not args.reflection_lab and not args.roadmap_lab: expected.append('Profile: HIGH')
+        if not options and not args.light_study and not args.water_study and args.grid is None and not args.debug_light and args.contact is None and args.indirect is None and args.current is None and args.lamplight is None and not args.camera_lab and not args.systems_lab and args.water_mesh is None and not args.lens_lab and not args.reflection_lab and not args.roadmap_lab:
+            with zipfile.ZipFile(args.archive) as pack:
+                expected.append('Profile: MAX' if b'#define HN_STYLE ' in pack.read('shaders/lib/settings.glsl') else 'Profile: HIGH')
         dimensions=('overworld',) if focused and (not args.land_study or args.land_events) else ('overworld','the_nether','the_end')
         if args.nether_study: dimensions=('overworld','the_nether')
         if args.quality_study:

@@ -6,6 +6,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
 from tools.study import TRIANGLE, expand, gl
+from tools.optics_checks import planar_settings
 import numpy as np
 
 
@@ -16,7 +17,7 @@ class IceChecks(unittest.TestCase):
         cls.addClassCleanup(ctx.release)
         shader = lambda name: expand(ROOT / "shaders/lib" / (name + ".glsl"))
         src = "\n".join(("#version 330 core", "#define HN_OVERWORLD 1",
-                         shader("settings"), shader("environment"),
+                         planar_settings(), shader("environment"),
                          "uniform sampler2D colortex4, depthtex1;",
                          shader("reflection"), shader("ice"), shader("relief"), """
 in vec2 texcoord;

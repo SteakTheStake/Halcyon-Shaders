@@ -44,7 +44,7 @@ vec2 hnRelief(vec2 uv,vec2 midpoint,vec2 halfTile,vec3 eye,vec2 dx,vec2 dy) {
     if(eye.z<0.09 || any(lessThanEqual(halfTile,pad))) return uv;
     vec2 lo=midpoint-halfTile+pad,hi=midpoint+halfTile-pad;
     if(any(lessThan(uv,lo)) || any(greaterThan(uv,hi)) || dot(eye.xy,eye.xy)<1e-9) return uv;
-    vec4 start=textureGrad(normals,uv,dx,dy);
+    vec4 start=textureGrad(normals,hnStyleTexel(uv,midpoint,halfTile,vec2(textureSize(normals,0))),dx,dy);
     float initial=1.0-start.a;
     if(initial<0.002 || all(equal(start.rgb,vec3(0.0)))) return uv;
     // Fade displacement close to a sprite boundary instead of stretching
@@ -60,7 +60,7 @@ vec2 hnRelief(vec2 uv,vec2 midpoint,vec2 halfTile,vec3 eye,vec2 dx,vec2 dy) {
     for (int layer=1;layer<=8;++layer) {
         float depth=float(layer)*0.125;
         vec2 at=clamp(uv+travel*depth,lo,hi);
-        float error=1.0-textureGrad(normals,at,dx,dy).a-depth;
+        float error=1.0-textureGrad(normals,hnStyleTexel(at,midpoint,halfTile,vec2(textureSize(normals,0))),dx,dy).a-depth;
         if (error<=0.0) return mix(at,prev,clamp(-error/max(before-error,0.00001),0.0,1.0));
         prev=at;
         before=error;

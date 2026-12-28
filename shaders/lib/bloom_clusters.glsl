@@ -18,6 +18,7 @@ void hnPedicel(inout HnCluster c,vec3 from,vec3 to,float width,vec3 color) {
     vec3 hit;
     if(!hnFloretHit(c.p-center,c.eye,vec3(width*(1.1-0.23*f)),c.depth,hit)) return;
     c.normal=normalize(hit);
+    hnPetalTransmission=0.12;
     c.color=color*(0.78+0.21*f+0.12*dot(c.eye,c.normal));
 }
 
@@ -33,6 +34,7 @@ void hnLamina(inout HnCluster c,vec3 base,vec3 tip,vec3 across,float width,
     vec3 hit;
     if(!hnFloretHit(transpose(frame)*(c.p-0.5*(tip+base)),transpose(frame)*c.eye,axes,c.depth,hit)) return;
     float edge=abs(hit.y);
+    hnPetalTransmission=0.27+0.13*hit.x+0.22*edge;
     float rib=c.fine*sin(14.0*edge-1.7*hit.x+1.0);
     float midrib=c.fine*(1.0-smoothstep(0.02,0.16,edge));
     vec3 normal=hit/axes;

@@ -47,8 +47,8 @@ vec3 hnIce(vec3 pos,vec3 normal,vec3 texel,vec3 lit,vec2 uv) {
     vec3 u=abs(face.x)>0.5 ? vec3(0,0,1) : vec3(1,0,0);
     vec3 v=abs(face.y)>0.5 ? vec3(0,0,1) : vec3(0,1,0);
     float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
-#if HN_GRID > 0
-    footprint=max(footprint,1.0/float(HN_GRID));
+#if HN_SURFACE_GRID > 0
+    footprint=max(footprint,1.0/float(HN_SURFACE_GRID));
 #endif
     vec2 slope;
     vec2 detail=hnIceDetail(pos,face,footprint,slope);

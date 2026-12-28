@@ -285,8 +285,8 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
     vec3 local=restPos+fract(cameraPosition);
     ivec3 cell=ivec3(floor(local-vec3(0.0,0.016,0.0)))+ivec3(32,16,32);
     vec2 offset=fract(local.xz);
-    #if HN_GRID > 0
-        offset=(floor(offset*float(HN_GRID))+0.5)/float(HN_GRID);
+    #if HN_SURFACE_GRID > 0
+        offset=(floor(offset*float(HN_SURFACE_GRID))+0.5)/float(HN_SURFACE_GRID);
     #endif
     float level=0.0;
     if(top>0.8) {
@@ -312,8 +312,8 @@ vec3 hnWaterMesh(vec3 pos, vec3 normal, vec3 biome, vec2 light, vec3 sun,
 #endif
     float footprint = max(length(dFdx(pos)), length(dFdy(pos)));
     float waveFilter = footprint;
-#if HN_GRID > 0
-    waveFilter = max(waveFilter,0.50/float(HN_GRID));
+#if HN_SURFACE_GRID > 0
+    waveFilter = max(waveFilter,0.50/float(HN_SURFACE_GRID));
 #endif
     // Swell gives way to short, sheltered ripples in caves and marshes.
     float marsh = smoothstep(-0.09,0.18,biome.g-biome.b);

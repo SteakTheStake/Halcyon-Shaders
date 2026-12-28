@@ -64,6 +64,12 @@ float hnRootRadius(vec2 dir,vec3 lobe,float seed) {
     return max(0.5/major+0.042,0.627+variation+rib);
 }
 
+// The raised bark and the finer, forked soil trace share one endpoint.
+// Leave at least 0.15 blocks of margin inside the second ring of soil.
+float hnRootTip(float vigor) {
+    return 1.72+0.61*vigor;
+}
+
 #ifdef HN_GROUND_VERTEX
 float hnRootFreedom(ivec3 cell,vec2 p) {
     // Constrain the whole rim of a shared face. Independent seeds on
@@ -133,7 +139,7 @@ void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout
     float fade=hnSoilFade(cell,relative)*(1.0-smoothstep(0.010,0.035,pixel));
     if(fade<=0.0 || !hnGroundedLog(cell,hnSoilID(cell-hnSoilUp))) return;
     #if HN_LABPBR == 1 && HN_DEPTH_MODE == 2
-        if((texelFetch(hnSoilMap,cell,0).r&4u)!=0u) return;
+        if((texelFetch(hnSoilMap,cell,0).r&64u)!=0u) return;
     #endif
     vec2 p=point.xz-vec2(cell.xz-hnSoilOrigin.xz)-0.5;
     float h=point.y-float(cell.y-hnSoilOrigin.y);
@@ -156,7 +162,7 @@ void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout
     base=mix(base,turf*(0.32+0.66*grit),fade*(1.0-smoothstep(skirt-aa,skirt+aa,h)));
     #if HN_DEPTH_MODE == 2
         // Up close the silhouette belongs to the bent blade mesh.
-        fade*=smoothstep(3.4,5.9,length(relative));
+        fade*=smoothstep(5.0,7.8,length(relative));
         if(fade<=0.0) return;
     #endif
     for(int j=0;j<2;++j) {
@@ -177,14 +183,14 @@ void hnRootFringe(int id,vec3 relative,vec3 localPos,vec3 face,float pixel,inout
     n=normalize(n);
 }
 
-// Search the nine cells above the soil including diagonals. Shade the
-// closest trunk once, using its actual center across soil block boundaries.
+// Search only cells within the longest root. Shade the closest trunk once,
+// using its actual center across soil block boundaries.
 void hnRootSoil(ivec3 cell,vec2 p,vec2 world,float aa,float fade,inout vec3 base,inout vec3 n) {
     vec2 fromLog=vec2(0.0);
     ivec3 tree=cell;
-    float closest=1.47*1.47;
-    for(int i=0;i<9;++i) {
-        ivec3 offset=ivec3(i%3-1,1,i/3-1);
+    float closest=hnRootTip(1.0)*hnRootTip(1.0);
+    for(int i=0;i<25;++i) {
+        ivec3 offset=ivec3(i%5-2,1,i/5-2);
         vec2 q=p-vec2(offset.xz);
         float d2=dot(q,q);
         if(d2>=closest || d2<0.16) continue;
@@ -192,9 +198,14 @@ void hnRootSoil(ivec3 cell,vec2 p,vec2 world,float aa,float fade,inout vec3 base
         uint owner=texelFetch(hnSoilMap,testCell,0).r;
         if(!hnUprightBark(int(owner>>24u))) continue;
         #if HN_LABPBR == 1 && HN_DEPTH_MODE == 2
-            if((owner&4u)!=0u) continue;
+            if((owner&64u)!=0u) continue;
         #endif
         if(!hnGroundedLog(testCell,hnSoilID(testCell-hnSoilUp))) continue;
+        if(max(abs(offset.x),abs(offset.z))==2) {
+            // Don't paint a detached tip beyond a gap, ledge or wall.
+            ivec3 mid=cell+ivec3(floor(vec3(p.x,0.0,p.y)-0.5*vec3(q.x,0.0,q.y)+0.5));
+            if(!hnRootBed(hnSoilID(mid)) || hnSoilID(mid+hnSoilUp)!=0) continue;
+        }
         closest=d2;
         tree=testCell;
         fromLog=q;
@@ -212,10 +223,10 @@ void hnRootSoil(ivec3 cell,vec2 p,vec2 world,float aa,float fade,inout vec3 base
     float collar=fade*(1.0-smoothstep(-0.046,0.23,reach));
     vec3 loam=mix(base*0.50,vec3(0.074,0.039,0.019)*(0.25+1.31*thatch),0.73);
     base=mix(base,loam,collar);
-    float t=clamp((radius-0.645)/(0.48+0.33*lobe.y),0.0,1.0);
+    float t=clamp((radius-0.645)/(hnRootTip(lobe.y)-0.645),0.0,1.0);
     float twist=hnNoise(vec2(radius*6.7,seed*57.4+lobe.y*5.0))-0.5;
     float q=lobe.x*radius*0.91+(0.07+0.13*t)*twist+0.040*(chip-0.5)+0.012*(thatch-0.5);
-    float width=(0.077+0.073*lobe.y)*(1.0-t)*(1.0-t)+0.008;
+    float width=(0.082+0.077*lobe.y)*(1.0-t)*(1.0-0.55*t)+0.011;
     float fork=q+(lobe.y<0.53 ? -1.0 : 1.0)*(0.27+0.22*seed)*max(0.0,t-0.29-0.19*lobe.y);
     float edge=min(abs(q)-width,abs(fork)-width*0.41);
     float bank=fade*(1.0-smoothstep(0.71,1.0,t))*(1.0-smoothstep(0.275,0.39,abs(lobe.x)));

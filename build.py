@@ -87,6 +87,12 @@ def content():
     files=dict(programs())
     # Keep the binary allowlist separate from UTF-8 newline normalization.
     files['shaders/'+FOUNDRY]=read_foundry(SOURCE)
+    for name in ('jet','cirrus','sea','weather','regolith','relief'):
+        texture='textures/orbit/'+name+'.png'
+        png=(SOURCE/texture).read_bytes()
+        if not png.startswith(b'\x89PNG\r\n\x1a\n'):
+            raise ValueError('Invalid orbital texture: '+name)
+        files['shaders/'+texture]=png
     for pattern in ['lib/*.glsl','program/*.glsl','voxy/*.glsl','world0/voxy*.glsl','world0/voxy.json','lang/*.lang','particle.properties','item.properties','block.properties','shaders.properties']:
         for p in sorted(SOURCE.glob(pattern)):
             check_source(p,SOURCE)

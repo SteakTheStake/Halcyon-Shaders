@@ -23,7 +23,7 @@ layout(location=4) out vec4 normalAO;
 layout(location=5) out vec4 color;
 
 float heightAt(vec3 p) {
-    return hnDepthHeight(hnDepthPlane(kind,p,vec3(0,0,1)));
+    return hnSurfaceHeight(kind,hnDepthPlane(kind,p,vec3(0,0,1)));
 }
 void main() {
     const vec3 face=vec3(0,0,1);
@@ -102,6 +102,15 @@ class GeneratedChecks(unittest.TestCase):
                 slope = -normals[..., :2]/normals[..., 2:3]
                 self.assertLess(np.percentile(np.abs(slope-expected[..., 2:]), 99), 0.004)
 
+    def test_course_ray_matches_shared_mesh(self):
+        for kind in (128, 187, 188, 189):
+            with self.subTest(material=kind):
+                shift, target, *_ = self.sample(kind, origin=(.84, .12, -2.))
+                np.testing.assert_allclose(shift[..., :2], shift[..., 2:], atol=3e-6)
+                error = np.linalg.norm(shift[..., :2]-target[..., :2], axis=-1)
+                self.assertLess(np.percentile(error, 98), .001)
+                self.assertGreater(np.max(np.abs(shift)), .003)
+
     def test_tile_seams_and_fades(self):
         shift = self.sample()[0]
         np.testing.assert_array_equal(shift[[0, -1], :, :], 0)
@@ -112,7 +121,8 @@ class GeneratedChecks(unittest.TestCase):
         self.assertLessEqual(uv.max(), 1)
         normal = self.sample(origin=(0, 0, -1))[0]
         np.testing.assert_array_equal(normal[SIZE//2, SIZE//2], 0)
-        for args in (dict(origin=(5, 1, -11)), dict(footprint=0.022), dict(singular=True),
+        self.assertGreater(abs(self.sample(origin=(5, 1, -11))[0]).max(), 0.001)
+        for args in (dict(origin=(5, 1, -18)), dict(footprint=0.022), dict(singular=True),
                      dict(origin=(2, 0, -0.04)), dict(origin=(1.5, 0, 2))):
             with self.subTest(args=args):
                 np.testing.assert_array_equal(self.sample(**args)[0], 0)

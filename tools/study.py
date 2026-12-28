@@ -24,9 +24,26 @@ def expand(path, sources=None):
     return re.sub(r'^\s*#include "/([^"]+)"', lambda m: expand(ROOT/"shaders"/m[1], sources),
                   source if source is not None else path.read_text(encoding="utf8"), flags=re.M)
 
+def planet_textures(ctx, pg, unit=0):
+    """Bind the same maps and sampler units used by the End resolve program."""
+    textures = []
+    for name, file in {"hnJet":"jet","hnCirrus":"cirrus","hnOceanWorld":"sea","hnWeatherDeck":"weather","hnRegolith":"regolith","hnCrater":"relief"}.items():
+        if name not in pg:
+            continue
+        with Image.open(ROOT / "shaders/textures/orbit" / (file+".png")) as image:
+            tex=ctx.texture(image.size,3,image.convert("RGB").tobytes())
+        tex.use(unit)
+        pg[name].value=unit
+        textures.append(tex)
+        unit+=1
+    return textures
+
 def draw(ctx, size, scene, settings, timings=None, *, air=None, sources=None):
     width, height = size
     end = scene == "orbit"
+    # The standalone fixtures have no shadow volume, material or contact targets.
+    settings = dict(HN_MATERIAL_REFLECTIONS=0, HN_LOCAL_REFLECTIONS=0, HN_LAMPLIGHT=0,
+                    HN_FLOOD_GI=0, HN_CONTACT_SHADOWS=0) | settings
     forward = np.array([-1.0, 0.52, -0.25] if end else [0.,0.,-1.])
     forward /= np.linalg.norm(forward)
     right = np.cross(forward, [0,1,0])
@@ -62,6 +79,7 @@ def draw(ctx, size, scene, settings, timings=None, *, air=None, sources=None):
         for i,(key,tex) in enumerate(samplers.items()):
             tex.use(i)
             if key in pg: pg[key].value=i
+        planets=planet_textures(ctx,pg,len(samplers)) if end else []
         textures=[]
         for channels,dtype in outputs:
             tex=ctx.texture(size,channels,dtype=dtype)
@@ -85,6 +103,7 @@ def draw(ctx, size, scene, settings, timings=None, *, air=None, sources=None):
             if np.any((elapsed <= 0) | (elapsed >= 0xffffffff)):
                 raise RuntimeError("Invalid GPU timestamps")
             timings[Path(file).name] = np.median(elapsed)/1e6
+        for tex in planets: tex.release()
         vao.release()
         fb.release()
         pg.release()

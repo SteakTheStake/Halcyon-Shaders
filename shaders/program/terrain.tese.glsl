@@ -29,7 +29,6 @@ flat out int material;
         #define HN_GROUND_VERTEX
         #include "/lib/ground_edges.glsl"
         #include "/lib/log_geometry.glsl"
-        #include "/lib/mesh_faces.glsl"
         bool hnWallFace(ivec3 cell,int id,uint bit) {
             uint info=texelFetch(hnSoilMap,cell,0).r;
             return int(info>>24u)==id && (info&bit)!=0u;
@@ -48,7 +47,7 @@ flat out int material;
             ivec3 cell=ivec3(floor(center))+hnSoilOrigin;
             float sealed=1.0-max(rim.x,rim.y);
             if(hnSoilFade(cell,point)<=0.0) return sealed;
-            uint bit=hnMasonryFace(face);
+            uint bit=hnMeshFace(face);
             if(!hnWallFace(cell,id,bit)) return sealed;
             u*=int(sign(q.x));
             v*=int(sign(q.y));
@@ -73,7 +72,7 @@ flat out int material;
         vec3 ab=tcPoint[1]-tcPoint[0],ac=tcPoint[2]-tcPoint[0];
         int right=dot(ab,ab)>1.5 ? 2 : (dot(ac,ac)>1.5 ? 1 : 0);
         int i=(right+1)%3, j=(right+2)%3;
-        float rate=id==168 ? 25.13274123 : 12.56637061;
+        float rate=(id==168 || id==128) ? 25.13274123 : 12.56637061;
         vec2 legs=vec2(w[i],w[j]);
         vec2 curve=clamp(legs-(0.58/rate)*sin(rate*legs),0.0,1.0);
         w[i]=curve.x;
@@ -86,7 +85,8 @@ flat out int material;
 void main() {
     vec3 weights=gl_TessCoord;
     #if HN_DEPTH_MODE == 2 && HN_NATURAL_RELIEF == 1 && HN_SURFACE_DETAIL > 0 && HN_DIAGNOSTIC == 0
-        if(gl_TessLevelInner[0]>1.0 && hnMasonry(tcMaterial[0])) weights=hnCourseWeights(weights,tcMaterial[0]);
+        if(gl_TessLevelInner[0]>1.0 && (hnMasonry(tcMaterial[0]) || tcMaterial[0]==128))
+            weights=hnCourseWeights(weights,tcMaterial[0]);
     #endif
     gl_Position=weights.x*gl_in[0].gl_Position+weights.y*gl_in[1].gl_Position+weights.z*gl_in[2].gl_Position;
     relativePos=HN_BARY(tcPoint);
@@ -126,7 +126,7 @@ void main() {
             #if HN_LABPBR == 1
                 if(hnTimberBlock(material) && nativeTile) {
                     ivec3 owner=ivec3(floor(center))+hnSoilOrigin;
-                    if(hnSoilFade(owner,relativePos)>0.0 && (texelFetch(hnSoilMap,owner,0).r&4u)!=0u)
+                    if(hnSoilFade(owner,relativePos)>0.0 && (texelFetch(hnSoilMap,owner,0).r&64u)!=0u)
                         nativeTile=false;
                 }
             #endif
@@ -144,9 +144,8 @@ void main() {
         #endif
         float amount=hnDepthFade(relativePos,atlas,atlasMidpoint,atlasHalfTile);
         #ifdef HN_LOG_NEIGHBORS
-            if(hnMasonry(material) && nativeTile) {
-                amount=hnWallSeal(center,relativePos,faceNormal,material)
-                       *(1.0-smoothstep(4.0,9.5,length(relativePos)));
+            if(hnCrafted(material) && nativeTile) {
+                amount=hnWallSeal(center,relativePos,faceNormal,material)*hnReliefRange(relativePos);
             }
         #endif
         if(amount>0.0) {
@@ -154,6 +153,7 @@ void main() {
             #if HN_LABPBR == 1
                 vec2 inset=max(atlasHalfTile-0.5/texels,vec2(0.0));
                 vec2 inside=clamp(atlas,atlasMidpoint-inset,atlasMidpoint+inset);
+                inside=hnStyleTexel(inside,atlasMidpoint,atlasHalfTile,texels);
                 vec4 mapped=textureLod(normals,inside,0.0);
                 if(hnLabNormal(mapped)) h=mapped.a-1.0;
                 else if(nativeTile && !hnLabSpec(textureLod(specular,inside,0.0)))

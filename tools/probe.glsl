@@ -2,6 +2,14 @@
 #define HN_OVERWORLD 1
 #define HN_TERRAIN 1
 #include "/lib/settings.glsl"
+// The test supplies one receiver and an opaque bed. There is no shadow
+// voxelization in this draw to populate local light or reflection volumes.
+#undef HN_LOCAL_REFLECTIONS
+#define HN_LOCAL_REFLECTIONS 0
+#undef HN_LAMPLIGHT
+#define HN_LAMPLIGHT 0
+#undef HN_FLOOD_GI
+#define HN_FLOOD_GI 0
 #include "/lib/environment.glsl"
 #include "/lib/light.glsl"
 uniform sampler2D colortex4;

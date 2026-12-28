@@ -1,3 +1,39 @@
+# Halcyon Native Preview 31
+
+[Vanilla Ultra and Natural in game](../out/Styles.html) · [Four styles offscreen](../out/StyleStudies.html) · [In-game End](../out/play-161/frames/archipelago.png) · [Round planet study](../out/orbit-round.png) · [Terrain notes](LAND.md) · [Map sources and prompts](ORBIT_TEXTURES.md) · [Reproduce](PLAYTEST.md#style-comparison) · [Local test archive](../out/previous/preview31.zip)
+
+## Defaults and compatibility
+
+The new requested default supersedes the earlier High startup setting. Clean installations pair Vanilla Ultra with Max, including 10,240² shadows, full resolution contact shadows, mesh displacement, eight wave layers and fine procedural surfaces. LabPBR is enabled. Lower the profile to High first if GPU memory or frame time is tight. The four cost profiles remain independent of the style slider. Choosing one restores spiral indirect lighting. Temporal experiments, flashes, exposure effects and other optional artistic choices keep their own switches. Saved overrides can start in Custom.
+
+The density cap applies to terrain material samples and water, wetness and ice grids. It preserves mesh continuity and keeps plant cutouts, small modeled joints, view-dependent lighting, particles, and the End sky independent of the terrain grid. The GPU test reads 16 sample positions across a 64-pixel tile and preserves the lower 8-sample water option. Natural lets the original map coordinates through. Nocturne and Golden Hour use separate shadow and highlight treatments.
+
+## In game
+
+Runs 161 and 162 used the same ZIP, driver, camera positions, 8 chunks, manual metering, and Daylight film in an isolated Minecraft Java 1.21.11 client with Iris 1.10.6-vibris.3. The only difference in settings was style. Both runs used Max. The [material wall](../out/play-161/frames/courses.png) and [underside](../out/play-161/frames/underside.png) are new views. The wall shows separate moss patches and rough cobbled deepslate alongside two wood species. Both exposed horizontal logs retain a lower surface. Compare the [Vanilla Ultra collar](../out/play-161/frames/collar.png) with the [Natural collar](../out/play-162/frames/collar.png) to see the difference in pigment resolution. Both runs reported 361,614 tessellation evaluations in the meadow.
+
+GPU times below are median / p95 milliseconds for 96 stationary draws at 2560 × 1440 on an RTX 3070. Other shader validation ran concurrently. These figures document the workload only. Do not infer a style speed difference, movement stability, or the cost of a fully loaded 192-block shadow range.
+
+| Style | Meadow | Vault | Caldera |
+| --- | --- | --- | --- |
+| Vanilla Ultra | 30.672 / 32.575 | 26.254 / 28.177 | 10.365 / 12.386 |
+| Natural | 31.853 / 34.906 | 27.448 / 29.099 | 10.322 / 12.242 |
+
+Run 163 used the same ZIP on Potato with five Overworld views. Iris confirmed the preset. It reported zero meadow tessellation evaluations, 3.081 / 4.519 ms in the [meadow](../out/play-163/frames/wildflowers.png) and 5.335 / 7.115 ms over the [ocean](../out/play-163/frames/ocean.png).
+
+## Renderer checks
+
+- The six PNGs are separate maps. The first gas deck lost too much of the cool belt against the bright material. The correction uses the map's blue excess to reveal deeper methane jets through the high clouds. The sphere and rounded cube both pass the original warm and cool coverage bounds. Median linear sky luminance in the offscreen horizon probe was 0.00062. The bright and dark deck samples for the rounded cube were 0.2082 and 0.0035.
+- Earlier test planes assumed local lighting and reflection volumes were disabled. Explicitly isolating their inputs restored the plane tests. The full client kept the Max volumes active. The updated suite passed 273 regression tests and 15 build checks. The 41 focused test invocations overlap with the regression suite. Five standalone scenes and the round-planet study rendered. The test DOM checked all 25 comparison scenes and 16 offscreen style frames.
+- The 264-file ZIP has SHA-256 `e7f2db0d8c9df0367067d297fc4cbc3be18ad299af59620b10c461050572ec86`. The generated shader tree has SHA-256 `89ba751ab6f0536f9d00ea1662eb0652cf176c2904dc4cd8149d5373d4c73149`.
+- Iris recognized 73 controls and four profiles. The 16-configuration validation covered the defaults, the four quality tiers, the additional style settings, three range checks and combined and diagnostic variants. NVIDIA 617.42 linked 821 program instances with 503 unique links. The saved overrides plus their four profile selections added five cases with 321 program instances and 297 unique links. No changes were made to the shader source after Iris preprocessing. A separate default Distant Horizons check linked 69 programs. No Distant Horizons game traversal was run.
+- NVIDIA reported the tessellation control warning about potentially unset levels. Invocation zero initializes all three outer levels and the inner level used by triangles. The active tessellation counts, oblique underside raster tests and inspected client views give coverage for this driver.
+
+## Remaining checks
+
+Inspect a natural woodland in motion with a mapped resource pack. Leaf details flutter on the original surfaces. New forked branches depend on adjacent leaf cells in the support volume and lack separate shadow geometry. Test the transition beyond 11 blocks, roofed stumps, long view distances, shader reload memory and non-NVIDIA hardware. Keep the earlier Nether traversal check open.
+
+---
 # Halcyon Native Preview 30
 
 [Compare all four presets](../out/Quality.html) · [High and Max](../out/QualityHighMax.html) · [Previous High and current High](../out/QualityBaseline.html) · [Test archive](../out/previous/preview30.zip) · [Reproduce the study](PLAYTEST.md#quality-presets)

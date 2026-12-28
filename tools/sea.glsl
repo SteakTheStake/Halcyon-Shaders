@@ -1,4 +1,7 @@
 #include "/lib/settings.glsl"
+// This standalone pass has a screen snapshot but no neighborhood volume.
+#undef HN_LOCAL_REFLECTIONS
+#define HN_LOCAL_REFLECTIONS 0
 #include "/lib/environment.glsl"
 uniform vec3 waterTint;
 uniform sampler2D colortex4;

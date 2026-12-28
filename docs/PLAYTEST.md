@@ -353,3 +353,19 @@ Each study reads its preset from the archive and checks the profile Iris reports
 In the [quality viewer](../out/Quality.html), compare the birch and grass under grazing light. The turf should remain matte. Check that the shaft shadows follow the trees, that the contact shadow reaches the bottom of the post, and that the coast still shows a reflected sky on Potato. Expect wave positions and foliage movement to change between runs. Check the meadow tessellation count. It should be zero in Potato and Medium, and positive in High and Max on supported hardware.
 
 The ocean and meadow each record 96 stationary GPU draws at 2560 × 1440 after warm-up. Test frame stability and memory separately when changing profiles in a live world.
+## Style comparison
+
+Choose two unused run numbers. Preview 31 adds an oblique underside view and a wall of cobblestone, mossy cobblestone, cobbled deepslate and two kinds of planks. The following commands reproduce a matched comparison across all three dimensions. Use the same ZIP for both runs. Manual metering and Daylight film hold the camera response fixed.
+
+```powershell
+python -B tools/playtest.py 161 --land-study
+python -B tools/playtest.py 162 --land-study --land-detail --land-option HN_STYLE=1
+python -B tools/land_review.py 161 162 --linked --name Styles
+python -B tools/style_checks.py
+python -B tools/style_review.py
+python -B tools/study.py --scene orbit --round --width 1600
+```
+
+Open the four [style studies](../out/StyleStudies.html) and press 1–4 to inspect changes at a fixed instant. In [Styles](../out/Styles.html), check that board seams and stone edges stay in place as the pigment grid changes. Follow each log underneath. Inspect root tops, fern tips and petal shadows. In the End, confirm the cyclone, separate blue planet and crater relief remain visible. The offscreen sphere study uses the same six maps. It omits the voxel, contact and material buffers and does not measure gameplay.
+
+The earlier [quality comparison](../out/Quality.html) uses Preview 30, where High was the default. To reproduce those older runs use that revision's archive, sources and driver. Preview 31 starts at Max with Vanilla Ultra and LabPBR enabled. Saved preferences take precedence.

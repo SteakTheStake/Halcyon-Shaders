@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "out" / "qa-deps")]
-from tools.study import TRIANGLE, expand, gl
+from tools.study import TRIANGLE, expand, gl, planet_textures
 import numpy as np
 
 
@@ -52,6 +52,7 @@ void main() {
 """
         pg = self.ctx.program(vertex_shader=TRIANGLE, fragment_shader=src)
         self.addCleanup(pg.release)
+        for tex in planet_textures(self.ctx, pg): self.addCleanup(tex.release)
         vao = self.ctx.vertex_array(pg, [])
         self.addCleanup(vao.release)
         self.fb.use()

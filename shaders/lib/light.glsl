@@ -74,6 +74,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
     vec3 diffuse=base;
     vec3 direct=vec3(0.0);
     bool leaves=hnFoliage(kind);
+    bool grass=kind==135 || kind==191 || kind==105 || kind==194 || kind==195;
     bool metal=hnMetal(kind);
     bool crystal=kind==103 || kind==106 || kind==116;
     float rough=metal ? 0.29 : (crystal ? 0.21 : (leaves ? 0.60 : 0.76));
@@ -87,7 +88,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
     #if defined HN_OVERWORLD && defined HN_TERRAIN
         if(rainStrength>0.0 && !hnGlowing(kind) && !crystal && !metal) {
             wet=hnFilm(p,light.y,rainStrength)
-               * (0.19+0.81*max(n.y,0.0))*(leaves ? 0.39 : 1.0);
+               * (0.19+0.81*max(n.y,0.0))*(grass ? 0.14 : (leaves ? 0.39 : 1.0));
             rough=mix(rough,0.195,wet*(1.0-0.52*surfaceMaterial.y));
             // Wet porous faces absorb more light, but carry less free film.
             diffuse*=1.0-wet*(0.19+0.29*surfaceMaterial.y);
@@ -176,14 +177,24 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
         #endif
         diffuse*=1.0-grazing*polish;
         vec3 spec=hnSpecular(n,v,l,rough,f0);
-        if(leaves) spec*=0.34;
+        if(grass) spec*=0.14;
+        else if(leaves) spec*=0.34;
         // Compress only very hot subpixel highlights from the ideal point sun.
         spec=spec/(1.0+spec*0.09);
         // Remove the light reflected at the incident interface before
         // adding the specular lobe. Normal incidence was handled with f0.
         float entry=1.0-pow(1.0-clamp(nl,0.0,1.0),5.0)*(1.0-rough);
         direct=beam*(diffuse*(max(nl,0.0)*entry)+spec);
-        if(leaves) {
+        bool bloom=hnFlower(kind) || kind==130 || kind==131;
+        if(bloom) {
+            // Redirect a fraction of the incident light through thin petal
+            // tissue. Preserve saturated pigment in transmitted sunlight.
+            float through=max(0.0,-nl);
+            float forward=pow(max(dot(-v,l),0.0),3.0);
+            float thin=clamp(surfaceMaterial.z,0.0,1.0);
+            vec3 dye=mix(base,sqrt(max(base,vec3(0.0))),0.25);
+            direct+=beam*dye*(0.072*(1.0-abs(nl))+through*thin*(0.58+0.38*forward));
+        } else if(leaves) {
             float forward=pow(max(0.0,dot(-v,l)),4.0);
             vec3 leaf=sqrt(max(base,vec3(0.0)));
             float chlorophyll=smoothstep(0.0,0.055,base.g-0.5*(base.r+base.b));
@@ -193,7 +204,7 @@ vec3 hnShadeMaterial(vec3 base,vec3 n,vec3 p,vec2 light,float ao,int kind,vec3 s
             direct+=beam*leaf*(0.065+through*(0.31+0.71*forward)
                     +0.19*forward*(1.0-nv));
         }
-        if (!metal && surfaceMaterial.z > 0.0) {
+        if (!metal && !bloom && surfaceMaterial.z > 0.0) {
             direct+=beam*sqrt(base)*max(0.0,-nl)*surfaceMaterial.z*0.33;
         }
         // Vertex AO approximates missing diffuse directions. The shadow

@@ -56,6 +56,20 @@ vec3 hnPrint(vec3 scene,vec2 uv,float tick,float meterEV) {
         scene=hnRodResponse(max(scene,vec3(0.0)),hnRodAdaptation(meterEV));
     #endif
     vec3 c=clamp(scene*exp2(ev),0.0,512.0);
+    // Style is a scene-linear treatment before the selected film stock.
+    #if HN_STYLE > 0 && HN_DIAGNOSTIC == 0
+        float level=hnLuma(c);
+        float day=smoothstep(0.045,0.83,level);
+        float preserve=1.0-smoothstep(1.3,3.5,level);
+        #if HN_STYLE == 1
+            vec3 look=mix(c,vec3(level),0.085)*mix(vec3(1.055),vec3(0.98),day);
+        #elif HN_STYLE == 2
+            vec3 look=mix(c,vec3(level),0.16)*mix(vec3(0.60,0.81,1.08),vec3(1.03,0.98,0.94),day);
+        #else
+            vec3 look=c*mix(vec3(0.93,0.96,1.08),vec3(1.23,1.055,0.77),sqrt(day));
+        #endif
+        c=mix(c,look,preserve);
+    #endif
     float y=hnLuma(c);
     #if HN_FILM == 1 && HN_STOCK == 1
         // Keep neutral highlights neutral. Bring the most saturated

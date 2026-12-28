@@ -85,7 +85,11 @@ def measure(ctx, baseline, current):
     ctx.patch_vertices = 3
     soil = ctx.texture3d((64, 32, 64), 1, dtype='u4')
     sprite = ctx.texture((16, 16), 4, bytes([120, 100, 80, 255]) * 256)
-    textures = [('gtexture', sprite), ('hnFoundry', foundry_texture(ctx)), ('hnSoilMap', soil)]
+    # Bind neutral LabPBR inputs so the albedo sprite cannot accidentally
+    # suppress the native relief and tuft workload on mapped configurations.
+    textures = [('gtexture', sprite), ('hnFoundry', foundry_texture(ctx)), ('hnSoilMap', soil),
+                ('normals', ctx.texture((16,16),4,bytes([128,128,255,255])*256)),
+                ('specular', ctx.texture((16,16),4,bytes(16*16*4)))]
     programs = [pipeline(ctx, baseline, False), pipeline(ctx, current, True),
                 pipeline(ctx, current, False)]
     for i, (name, tex) in enumerate(textures):

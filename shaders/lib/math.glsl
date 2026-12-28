@@ -1,3 +1,8 @@
+#if defined HN_STYLE && HN_STYLE == 0 && (HN_GRID == 0 || HN_GRID > 16)
+    #define HN_SURFACE_GRID 16
+#else
+    #define HN_SURFACE_GRID HN_GRID
+#endif
 const vec2 hnLatticeScale=vec2(0.31830989,0.27182818);
 
 float hnFoldedHash(vec2 u) {
@@ -94,10 +99,10 @@ vec3 hnBlockLight(float level) {
 }
 vec3 hnEffectPos(vec3 relative) {
     vec3 p=cameraPosition+relative;
-    #if HN_GRID > 0
+    #if HN_SURFACE_GRID > 0
         // Move rounding into camera-relative space before restoring the origin.
-        vec3 grid=(relative+fract(cameraPosition))*float(HN_GRID);
-        p=relative+(0.5-fract(grid))/float(HN_GRID)+cameraPosition;
+        vec3 grid=(relative+fract(cameraPosition))*float(HN_SURFACE_GRID);
+        p=relative+(0.5-fract(grid))/float(HN_SURFACE_GRID)+cameraPosition;
     #endif
     return p;
 }
